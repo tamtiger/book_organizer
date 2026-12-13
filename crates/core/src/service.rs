@@ -29,6 +29,7 @@ pub use crate::service_classify::{
     TopicDto,
 };
 pub use crate::service_move::{MoveItemDto, MoveOpDto, MovePlanDto, MoveToDto};
+pub use crate::service_rename::{RenamePlanDto, RenameRequestDto, RenameRowDto, RulesetDto};
 
 // ---------------------------------------------------------------- DTOs
 

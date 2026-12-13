@@ -222,6 +222,7 @@ dependencies = [
  "image",
  "lopdf",
  "mobi",
+ "regex",
  "roxmltree",
  "rusqlite",
  "serde",

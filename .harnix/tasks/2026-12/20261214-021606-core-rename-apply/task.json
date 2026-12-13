@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261214-021606-core-rename-apply",
+  "title": "Đổi tên an toàn: hoán đổi, chuỗi phụ thuộc, áp dụng qua journal",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Đổi tên an toàn: hoán đổi, chuỗi phụ thuộc, áp dụng qua journal",
+  "nonGoals": [],
+  "epicId": "20261214-021604-v03b-rename",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Đổi tên an toàn: hoán đổi, chuỗi phụ thuộc, áp dụng qua journal",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-14T02:16:06.307+07:00",
+  "updatedAt": "2026-12-14T02:16:06.307+07:00"
+}
