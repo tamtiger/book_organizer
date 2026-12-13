@@ -6,14 +6,14 @@ v1.0: hiệu năng kho lớn, đóng gói và tài liệu người dùng
 
 ## Next task
 
-- `20261214-025522-bundle-installer` — Đóng gói trình cài đặt NSIS theo người dùng và phiên bản 1.0.0 (`planning`)
+- `20261214-025523-user-docs` — Tài liệu người dùng và cập nhật lộ trình (`planning`)
 
 ## Members (3 tasks)
 
 | # | Task ID | Title | Mode | Status |
 |---|---------|-------|------|--------|
 | 1 | `20261214-025521-perf-large-library` | Đo hiệu năng kho 50.000 sách và tối ưu điểm nghẽn | `full` | `completed` |
-| 2 | `20261214-025522-bundle-installer` | Đóng gói trình cài đặt NSIS theo người dùng và phiên bản 1.0.0 | `full` | `planning` |
+| 2 | `20261214-025522-bundle-installer` | Đóng gói trình cài đặt NSIS theo người dùng và phiên bản 1.0.0 | `full` | `completed` |
 | 3 | `20261214-025523-user-docs` | Tài liệu người dùng và cập nhật lộ trình | `full` | `planning` |
 
 ## Task Overview & Scope
@@ -26,9 +26,9 @@ v1.0: hiệu năng kho lớn, đóng gói và tài liệu người dùng
 
 ### 2. `20261214-025522-bundle-installer` — Đóng gói trình cài đặt NSIS theo người dùng và phiên bản 1.0.0
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Đóng gói trình cài đặt NSIS theo người dùng và phiên bản 1.0.0
-- **Tiêu chí nghiệm thu:** 1 tiêu chí
+- **Tiêu chí nghiệm thu:** 4 tiêu chí
 
 ### 3. `20261214-025523-user-docs` — Tài liệu người dùng và cập nhật lộ trình
 

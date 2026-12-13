@@ -1,6 +1,6 @@
 [package]
 name = "bo_app"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 description = "Book Organizer desktop shell (Tauri)"
 
@@ -17,7 +17,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 bo_core = { path = "../crates/core" }
-tauri = "2.13.1"
+tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = "2.9.0"
 
 [dev-dependencies]

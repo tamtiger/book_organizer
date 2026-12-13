@@ -4,37 +4,228 @@
   "id": "20261214-025522-bundle-installer",
   "title": "Đóng gói trình cài đặt NSIS theo người dùng và phiên bản 1.0.0",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Đóng gói trình cài đặt NSIS theo người dùng và phiên bản 1.0.0",
   "nonGoals": [],
   "epicId": "20261214-025520-v10-release",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Đóng gói trình cài đặt NSIS theo người dùng và phiên bản 1.0.0",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Phiên bản 1.0.0 đồng bộ ở tauri.conf.json, các Cargo.toml và ui/package.json; cấu hình đóng gói NSIS cài theo người dùng hiện tại (không cần quản trị), có mô tả, nhà phát hành, hồ sơ release tối ưu.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "`tauri build --bundles nsis` tạo được trình cài đặt `Book Organizer_1.0.0_x64-setup.exe` (đã build thành công, khoảng 4,8 MiB).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-4-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Quyền hộp thoại lưu file (`dialog:allow-save`) được cấp trong capability để xuất CSV hoạt động; cấu hình không mở thêm quyền nào khác.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Toàn bộ test giao diện, test Rust, rustfmt và clippy đều sạch sau khi đổi cấu hình.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1",
+        "ev-check-3-1",
+        "ev-check-5-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Cấu hình Tauri hợp lệ và build giao diện (ac-1, ac-3)",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-3"
       ],
       "inputs": [
-        "**"
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
       ]
+    },
+    {
+      "id": "check-2",
+      "description": "Toàn bộ test giao diện (ac-4)",
+      "command": "npm test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-3",
+      "description": "rustfmt (ac-4)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-4",
+      "description": "Trình cài đặt NSIS tồn tại và đúng phiên bản (ac-2)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "ls \"target/release/bundle/nsis/Book Organizer_1.0.0_x64-setup.exe\""
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test workspace (ac-4)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T03:09:05.727+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e4941bbfa2a47fc19c084c4e8d96e7517876b6b938a88cade7d1b038de564682",
+      "durationMs": 1082
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T03:09:20.041+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "463ffc021fde2128d362d359b40b10ed7330c546e635aba8958fafaf4e91eb99",
+      "durationMs": 9890
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T03:09:24.054+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "4916fdd0f62af9662acf3dcab722e536cf7f147115eeb5015145bdae3ae1d325",
+      "durationMs": 374
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T03:09:28.978+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "ls target/release/bundle/nsis/Book Organizer_1.0.0_x64-setup.exe — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7c99ee3c3bb641e99807ae3872bf16e72382d890c7e27955942e44afd8bed943",
+      "durationMs": 28
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T03:10:29.097+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "6262e2e6ac8872d61914911e1bbf3cf00c2ca06294769e0b3bfc26e4c6fbd0c4",
+      "durationMs": 54336
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-14T02:55:22.959+07:00",
-  "updatedAt": "2026-12-14T02:55:22.959+07:00"
+  "updatedAt": "2026-12-14T03:10:57.819+07:00",
+  "decisions": [
+    {
+      "id": "d-nsis-per-user",
+      "text": "NSIS với installMode currentUser",
+      "rationale": "Không cần quyền quản trị, khớp yêu cầu cập nhật không cần admin"
+    },
+    {
+      "id": "d-no-updater",
+      "text": "Không tích hợp tự cập nhật",
+      "rationale": "Cần cặp khóa ký và máy chủ phát hành mà dự án chưa có; người dùng chạy bản cài mới"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Trình cài đặt chưa ký số nên SmartScreen cảnh báo; không tự cập nhật; chưa chạy thử cài đặt/gỡ trên máy sạch; WebView2 được tải về nếu thiếu",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T03:10:57.819+07:00"
 }

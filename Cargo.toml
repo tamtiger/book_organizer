@@ -7,3 +7,9 @@ resolver = "3"
 # crates are huge); our own crates keep full debuginfo.
 [profile.dev.package."*"]
 debug = false
+
+# Smaller, faster release build for the installer.
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
