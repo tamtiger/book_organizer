@@ -6,7 +6,7 @@ export interface ErrorDto {
   message: string;
 }
 
-export type ScanPhase = "scanning" | "hashing" | "done" | "cancelled";
+export type ScanPhase = "scanning" | "hashing" | "reading" | "done" | "cancelled";
 
 export interface ProgressDto {
   phase: ScanPhase;
@@ -23,6 +23,8 @@ export interface ScanResultDto {
   cloudOnly: number;
   headTailHashed: number;
   fullHashed: number;
+  metadataRead: number;
+  scanPdfs: number;
 }
 
 export interface MemberDto {

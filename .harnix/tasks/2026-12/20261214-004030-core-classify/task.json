@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261214-004030-core-classify",
+  "title": "Cây chủ đề, đề xuất phân loại và quy tắc học",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Cây chủ đề, đề xuất phân loại và quy tắc học",
+  "nonGoals": [],
+  "epicId": "20261214-004028-v03-classify-move",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Cây chủ đề, đề xuất phân loại và quy tắc học",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-14T00:40:30.121+07:00",
+  "updatedAt": "2026-12-14T00:40:30.121+07:00"
+}

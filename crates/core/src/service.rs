@@ -11,10 +11,12 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+use crate::bookmeta::extract_pending;
 use crate::control::ScanControl;
 use crate::dedupe::{Group, exact_groups_with};
 use crate::executor::{self, Recycler};
 use crate::hasher::hash_pending;
+use crate::namehint::NameOrder;
 use crate::planner::{self, OpStatus, Plan, PlanError, Selection};
 use crate::recycle::caps_for;
 use crate::scanner::{Progress, RunStatus, ScanError, ScanOptions, scan as scan_roots};
@@ -50,7 +52,7 @@ impl std::error::Error for ErrorDto {}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProgressDto {
-    /// `scanning`, `hashing`, `done` or `cancelled`.
+    /// `scanning`, `hashing`, `reading`, `done` or `cancelled`.
     pub phase: String,
     pub files_seen: u64,
     pub files_hashed: u64,
@@ -67,6 +69,10 @@ pub struct ScanResultDto {
     pub cloud_only: u64,
     pub head_tail_hashed: u64,
     pub full_hashed: u64,
+    /// Files whose metadata was read or guessed in this scan.
+    pub metadata_read: u64,
+    /// PDFs whose first page is an image only.
+    pub scan_pdfs: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -381,6 +387,8 @@ impl Service {
             cloud_only: s.cloud_only,
             head_tail_hashed: 0,
             full_hashed: 0,
+            metadata_read: 0,
+            scan_pdfs: 0,
         };
         if s.status == RunStatus::Cancelled {
             progress(&ProgressDto {
@@ -409,6 +417,20 @@ impl Service {
         res.head_tail_hashed = h.head_tail_hashed;
         res.full_hashed = h.full_hashed;
         res.errors += h.errors;
+        if !ctl.is_cancelled() {
+            let hashed = h.head_tail_hashed + h.full_hashed;
+            let m = extract_pending(&mut store, ctl, NameOrder::default(), &mut |n| {
+                progress(&ProgressDto {
+                    phase: "reading".into(),
+                    files_seen: s.files_seen,
+                    files_hashed: hashed.max(n),
+                    errors: res.errors,
+                });
+            })
+            .map_err(scan_err)?;
+            res.metadata_read = m.read;
+            res.scan_pdfs = m.scan_pdfs;
+        }
         let phase = if ctl.is_cancelled() { "cancelled" } else { "done" };
         if ctl.is_cancelled() {
             res.status = "cancelled".into();

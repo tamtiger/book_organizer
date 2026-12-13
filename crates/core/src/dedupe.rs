@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::bookmeta::META_SCORE_SQL;
 use crate::keep::{Contender, KeepRules, rank};
 use crate::store::{Result, Store};
 
@@ -20,6 +21,8 @@ pub struct Member {
     pub flags: u32,
     pub ext: String,
     pub ctime: Option<i64>,
+    /// Number of fields read from the book itself (see `bookmeta::META_SCORE_SQL`).
+    pub meta_score: i64,
 }
 
 impl Member {
@@ -44,16 +47,20 @@ pub struct Group {
     pub reclaimable_by_volume: BTreeMap<String, u64>,
 }
 
-const SQL: &str = "SELECT id, path, size, mtime, volume_id, file_id, flags, hash_full, ext, ctime FROM files
-    WHERE hash_full IS NOT NULL AND status = 'ok' AND (flags & 3) = 0 AND size > 0
-    ORDER BY hash_full, path";
+fn sql() -> String {
+    format!(
+        "SELECT id, path, size, mtime, volume_id, file_id, flags, hash_full, ext, ctime, COALESCE({META_SCORE_SQL}, 0) FROM files
+         WHERE hash_full IS NOT NULL AND status = 'ok' AND (flags & 3) = 0 AND size > 0
+         ORDER BY hash_full, path"
+    )
+}
 
 pub fn exact_groups(store: &Store) -> Result<Vec<Group>> {
     exact_groups_with(store, &KeepRules::default())
 }
 
 pub fn exact_groups_with(store: &Store, rules: &KeepRules) -> Result<Vec<Group>> {
-    let mut stmt = store.conn().prepare(SQL)?;
+    let mut stmt = store.conn().prepare(&sql())?;
     let rows = stmt.query_map([], |r| {
         Ok((
             Member {
@@ -66,6 +73,7 @@ pub fn exact_groups_with(store: &Store, rules: &KeepRules) -> Result<Vec<Group>>
                 flags: r.get(6)?,
                 ext: r.get(8)?,
                 ctime: r.get(9)?,
+                meta_score: r.get(10)?,
             },
             r.get::<_, Vec<u8>>(7)?,
         ))
@@ -118,7 +126,7 @@ pub fn order_members(members: &mut [Member], rules: &KeepRules) -> String {
             size: m.size,
             mtime: m.mtime,
             ctime: m.ctime,
-            meta_score: 0,
+            meta_score: m.meta_score,
         })
         .collect();
     let reason = rank(&mut contenders, rules);

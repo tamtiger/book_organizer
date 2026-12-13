@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use crate::bookmeta::META_SCORE_SQL;
 use crate::dedupe::Member;
 use crate::keep::KeepRules;
 use crate::normalize::{Normalized, normalize_name};
@@ -275,8 +276,12 @@ fn reason(kind: Kind, members: &[Member], params: &Params) -> String {
     }
 }
 
-const SQL: &str = "SELECT id, path, name_nfc, size, mtime, volume_id, file_id, flags, hash_full, ext, ctime FROM files
-    WHERE status = 'ok' AND size > 0 AND link_count >= 1 ORDER BY path";
+fn sql() -> String {
+    format!(
+        "SELECT id, path, name_nfc, size, mtime, volume_id, file_id, flags, hash_full, ext, ctime, COALESCE({META_SCORE_SQL}, 0) FROM files
+         WHERE status = 'ok' AND size > 0 AND link_count >= 1 ORDER BY path"
+    )
+}
 
 pub fn similar_groups(
     store: &Store,
@@ -284,7 +289,7 @@ pub fn similar_groups(
     rules: &KeepRules,
     dismissed: &HashSet<String>,
 ) -> Result<SimilarReport> {
-    let mut stmt = store.conn().prepare(SQL)?;
+    let mut stmt = store.conn().prepare(&sql())?;
     let rows = stmt.query_map([], |r| {
         let m = Member {
             file_row_id: r.get(0)?,
@@ -296,6 +301,7 @@ pub fn similar_groups(
             flags: r.get(7)?,
             ext: r.get(9)?,
             ctime: r.get(10)?,
+            meta_score: r.get(11)?,
         };
         Ok((m, r.get::<_, String>(2)?, r.get::<_, Option<Vec<u8>>>(8)?))
     })?;

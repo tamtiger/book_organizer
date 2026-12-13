@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261214-004031-core-move",
+  "title": "Di chuyển file: planner, copy-verify, journal và hoàn tác",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Di chuyển file: planner, copy-verify, journal và hoàn tác",
+  "nonGoals": [],
+  "epicId": "20261214-004028-v03-classify-move",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Di chuyển file: planner, copy-verify, journal và hoàn tác",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-14T00:40:31.121+07:00",
+  "updatedAt": "2026-12-14T00:40:31.121+07:00"
+}

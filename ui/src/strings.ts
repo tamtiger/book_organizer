@@ -60,7 +60,7 @@ export const S = {
     start: "Bắt đầu quét",
     cancel: "Hủy quét",
     running: "Đang quét…",
-    phase: { scanning: "Đang liệt kê file", hashing: "Đang tính hash", done: "Hoàn tất", cancelled: "Đã hủy" },
+    phase: { scanning: "Đang liệt kê file", hashing: "Đang tính hash", reading: "Đang đọc metadata", done: "Hoàn tất", cancelled: "Đã hủy" },
     seen: "File đã thấy",
     hashed: "File đã hash",
     errors: "Lỗi đọc file",

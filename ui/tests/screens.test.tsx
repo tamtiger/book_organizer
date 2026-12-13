@@ -82,7 +82,7 @@ async function startScan(user: ReturnType<typeof userEvent.setup>, api: Fake) {
 }
 
 async function finishScan(api: Fake) {
-  api.handlers!.onFinished({ status: "completed", filesSeen: 10, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 1, fullHashed: 1 });
+  api.handlers!.onFinished({ status: "completed", filesSeen: 10, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 1, fullHashed: 1, metadataRead: 0, scanPdfs: 0 });
 }
 
 const goto = (user: ReturnType<typeof userEvent.setup>, name: string) => user.click(screen.getByRole("button", { name }));
@@ -100,7 +100,7 @@ describe("scan screen", () => {
     expect(screen.getByText("1.234")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Hủy quét" }));
     expect(api.calls.scanCancel).toHaveLength(1);
-    api.handlers!.onFinished({ status: "cancelled", filesSeen: 5, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0 });
+    api.handlers!.onFinished({ status: "cancelled", filesSeen: 5, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0, metadataRead: 0, scanPdfs: 0 });
     expect(await screen.findByText(/Quét đã bị hủy/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Xem nhóm trùng" })).toBeNull();
   });

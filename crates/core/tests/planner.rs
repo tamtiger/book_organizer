@@ -14,6 +14,7 @@ fn m(id: i64, path: &str, size: i64, mtime: i64, vol: &str, flags: u32) -> Membe
         flags,
         ext: String::new(),
         ctime: None,
+        meta_score: 0,
     }
 }
 

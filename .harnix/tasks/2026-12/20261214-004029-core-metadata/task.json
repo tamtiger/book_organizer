@@ -1,0 +1,265 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261214-004029-core-metadata",
+  "title": "Trích metadata, phát hiện PDF scan và thumbnail",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Trích metadata, phát hiện PDF scan và thumbnail",
+  "nonGoals": [],
+  "epicId": "20261214-004028-v03-classify-move",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Nhận diện định dạng theo cấu trúc, không theo phần mở rộng (`metadata::sniff`): PDF (`%PDF`), DJVU, CHM, MOBI/AZW3 (`BOOKMOBI`/`TEXtREAd` ở byte 60) và EPUB chỉ khi là zip có mục `mimetype` bằng `application/epub+zip`; zip thường, file rỗng và file không tồn tại là `Unknown`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Đọc metadata nhúng: EPUB (OPF: tiêu đề, tác giả, ISBN 10/13 đã chuẩn hóa, subject, ngôn ngữ, năm từ `dc:date`), PDF (Info: tiêu đề, tác giả, subject, số trang) và MOBI/AZW3 (tiêu đề, tác giả, ISBN); trường rỗng thành None; tên tiếng Việt có dấu giữ nguyên.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Độ bền: file hỏng, cắt cụt, rỗng, PDF mã hóa, MOBI gây panic, và PDF lớn hơn giới hạn kích thước (mặc định 300 MB) đều trả `Err` hoặc kết quả có ghi chú (`encrypted`, `too_large`, `drm`) mà không panic, không nạp cả file lớn vào RAM và không làm dừng lần quét.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Phát hiện PDF scan và thumbnail: trang đầu dưới 20 ký tự chữ (không tính khoảng trắng) và có ít nhất 1 ảnh nhúng thì `is_scan = true`; PDF có text thì false; PDF mã hóa không bị coi là scan; `pdf_thumbnail` trả PNG có cạnh dài nhất không quá `max_px` cho PDF scan, và lỗi tiếng Việt rõ ràng cho PDF không có ảnh nhúng hoặc bộ lọc ảnh chưa hỗ trợ.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Đoán từ tên file và thư mục (`namehint::parse`): mặc định theo mẫu `Tên sách - Tác giả (năm).ext`, đọc được năm trong ngoặc cuối, đảo thứ tự khi cấu hình `author_title`, tên không có dấu ` - ` chỉ cho tiêu đề, loại hậu tố sao chép, và lấy tên thư mục cha làm gợi ý chủ đề; mọi giá trị đoán được ghi nguồn `filename`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Lưu trữ và quét: migration v4 thêm bảng `book_meta` (một dòng mỗi file, có tiêu đề, tác giả, ISBN, subject, ngôn ngữ, năm, định dạng, số trang, `is_scan`, ghi chú, nguồn từng trường, size và mtime lúc đọc); `extract_pending` chỉ đọc file mới hoặc đã đổi size/mtime, hỗ trợ hủy, gộp metadata nhúng với đoán từ tên file (nhúng thắng), không ghi gì vào thư mục được quét; `Service::scan` chạy bước này sau khi hash và `ScanResultDto` có thêm `metadataRead` và `scanPdfs`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "Điểm metadata (`meta_score`) = số trường tiêu đề, tác giả, ISBN, năm, subject có giá trị từ metadata nhúng; quy tắc giữ bản tiêu chí 3 dùng điểm này nên khi mọi tiêu chí trước bằng nhau bản có metadata nhúng đầy đủ hơn được gợi ý giữ, ở cả nhóm trùng chắc chắn và nhóm nghi trùng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-8",
+      "text": "Toàn bộ test Rust và giao diện, rustfmt đều sạch; hợp đồng JSON `ScanResultDto` mới được cập nhật ở cả test Rust và kiểu TypeScript.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1",
+        "ev-check-4-1",
+        "ev-check-5-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Nhận diện định dạng, đọc metadata, độ bền, PDF scan/thumbnail, đoán từ tên (ac-1..ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test metadata_formats --test metadata_names"
+    },
+    {
+      "id": "check-2",
+      "description": "Bảng book_meta, extract_pending, dịch vụ, meta_score trong quy tắc giữ (ac-6, ac-7)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-6",
+        "ac-7"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test metadata_store --test dedupe --test service --test contract --test migration"
+    },
+    {
+      "id": "check-3",
+      "description": "rustfmt (ac-8)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-8"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-4",
+      "description": "Test giao diện (ac-8)",
+      "command": "npm test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-8"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test workspace (ac-8)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-8"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T00:48:19.689+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test metadata_formats --test metadata_names — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "29775309eb404223cb662ed325c58c84141a44392c06a764dc046af41215b13b",
+      "durationMs": 3490
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T00:48:26.296+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test metadata_store --test dedupe --test service --test contract --test migration — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "197ff9af7ab6d8089c7b348e2a0cf95f629937b437f686907ad67b620c52b60b",
+      "durationMs": 4784
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T00:48:28.295+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "af1dadf846b438c9422af63676defe89ffd1fc8a1de52f0cc35eb1ae571560f9",
+      "durationMs": 265
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T00:48:39.306+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "682e147c854e0cb5d89c488f6eefb0669c5eb35618dabaccf145e24d85434fed",
+      "durationMs": 8868
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T00:49:01.771+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "b2b5452a319a594fe198bcc77436913efd96608afe24aebabca08780de864b55",
+      "durationMs": 19518
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-14T00:40:29.121+07:00",
+  "updatedAt": "2026-12-14T00:49:17.864+07:00",
+  "decisions": [
+    {
+      "id": "d-lopdf-no-pdfium",
+      "text": "Thumbnail PDF chỉ lấy ảnh nhúng ở trang đầu (đủ cho PDF scan, phần lớn kho); PDF có text không có thumbnail ở v0.3",
+      "rationale": "Spike S1: 43/45 PDF scan có thumbnail; dựng trang text cần pdfium (DLL ngoài) hoặc Windows.Data.Pdf, hoãn tới v1.0 nếu cần"
+    },
+    {
+      "id": "d-name-order",
+      "text": "Mẫu tên mặc định để đoán là Tên sách - Tác giả (năm) đúng mẫu người dùng; đổi được bằng cấu hình author_title",
+      "rationale": "Người dùng đã chọn mẫu này làm chuẩn đặt tên; ngược lại vẫn phải cấu hình được vì kho cũ trộn hai kiểu"
+    },
+    {
+      "id": "d-meta-after-hash",
+      "text": "Đọc metadata chạy sau hash trong cùng lần quét, đọc theo từng file có size/mtime thay đổi",
+      "rationale": "Giữ quét nhanh và phần hash không bị chậm bởi parser; PDF tốn thời gian nhất nên chỉ đọc khi cần"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Metadata không được mang theo khi file đổi tên (đọc lại, chi phí PDF ~220 ms); thumbnail chỉ cho PDF scan có ảnh nhúng (bộ lọc CCITT/JBIG2 chưa hỗ trợ); đoán tên file có thể sai khi tên không theo mẫu Tên - Tác giả",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T00:49:17.864+07:00"
+}

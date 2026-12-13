@@ -77,7 +77,7 @@ export function createMockApi(): Api {
         handlers?.onProgress({ phase: seen < 1000 ? "scanning" : "hashing", filesSeen: seen, filesHashed: Math.max(0, seen - 1000), errors: 0 });
         if (seen >= 1500) {
           window.clearInterval(timer);
-          handlers?.onFinished({ status: "completed", filesSeen: seen, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 12, fullHashed: 5 });
+          handlers?.onFinished({ status: "completed", filesSeen: seen, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 12, fullHashed: 5, metadataRead: 0, scanPdfs: 0 });
         }
       }, 300);
     },
@@ -85,7 +85,7 @@ export function createMockApi(): Api {
       if (timer === undefined) return false;
       window.clearInterval(timer);
       timer = undefined;
-      handlers?.onFinished({ status: "cancelled", filesSeen: 0, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0 });
+      handlers?.onFinished({ status: "cancelled", filesSeen: 0, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0, metadataRead: 0, scanPdfs: 0 });
       return true;
     },
     async onScan(h) {

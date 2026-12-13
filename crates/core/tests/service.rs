@@ -388,3 +388,32 @@ fn keep_settings_change_which_exact_copy_is_suggested() {
         "bản trong thư mục ưu tiên phải được giữ: {keeper}"
     );
 }
+
+#[test]
+fn scan_reads_metadata_after_hashing_and_reports_counts() {
+    let e = env();
+    w(&e.root, "Clean Code - Robert Martin (2008).bin", b"not a known format");
+    let mut phases = vec![];
+    let r = e
+        .svc
+        .scan(std::slice::from_ref(&e.root), &[], &ScanControl::new(), &mut |p| {
+            phases.push(p.phase.clone())
+        })
+        .unwrap();
+    assert_eq!(
+        r.metadata_read, 7,
+        "mọi file ok đều có dòng metadata (ít nhất từ tên file)"
+    );
+    assert_eq!(r.scan_pdfs, 0);
+    let first_reading = phases
+        .iter()
+        .position(|p| p == "reading")
+        .expect("có giai đoạn reading");
+    let last_hashing = phases.iter().rposition(|p| p == "hashing").unwrap();
+    assert!(
+        first_reading > last_hashing && phases.last().unwrap() == "done",
+        "{phases:?}"
+    );
+    // a second scan changes nothing, so nothing is read again
+    assert_eq!(scan(&e).metadata_read, 0);
+}

@@ -121,8 +121,10 @@ fn progress_scan_result_and_history_dtos() {
             cloud_only: 2,
             head_tail_hashed: 3,
             full_hashed: 4,
+            metadata_read: 5,
+            scan_pdfs: 6,
         }),
-        json!({"status": "completed", "filesSeen": 10, "errors": 0, "reparse": 1, "cloudOnly": 2, "headTailHashed": 3, "fullHashed": 4})
+        json!({"status": "completed", "filesSeen": 10, "errors": 0, "reparse": 1, "cloudOnly": 2, "headTailHashed": 3, "fullHashed": 4, "metadataRead": 5, "scanPdfs": 6})
     );
     let h = HistoryDto {
         batches: vec![BatchDto {

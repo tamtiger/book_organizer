@@ -6,7 +6,7 @@ use std::path::Path;
 use rusqlite::Connection;
 
 /// Schema version this build understands.
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 
 #[derive(Debug)]
 pub enum StoreError {
@@ -112,6 +112,29 @@ CREATE TABLE dismissals (
 );
 ";
 
+pub const MIGRATION_V4: &str = "
+CREATE TABLE book_meta (
+    file_id     INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+    title       TEXT,
+    author      TEXT,
+    isbn        TEXT,
+    subject     TEXT,
+    language    TEXT,
+    year        INTEGER,
+    format      TEXT NOT NULL,
+    pages       INTEGER,
+    is_scan     INTEGER,
+    notes       TEXT NOT NULL DEFAULT '',
+    title_src   TEXT,
+    author_src  TEXT,
+    year_src    TEXT,
+    folder_hint TEXT,
+    size        INTEGER NOT NULL,
+    mtime       INTEGER NOT NULL
+);
+CREATE INDEX book_meta_author ON book_meta(author);
+";
+
 pub struct Store {
     conn: Connection,
 }
@@ -140,7 +163,12 @@ impl Store {
         if persistent {
             conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
         }
-        for (version, sql) in [(1u32, MIGRATION_V1), (2, MIGRATION_V2), (3, MIGRATION_V3)] {
+        for (version, sql) in [
+            (1u32, MIGRATION_V1),
+            (2, MIGRATION_V2),
+            (3, MIGRATION_V3),
+            (4, MIGRATION_V4),
+        ] {
             if found < version {
                 conn.execute_batch(&format!("BEGIN; {sql} PRAGMA user_version = {version}; COMMIT;"))?;
             }
