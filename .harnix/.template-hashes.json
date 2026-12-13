@@ -1,0 +1,43 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "path": ".harnix/.gitattributes",
+      "sourceId": "git-attributes",
+      "scope": "project",
+      "generatedHash": "f194b05052a57ba303349048f052a4c2778c81b4a8dcd61f3ee8db7ae84b5027",
+      "generatorVersion": "2.45.0"
+    },
+    {
+      "path": ".harnix/.gitignore",
+      "sourceId": "git-ignore",
+      "scope": "project",
+      "generatedHash": "ad642e5e75113cfae291fad3b5b1e9eee0c5c5507de9b1d3a7c94af6e05f9d66",
+      "generatorVersion": "2.45.0"
+    },
+    {
+      "path": ".harnix/spec/guides/common.md",
+      "sourceId": "guide-common-engineering",
+      "scope": "project",
+      "generatedHash": "1e0b36d7145bdb941c2322f94761ed1954c490167d2d59b159dba45cec9ff530",
+      "generatorVersion": "2.45.0"
+    },
+    {
+      "path": ".harnix/workflow.md",
+      "sourceId": "workflow",
+      "scope": "project",
+      "generatedHash": "d5a376a0e0e33f6d940097d13647d8fc11797de70a4e4b285d6e274dbd4286e5",
+      "generatorVersion": "2.45.0"
+    },
+    {
+      "path": "AGENTS.md",
+      "sourceId": "agents-bootstrap",
+      "scope": "project",
+      "generatedHash": "166071ae83e1f20072c7a13a8b524ccdd300516a210cb14c08d73149bb88af3a",
+      "generatorVersion": "2.45.0"
+    }
+  ],
+  "sourceCommit": "85300bcf058a540b25db23e4f45dc127483c6b26",
+  "artifactSha256": "b1ac7a1496d9e017a0806127c045ad1f55b42e6bf9334354531ccfc42d099271"
+}

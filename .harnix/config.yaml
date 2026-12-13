@@ -1,0 +1,14 @@
+generator: harnix
+schemaVersion: 2
+developer: trait
+languages: []
+technologies: []
+packages: []
+platforms: []
+timezone: Asia/Bangkok
+context:
+  maxCharacters: 24000
+  tokenApproximation: 4
+runtime:
+  research: conditional
+  fullContext: false
