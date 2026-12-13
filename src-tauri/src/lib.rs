@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use bo_core::recycle::WinRecycler;
 use bo_core::service::{
-    ApplyResultDto, AssignDto, AssignResultDto, ErrorDto, GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto,
-    RenamePlanDto, RenameRequestDto, RulesetDto, SelectionDto, Service, SettingsDto, SimilarReportDto,
-    SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
+    ApplyResultDto, AssignDto, AssignResultDto, ClassificationReportDto, ClustersDto, ErrorDto, GroupDto, HistoryDto,
+    MoveItemDto, MovePlanDto, PlanDto, RenamePlanDto, RenameRequestDto, RulesetDto, SelectionDto, Service, SettingsDto,
+    SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -145,6 +145,16 @@ async fn suggestions(core: Shared<'_>, filter: SuggestionFilterDto) -> Result<Su
 }
 
 #[tauri::command]
+async fn clusters(core: Shared<'_>) -> Result<ClustersDto, ErrorDto> {
+    blocking(&core, |c| c.clusters()).await
+}
+
+#[tauri::command]
+async fn classification_report(core: Shared<'_>) -> Result<ClassificationReportDto, ErrorDto> {
+    blocking(&core, |c| c.classification_report()).await
+}
+
+#[tauri::command]
 async fn thumbnail(core: Shared<'_>, file_id: i64) -> Result<String, ErrorDto> {
     blocking(&core, move |c| c.thumbnail(file_id)).await
 }
@@ -224,6 +234,8 @@ pub fn run() {
             assign_folder,
             suggestions,
             thumbnail,
+            clusters,
+            classification_report,
             preview_move,
             apply_move,
             rename_preview,

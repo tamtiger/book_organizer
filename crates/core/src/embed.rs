@@ -34,7 +34,7 @@ fn hash(kind: u8, s: &str) -> u32 {
     (h % DIM) as u32
 }
 
-const STOP: &[&str] = &[
+pub(crate) const STOP: &[&str] = &[
     "the", "and", "of", "for", "to", "in", "on", "a", "an", "with", "by", "pdf", "epub", "mobi", "ebook", "book",
     "sach", "va", "cua", "cho", "cac", "nhung", "mot", "la", "co", "trong", "ban", "tap", "phan", "edition",
 ];

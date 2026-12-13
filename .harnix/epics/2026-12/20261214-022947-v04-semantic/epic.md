@@ -6,14 +6,14 @@ v0.4: gợi ý theo nội dung, gom cụm và đo độ chính xác
 
 ## Next task
 
-- `20261214-022949-core-clusters` — Gom cụm tự động với nhãn c-TF-IDF (`planning`)
+- `20261214-022950-semantic-ui` — Giao diện nhóm gợi ý và độ chính xác (`planning`)
 
 ## Members (3 tasks)
 
 | # | Task ID | Title | Mode | Status |
 |---|---------|-------|------|--------|
 | 1 | `20261214-022948-core-embed-signal` | Vector nội dung cục bộ, tín hiệu ngữ nghĩa và báo cáo độ chính xác | `full` | `completed` |
-| 2 | `20261214-022949-core-clusters` | Gom cụm tự động với nhãn c-TF-IDF | `full` | `planning` |
+| 2 | `20261214-022949-core-clusters` | Gom cụm tự động với nhãn c-TF-IDF | `full` | `completed` |
 | 3 | `20261214-022950-semantic-ui` | Giao diện nhóm gợi ý và độ chính xác | `full` | `planning` |
 
 ## Task Overview & Scope
@@ -26,9 +26,9 @@ v0.4: gợi ý theo nội dung, gom cụm và đo độ chính xác
 
 ### 2. `20261214-022949-core-clusters` — Gom cụm tự động với nhãn c-TF-IDF
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Gom cụm tự động với nhãn c-TF-IDF
-- **Tiêu chí nghiệm thu:** 1 tiêu chí
+- **Tiêu chí nghiệm thu:** 5 tiêu chí
 
 ### 3. `20261214-022950-semantic-ui` — Giao diện nhóm gợi ý và độ chính xác
 

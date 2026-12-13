@@ -3,6 +3,7 @@
 
 pub mod bookmeta;
 pub mod classify;
+pub mod cluster;
 pub mod control;
 pub mod dedupe;
 pub mod embed;

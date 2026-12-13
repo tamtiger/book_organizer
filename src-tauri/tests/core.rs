@@ -395,3 +395,12 @@ fn rename_commands_preview_apply_undo_and_guard() {
     release.send(()).unwrap();
     e.core.wait_scan();
 }
+
+#[test]
+fn clusters_and_report_commands_work_on_an_empty_library() {
+    let e = env();
+    let c = e.core.clusters().unwrap();
+    assert_eq!((c.considered, c.clusters.len()), (0, 0));
+    let r = e.core.classification_report().unwrap();
+    assert_eq!((r.labelled, r.accuracy), (0, None));
+}

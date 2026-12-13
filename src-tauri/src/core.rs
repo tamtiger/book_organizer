@@ -8,9 +8,10 @@ use std::thread::JoinHandle;
 
 use bo_core::control::ScanControl;
 use bo_core::service::{
-    ApplyResultDto, AssignDto, AssignResultDto, ErrorDto, GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto,
-    ProgressDto, RecoverResultDto, RenamePlanDto, RenameRequestDto, RulesetDto, ScanResultDto, SelectionDto, Service,
-    SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
+    ApplyResultDto, AssignDto, AssignResultDto, ClassificationReportDto, ClustersDto, ErrorDto, GroupDto, HistoryDto,
+    MoveItemDto, MovePlanDto, PlanDto, ProgressDto, RecoverResultDto, RenamePlanDto, RenameRequestDto, RulesetDto,
+    ScanResultDto, SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto,
+    TopicDto, UndoResultDto,
 };
 
 #[derive(Debug, Clone)]
@@ -199,6 +200,14 @@ impl Core {
 
     pub fn suggestions(&self, f: &SuggestionFilterDto) -> Result<SuggestionPageDto, ErrorDto> {
         self.service.suggestions(f)
+    }
+
+    pub fn clusters(&self) -> Result<ClustersDto, ErrorDto> {
+        self.service.clusters()
+    }
+
+    pub fn classification_report(&self) -> Result<ClassificationReportDto, ErrorDto> {
+        self.service.classification_report()
     }
 
     pub fn thumbnail(&self, file_id: i64) -> Result<String, ErrorDto> {

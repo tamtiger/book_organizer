@@ -4,37 +4,227 @@
   "id": "20261214-022949-core-clusters",
   "title": "Gom cụm tự động với nhãn c-TF-IDF",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Gom cụm tự động với nhãn c-TF-IDF",
   "nonGoals": [],
   "epicId": "20261214-022947-v04-semantic",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Gom cụm tự động với nhãn c-TF-IDF",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Gom cụm: `cluster` gom các tiêu đề giống nhau thành nhóm bằng vector nội dung, bỏ nhóm dưới 3 cuốn, sách rỗng hoặc lạ, nhóm lớn nhất đứng đầu, kết quả xác định và an toàn với đầu vào rỗng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Nhãn nhóm bằng c-TF-IDF: các từ đặc trưng nhất của nhóm (giữ dấu tiếng Việt, bỏ từ vô nghĩa, tối đa 4 từ), không dùng LLM.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "`clusters` của Service chỉ gom sách chưa có chủ đề, trả từ khóa, số lượng, vài tên mẫu và danh sách file; đặt tên nhóm bằng `add_topic` rồi `assign` thì các sách rời khỏi gợi ý gom cụm; giới hạn số sách mỗi lần và báo số bị bỏ qua; DTO camelCase.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Lệnh Tauri `clusters` và `classification_report` hoạt động.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Toàn bộ test Rust, rustfmt và clippy đều sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1",
+        "ev-check-4-1",
+        "ev-check-5-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Test gom cụm (ac-1..ac-3)",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3"
       ],
       "inputs": [
-        "**"
-      ]
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test clusters"
+    },
+    {
+      "id": "check-2",
+      "description": "Test lệnh Tauri (ac-4)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_app --test core"
+    },
+    {
+      "id": "check-3",
+      "description": "rustfmt (ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-4",
+      "description": "clippy (ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo clippy --workspace --all-targets -j 2 -- -D warnings"
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test workspace (ac-5)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T02:37:32.449+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test clusters — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "2a9c103f101eb7e682f55df1e8589c1b8c1672174418025057cee4aa7e5349a3",
+      "durationMs": 555
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T02:37:35.459+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app --test core — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e71e285f862e8cc059825e1995dc3e2727d49f419ab56bd77571b30ebf7e63be",
+      "durationMs": 962
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T02:37:37.851+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a9d71295e3646729d67ce4a1e145e13957422fdb65957d72981e559797113c24",
+      "durationMs": 353
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T02:37:40.857+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -j 2 -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0fcf4bbfeaf759d355b04a426a86e92ea8016cdbf22bfb6e54b0331e6ba448d6",
+      "durationMs": 971
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T02:38:11.446+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "4b41991d1dee68c6db24aea31ed3ac6d76526fbfe145d1217b5ca247005672aa",
+      "durationMs": 27399
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-14T02:29:49.865+07:00",
-  "updatedAt": "2026-12-14T02:29:49.865+07:00"
+  "updatedAt": "2026-12-14T02:38:29.931+07:00",
+  "decisions": [
+    {
+      "id": "d-leader-cluster",
+      "text": "Gom cụm kiểu leader hai lượt thay vì k-means",
+      "rationale": "Không cần biết trước số nhóm, xác định theo thứ tự đầu vào, chi phí tuyến tính theo số sách x số nhóm"
+    },
+    {
+      "id": "d-cluster-cap",
+      "text": "Mỗi lần gom tối đa 20.000 sách",
+      "rationale": "Giữ thời gian chấp nhận được; phần còn lại báo rõ để gom ở lượt sau khi đã gán bớt"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Ngưỡng gom 0.12 chỉnh theo tiêu đề thử, chưa kiểm trên kho thật; gom cụm O(sách x nhóm) giới hạn 20.000 sách mỗi lần; nhóm không lưu DB",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T02:38:29.931+07:00"
 }
