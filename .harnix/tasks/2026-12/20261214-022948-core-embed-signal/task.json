@@ -1,0 +1,230 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261214-022948-core-embed-signal",
+  "title": "Vector nội dung cục bộ, tín hiệu ngữ nghĩa và báo cáo độ chính xác",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Vector nội dung cục bộ, tín hiệu ngữ nghĩa và báo cáo độ chính xác",
+  "nonGoals": [],
+  "epicId": "20261214-022947-v04-semantic",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Vector nội dung cục bộ: `embed` băm từ và n-gram ký tự của tiêu đề/chủ đề thành vector thưa chuẩn hóa, không phụ thuộc thư viện ngoài; kết quả xác định, không phân biệt dấu/hoa thường, bỏ từ vô nghĩa; `cosine` và `Centroid` (kể cả bỏ-một-phần-tử) khớp phép tính tường minh; sách liên quan gần nhau hơn sách không liên quan.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Tín hiệu `semantic` trong `suggest`: chỉ tính khi chủ đề có đủ ví dụ (từ 3 sách đã gán), độ mạnh tăng theo độ giống giữa ngưỡng sàn và ngưỡng đầy, kết hợp noisy-or với các tín hiệu khác, và lý do nêu số sách, tên chủ đề và phần trăm giống.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "`suggestions` dùng nội dung các sách đã gán tay làm ví dụ: sách chưa gán được gợi ý đúng chủ đề kèm lý do `semantic`; chủ đề ít ví dụ hoặc sách lạ thì không gán bừa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "`classification_report` đo độ chính xác và độ phủ bằng cách bỏ-một-cuốn (không dùng nhãn của chính nó, không dùng quy tắc học), trả số sách đã gán, số dự đoán chắc chắn, số đúng, accuracy, coverage và thống kê theo mức; DTO camelCase.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Toàn bộ test Rust, rustfmt và clippy đều sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1",
+        "ev-check-4-1",
+        "ev-check-5-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Test vector nội dung (ac-1)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test embed"
+    },
+    {
+      "id": "check-2",
+      "description": "Test tín hiệu, gợi ý và báo cáo (ac-2..ac-4)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test semantic"
+    },
+    {
+      "id": "check-3",
+      "description": "rustfmt (ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-4",
+      "description": "clippy (ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo clippy --workspace --all-targets -j 2 -- -D warnings"
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test workspace (ac-5)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T02:33:40.026+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test embed — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9831162a6e11f4c74acdc4d050d83fa60b96e9355bdbf76606b9f98fc934f48e",
+      "durationMs": 502
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T02:33:44.342+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test semantic — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9668769512b0be86616b3afebda40a56cc2cd1ca3ca531689944f0eff9b04b15",
+      "durationMs": 2167
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T02:33:46.713+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "67bf2062d5847c8982a7b97c56ecc05298820fcbab4c6cd8e4fa36443432ae18",
+      "durationMs": 340
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T02:33:57.982+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -j 2 -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "cae021f3a80e634964d2c097e32d8e6c7182a92b31bf432a3ec66396ab65e0c6",
+      "durationMs": 9157
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T02:34:42.356+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "71d35c36cf7b1dac04db730adb2d8bfbebf61fa1a1bc78d8d878014e0bad8c99",
+      "durationMs": 41196
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-14T02:29:48.865+07:00",
+  "updatedAt": "2026-12-14T02:35:02.101+07:00",
+  "decisions": [
+    {
+      "id": "d-hashed-embed",
+      "text": "Dùng vector băm n-gram thay vì mô hình ONNX tải về",
+      "rationale": "Không cần tải mô hình hay kết nối ngoài, tức thì trên CPU, học từ chính sách người dùng đã gán; có thể thay bằng mô hình thần kinh sau mà không đổi nơi gọi"
+    },
+    {
+      "id": "d-leave-one-out",
+      "text": "Đo bằng bỏ-một-cuốn trên sách đã gán tay",
+      "rationale": "Có số liệu độ chính xác thật mà không cần tập mẫu riêng"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Vector băm n-gram kém mô hình thần kinh ở đồng nghĩa; độ chính xác chỉ đo trên sách đã gán tay; tính vector theo yêu cầu chưa đo trên kho lớn (v1.0)",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T02:35:02.101+07:00"
+}

@@ -5,7 +5,12 @@ use std::path::Path;
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
-use crate::classify::{Facts, Rule, RuleKind, TEMPLATE_VI, Thresholds, TopicDef, rule_key, suggest};
+use std::collections::HashMap;
+
+use crate::classify::{
+    Facts, Rule, RuleKind, SEM_FLOOR, SEM_MIN_EXAMPLES, Semantic, TEMPLATE_VI, Thresholds, TopicDef, rule_key, suggest,
+};
+use crate::embed::{Centroid, SparseVec, embed, text_of};
 use crate::metadata::pdf_thumbnail;
 use crate::service::{ErrorDto, Service, sqlite_err, store_err};
 use crate::settings::Settings;
@@ -132,16 +137,125 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-struct FileRow {
-    id: i64,
-    path: String,
-    title: Option<String>,
-    author: Option<String>,
-    year: Option<i32>,
-    subject: Option<String>,
-    folder: Option<String>,
-    is_scan: bool,
-    assigned: Option<i64>,
+pub(crate) struct FileRow {
+    pub id: i64,
+    pub path: String,
+    pub title: Option<String>,
+    pub author: Option<String>,
+    pub year: Option<i32>,
+    pub subject: Option<String>,
+    pub folder: Option<String>,
+    pub is_scan: bool,
+    pub assigned: Option<i64>,
+}
+
+/// Everything classification needs, loaded once per request.
+pub(crate) struct Ctx {
+    pub thr: Thresholds,
+    pub defs: Vec<TopicDef>,
+    pub rules: Vec<Rule>,
+    /// Every healthy file with its content vector, in path order.
+    pub rows: Vec<(FileRow, SparseVec)>,
+    /// Content centroid of each topic, from the files assigned to it.
+    pub centroids: HashMap<i64, Centroid>,
+}
+
+pub(crate) fn load_ctx(store: &crate::store::Store) -> Result<Ctx, ErrorDto> {
+    let settings = Settings::load(store).map_err(store_err)?;
+    let thr = Thresholds {
+        high: settings.threshold_high,
+        low: settings.threshold_low,
+    };
+    let defs: Vec<TopicDef> = topics_of(store)?
+        .into_iter()
+        .map(|t| TopicDef {
+            id: t.id,
+            name: t.name,
+            keywords: t.keywords,
+        })
+        .collect();
+    let mut rs = store
+        .conn()
+        .prepare("SELECT kind, pattern, topic_id FROM topic_rules")
+        .map_err(sqlite_err)?;
+    let rules: Vec<Rule> = rs
+        .query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))
+        })
+        .map_err(sqlite_err)?
+        .filter_map(Result::ok)
+        .filter_map(|(k, pattern, topic_id)| {
+            RuleKind::parse(&k).map(|kind| Rule {
+                kind,
+                pattern,
+                topic_id,
+            })
+        })
+        .collect();
+    let mut st = store.conn().prepare(FACTS_SQL).map_err(sqlite_err)?;
+    let files = st
+        .query_map([], |r| {
+            Ok(FileRow {
+                id: r.get(0)?,
+                path: r.get(1)?,
+                title: r.get(2)?,
+                author: r.get(3)?,
+                year: r.get(4)?,
+                subject: r.get(5)?,
+                folder: r.get(6)?,
+                is_scan: r.get::<_, i64>(7)? != 0,
+                assigned: r.get(8)?,
+            })
+        })
+        .map_err(sqlite_err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(sqlite_err)?;
+    let mut centroids: HashMap<i64, Centroid> = HashMap::new();
+    let mut rows = Vec::with_capacity(files.len());
+    for f in files {
+        let stem = Path::new(&f.path)
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let v = embed(&text_of(f.title.as_deref(), f.subject.as_deref(), &stem));
+        if let Some(t) = f.assigned {
+            centroids.entry(t).or_default().add(&v);
+        }
+        rows.push((f, v));
+    }
+    Ok(Ctx {
+        thr,
+        defs,
+        rules,
+        rows,
+        centroids,
+    })
+}
+
+/// Content similarity of `v` to every topic with enough examples; `skip_own` removes the file's own
+/// contribution from that topic (leave-one-out).
+pub(crate) fn semantic_for(centroids: &HashMap<i64, Centroid>, v: &SparseVec, skip_own: Option<i64>) -> Vec<Semantic> {
+    if v.is_empty() {
+        return Vec::new();
+    }
+    let mut out: Vec<Semantic> = centroids
+        .iter()
+        .map(|(t, c)| {
+            let (sim, n) = if skip_own == Some(*t) {
+                c.similarity_without(v)
+            } else {
+                (c.similarity(v), c.n)
+            };
+            Semantic {
+                topic_id: *t,
+                similarity: f64::from(sim),
+                examples: n,
+            }
+        })
+        .filter(|s| s.examples >= SEM_MIN_EXAMPLES && s.similarity > SEM_FLOOR)
+        .collect();
+    out.sort_by_key(|s| s.topic_id);
+    out
 }
 
 const FACTS_SQL: &str = "SELECT f.id, f.path, b.title, b.author, b.year, b.subject, b.folder_hint,
@@ -357,53 +471,8 @@ impl Service {
 
     pub fn suggestions(&self, filter: &SuggestionFilterDto) -> Result<SuggestionPageDto, ErrorDto> {
         let store = self.store()?;
-        let settings = Settings::load(&store).map_err(store_err)?;
-        let thr = Thresholds {
-            high: settings.threshold_high,
-            low: settings.threshold_low,
-        };
-        let defs: Vec<TopicDef> = topics_of(&store)?
-            .into_iter()
-            .map(|t| TopicDef {
-                id: t.id,
-                name: t.name,
-                keywords: t.keywords,
-            })
-            .collect();
-        let mut rs = store
-            .conn()
-            .prepare("SELECT kind, pattern, topic_id FROM topic_rules")
-            .map_err(sqlite_err)?;
-        let rules: Vec<Rule> = rs
-            .query_map([], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))
-            })
-            .map_err(sqlite_err)?
-            .filter_map(Result::ok)
-            .filter_map(|(k, pattern, topic_id)| {
-                RuleKind::parse(&k).map(|kind| Rule {
-                    kind,
-                    pattern,
-                    topic_id,
-                })
-            })
-            .collect();
-        let mut st = store.conn().prepare(FACTS_SQL).map_err(sqlite_err)?;
-        let rows = st
-            .query_map([], |r| {
-                Ok(FileRow {
-                    id: r.get(0)?,
-                    path: r.get(1)?,
-                    title: r.get(2)?,
-                    author: r.get(3)?,
-                    year: r.get(4)?,
-                    subject: r.get(5)?,
-                    folder: r.get(6)?,
-                    is_scan: r.get::<_, i64>(7)? != 0,
-                    assigned: r.get(8)?,
-                })
-            })
-            .map_err(sqlite_err)?;
+        let ctx = load_ctx(&store)?;
+        let (thr, defs, rules) = (ctx.thr, &ctx.defs, &ctx.rules);
         let limit = if filter.limit == 0 { 100 } else { filter.limit.min(500) };
         let query = filter
             .query
@@ -414,8 +483,7 @@ impl Service {
         let mut topic_counts = std::collections::BTreeMap::new();
         let mut total = 0u64;
         let mut items = Vec::new();
-        for row in rows {
-            let f = row.map_err(sqlite_err)?;
+        for (f, vec) in ctx.rows {
             let dto = match f.assigned {
                 Some(t) => SuggestionDto {
                     file_id: f.id,
@@ -440,8 +508,9 @@ impl Service {
                         subject: f.subject,
                         folder: f.folder,
                         is_scan: f.is_scan,
+                        semantic: semantic_for(&ctx.centroids, &vec, None),
                     };
-                    let s = suggest(&facts, &defs, &rules, &thr);
+                    let s = suggest(&facts, defs, rules, &thr);
                     SuggestionDto {
                         file_id: f.id,
                         path: f.path,

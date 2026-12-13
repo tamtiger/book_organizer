@@ -24,6 +24,7 @@ fn facts(title: &str, subject: &str, folder: &str, author: &str) -> Facts {
         folder: opt(folder),
         author: opt(author),
         is_scan: false,
+        semantic: vec![],
     }
 }
 

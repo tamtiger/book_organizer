@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261214-022950-semantic-ui",
+  "title": "Giao diện nhóm gợi ý và độ chính xác",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Giao diện nhóm gợi ý và độ chính xác",
+  "nonGoals": [],
+  "epicId": "20261214-022947-v04-semantic",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Giao diện nhóm gợi ý và độ chính xác",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-14T02:29:50.865+07:00",
+  "updatedAt": "2026-12-14T02:29:50.865+07:00"
+}

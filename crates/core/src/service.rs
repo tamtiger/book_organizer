@@ -30,6 +30,7 @@ pub use crate::service_classify::{
 };
 pub use crate::service_move::{MoveItemDto, MoveOpDto, MovePlanDto, MoveToDto};
 pub use crate::service_rename::{RenamePlanDto, RenameRequestDto, RenameRowDto, RulesetDto};
+pub use crate::service_semantic::{ClassificationReportDto, LevelAccuracyDto};
 
 // ---------------------------------------------------------------- DTOs
 

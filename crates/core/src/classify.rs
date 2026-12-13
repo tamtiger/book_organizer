@@ -11,6 +11,12 @@ use crate::normalize::fold_tokens;
 pub const W_SUBJECT: f64 = 0.85;
 pub const W_TITLE: f64 = 0.65;
 pub const W_FOLDER: f64 = 0.55;
+pub const W_SEMANTIC_MAX: f64 = 0.85;
+/// Similarity to a topic's centroid below this is noise; at `SEM_FULL` the signal is at full weight.
+pub const SEM_FLOOR: f64 = 0.08;
+pub const SEM_FULL: f64 = 0.25;
+/// A topic needs this many assigned books before its content counts as a signal.
+pub const SEM_MIN_EXAMPLES: usize = 3;
 pub const W_RULE_AUTHOR: f64 = 0.95;
 pub const W_RULE_FOLDER: f64 = 0.9;
 
@@ -58,6 +64,15 @@ pub struct Facts {
     pub subject: Option<String>,
     pub folder: Option<String>,
     pub is_scan: bool,
+    /// Content similarity to each topic's assigned books (computed by the caller).
+    pub semantic: Vec<Semantic>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Semantic {
+    pub topic_id: i64,
+    pub similarity: f64,
+    pub examples: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -197,6 +212,26 @@ pub fn suggest(facts: &Facts, topics: &[TopicDef], rules: &[Rule], t: &Threshold
                 format!("thư mục cùng tên chủ đề “{}”", tp.name),
             );
         }
+    }
+    for s in &facts.semantic {
+        if s.examples < SEM_MIN_EXAMPLES || s.similarity <= SEM_FLOOR {
+            continue;
+        }
+        let strength = ((s.similarity - SEM_FLOOR) / (SEM_FULL - SEM_FLOOR)).clamp(0.0, 1.0);
+        let name = topics
+            .iter()
+            .find(|x| x.id == s.topic_id)
+            .map_or("?", |x| x.name.as_str());
+        add(
+            s.topic_id,
+            W_SEMANTIC_MAX * strength,
+            "semantic",
+            format!(
+                "nội dung giống {} sách bạn đã gán vào “{name}” ({}%)",
+                s.examples,
+                (s.similarity * 100.0).round() as i64
+            ),
+        );
     }
     let best = found
         .into_iter()
