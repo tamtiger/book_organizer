@@ -61,6 +61,7 @@ fn req(e: &Env, names: &[&str], rules: Vec<Rule>) -> RenameRequestDto {
     RenameRequestDto {
         file_ids: names.iter().map(|n| id(e, n)).collect(),
         rules,
+        exclude_ids: vec![],
     }
 }
 
@@ -245,6 +246,7 @@ fn bad_rules_and_missing_files_are_handled() {
     let ghost = RenameRequestDto {
         file_ids: vec![999_999, id(&e, "a.txt"), id(&e, "a.txt")],
         rules: vec![Rule::Case { mode: CaseMode::Upper }],
+        exclude_ids: vec![],
     };
     let plan = e.svc.rename_preview(&ghost).unwrap();
     assert_eq!(plan.rows.len(), 1, "id lạ bị bỏ qua, id lặp chỉ tính một lần");

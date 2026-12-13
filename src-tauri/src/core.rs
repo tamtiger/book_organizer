@@ -92,6 +92,19 @@ impl Core {
         excludes: Vec<String>,
         emit: Arc<dyn Fn(ScanEvent) + Send + Sync>,
     ) -> Result<(), ErrorDto> {
+        // a manual scan must not start in the middle of an apply/undo either
+        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
+        self.scan_start_with(roots, excludes, emit, true)
+    }
+
+    /// `remember` = replace the folders the watcher repeats (false for the watcher's own scans).
+    fn scan_start_with(
+        &self,
+        roots: Vec<String>,
+        excludes: Vec<String>,
+        emit: Arc<dyn Fn(ScanEvent) + Send + Sync>,
+        remember: bool,
+    ) -> Result<(), ErrorDto> {
         let roots: Vec<PathBuf> = roots.into_iter().map(PathBuf::from).collect();
         Service::check_roots(&roots)?;
         if self
@@ -108,7 +121,12 @@ impl Core {
         let (svc, busy, ctl2) = (self.service.clone(), self.busy.clone(), ctl.clone());
         let handle = std::thread::spawn(move || {
             let _guard = BusyGuard(busy);
-            let result = svc.scan(&roots, &excludes, &ctl2, &mut |p| emit(ScanEvent::Progress(p.clone())));
+            let mut progress = |p: &ProgressDto| emit(ScanEvent::Progress(p.clone()));
+            let result = if remember {
+                svc.scan(&roots, &excludes, &ctl2, &mut progress)
+            } else {
+                svc.scan_watched(&roots, &excludes, &ctl2, &mut progress)
+            };
             emit(match result {
                 Ok(r) => ScanEvent::Finished(r),
                 Err(e) => ScanEvent::Failed(e),
@@ -144,11 +162,16 @@ impl Core {
         if reachable.is_empty() {
             return Ok(WatchOutcome::Offline);
         }
-        if self.busy.load(Ordering::SeqCst) || self.writer.try_lock().is_err() {
+        // Hold the writer lock while the scan flag is set: apply/undo take the same lock first, so
+        // a scan and a write can never start at the same moment.
+        let Ok(_w) = self.writer.try_lock() else {
+            return Ok(WatchOutcome::Busy);
+        };
+        if self.busy.load(Ordering::SeqCst) {
             return Ok(WatchOutcome::Busy);
         }
         let excludes = self.service.last_scan_excludes()?;
-        match self.scan_start(reachable, excludes, emit) {
+        match self.scan_start_with(reachable, excludes, emit, false) {
             Ok(()) => {
                 *self.last_watch.lock().unwrap() = now;
                 Ok(WatchOutcome::Started)
@@ -193,13 +216,14 @@ impl Core {
     }
 
     pub fn apply(&self, sels: &[SelectionDto]) -> Result<ApplyResultDto, ErrorDto> {
+        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
+        // (the lock comes first: the watcher sets the scan flag while holding it)
         if self.is_scanning() {
             return Err(ErrorDto::new(
                 "scan_running",
                 "Đang quét: hãy đợi quét xong hoặc hủy trước khi áp dụng.",
             ));
         }
-        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
         self.service.apply(sels, &ScanControl::new())
     }
 
@@ -271,6 +295,10 @@ impl Core {
         self.service.export_csv(kind, dest, filter, overwrite)
     }
 
+    pub fn last_scan_roots(&self) -> Result<Vec<String>, ErrorDto> {
+        self.service.last_scan_roots()
+    }
+
     pub fn mark_new_reviewed(&self) -> Result<(), ErrorDto> {
         self.service.mark_new_reviewed()
     }
@@ -293,13 +321,14 @@ impl Core {
 
     /// Moves files; refused while a scan runs or another write is in progress, like `apply`.
     pub fn apply_move(&self, dest_root: &str, items: &[MoveItemDto]) -> Result<ApplyResultDto, ErrorDto> {
+        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
+        // (the lock comes first: the watcher sets the scan flag while holding it)
         if self.is_scanning() {
             return Err(ErrorDto::new(
                 "scan_running",
                 "Đang quét: hãy đợi quét xong hoặc hủy trước khi di chuyển.",
             ));
         }
-        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
         self.service.apply_move(dest_root, items, &ScanControl::new())
     }
 
@@ -309,13 +338,14 @@ impl Core {
 
     /// Renames files; refused while a scan runs or another write is in progress, like `apply`.
     pub fn apply_rename(&self, req: &RenameRequestDto) -> Result<ApplyResultDto, ErrorDto> {
+        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
+        // (the lock comes first: the watcher sets the scan flag while holding it)
         if self.is_scanning() {
             return Err(ErrorDto::new(
                 "scan_running",
                 "Đang quét: hãy đợi quét xong hoặc hủy trước khi đổi tên.",
             ));
         }
-        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
         self.service.apply_rename(req, &ScanControl::new())
     }
 
@@ -336,13 +366,14 @@ impl Core {
     }
 
     pub fn undo(&self, batch_id: i64) -> Result<UndoResultDto, ErrorDto> {
+        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
+        // (the lock comes first: the watcher sets the scan flag while holding it)
         if self.is_scanning() {
             return Err(ErrorDto::new(
                 "scan_running",
                 "Đang quét: hãy đợi quét xong hoặc hủy trước khi hoàn tác.",
             ));
         }
-        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
         self.service.undo(batch_id)
     }
 }

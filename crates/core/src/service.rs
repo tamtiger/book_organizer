@@ -374,6 +374,29 @@ impl Service {
         ctl: &ScanControl,
         progress: &mut dyn FnMut(&ProgressDto),
     ) -> Result<ScanResultDto, ErrorDto> {
+        self.scan_inner(roots, excludes, ctl, progress, true)
+    }
+
+    /// A scan started by the folder watcher: same work, but it does not replace the remembered
+    /// folders (the watcher may scan only the reachable part of them).
+    pub fn scan_watched(
+        &self,
+        roots: &[PathBuf],
+        excludes: &[String],
+        ctl: &ScanControl,
+        progress: &mut dyn FnMut(&ProgressDto),
+    ) -> Result<ScanResultDto, ErrorDto> {
+        self.scan_inner(roots, excludes, ctl, progress, false)
+    }
+
+    fn scan_inner(
+        &self,
+        roots: &[PathBuf],
+        excludes: &[String],
+        ctl: &ScanControl,
+        progress: &mut dyn FnMut(&ProgressDto),
+        remember: bool,
+    ) -> Result<ScanResultDto, ErrorDto> {
         Self::check_roots(roots)?;
         let mut store = self.store()?;
         let opts = ScanOptions {
@@ -391,7 +414,7 @@ impl Service {
         })
         .map_err(scan_err)?;
         if s.status == RunStatus::Completed {
-            crate::service_new::after_scan(&store, roots, excludes).map_err(store_err)?;
+            crate::service_new::after_scan(&store, remember.then_some((roots, excludes))).map_err(store_err)?;
         }
         let mut res = ScanResultDto {
             status: s.status.as_str().to_string(),

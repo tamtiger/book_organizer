@@ -376,6 +376,7 @@ fn rename_commands_preview_apply_undo_and_guard() {
     let req = RenameRequestDto {
         file_ids: ids,
         rules: vec![Rule::Case { mode: CaseMode::Upper }],
+        exclude_ids: vec![],
     };
     assert_eq!(e.core.rename_preview(&req).unwrap().changed_count, 1);
     let r = e.core.apply_rename(&req).unwrap();
@@ -536,4 +537,33 @@ fn export_csv_command_writes_duplicates_and_refuses_bad_targets() {
             .code,
         "bad_export"
     );
+}
+
+#[test]
+fn watcher_scan_never_narrows_the_remembered_folders_and_scans_do_not_overlap_writes() {
+    use bo_app::core::WatchOutcome::*;
+    use std::time::{Duration, Instant};
+    let e = env();
+    let second = e.tmp.path().join("drive2");
+    w(&second, "x.bin", b"on the other drive");
+    let both = vec![
+        e.root.to_string_lossy().into_owned(),
+        second.to_string_lossy().into_owned(),
+    ];
+    let (emit, _log) = collector();
+    e.core.scan_start(both.clone(), vec![], emit.clone()).unwrap();
+    e.core.wait_scan();
+    watch_on(&e, 5);
+    // the second drive is unplugged for one tick
+    let away = e.tmp.path().join("drive2_away");
+    fs::rename(&second, &away).unwrap();
+    let due = Instant::now() + Duration::from_secs(10 * 60);
+    assert_eq!(e.core.watch_tick(due, emit.clone()).unwrap(), Started);
+    e.core.wait_scan();
+    assert_eq!(e.core.last_scan_roots().unwrap(), both, "ổ vắng mặt vẫn được nhớ");
+    // a manual scan replaces the list on purpose
+    fs::rename(&away, &second).unwrap();
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    assert_eq!(e.core.last_scan_roots().unwrap(), roots(&e));
 }

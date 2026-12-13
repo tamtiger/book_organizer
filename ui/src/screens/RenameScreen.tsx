@@ -67,12 +67,15 @@ export function RenameScreen({ api, onError }: Props) {
   const key = JSON.stringify([ids, rules]);
   useEffect(() => {
     if (ids.length === 0 || rules.length === 0) {
+      seq.current++; // an answer still in flight must not bring the old plan back
+      setPreviewing(false);
       setPlan(null);
       setRuleError(null);
       return;
     }
     const mine = ++seq.current;
     setPreviewing(true);
+    setPlan(null);
     const t = setTimeout(async () => {
       try {
         const p = await api.renamePreview({ fileIds: ids, rules });
@@ -140,7 +143,8 @@ export function RenameScreen({ api, onError }: Props) {
   const apply = async () => {
     setConfirming(false);
     try {
-      const r = await api.applyRename({ fileIds: toApply.map((x) => x.fileId), rules });
+      // all previewed ids + the unticked ones: the numbering then matches what was previewed
+      const r = await api.applyRename({ fileIds: (plan?.rows ?? []).map((x) => x.fileId), rules, excludeIds: [...excluded] });
       setResult(r);
       setUndoNote(null);
       setSelected(new Set());

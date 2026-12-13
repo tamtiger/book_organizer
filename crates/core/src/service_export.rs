@@ -43,7 +43,7 @@ fn check_dest(dest: &str, overwrite: bool) -> Result<&Path, ErrorDto> {
 
 /// Writes through a temporary file so a failure never leaves a half-written export.
 fn write_atomic(dest: &Path, text: &str) -> Result<(), ErrorDto> {
-    let tmp = dest.with_extension("csv.part");
+    let tmp = dest.with_file_name(format!(".bo-export-{}.part", std::process::id()));
     let fail = |_| ErrorDto::new("export_failed", "Không ghi được file CSV.");
     std::fs::write(&tmp, text.as_bytes()).map_err(fail)?;
     std::fs::rename(&tmp, dest).map_err(|e| {
@@ -102,33 +102,25 @@ impl Service {
         let names: std::collections::HashMap<i64, String> =
             self.topics()?.into_iter().map(|t| (t.id, t.name)).collect();
         let yn = |b: bool| if b { "có" } else { "không" }.to_string();
-        let mut rows = Vec::new();
-        let mut page = filter.clone();
-        page.limit = 500;
-        page.offset = 0;
-        loop {
-            let p = self.suggestions(&page)?;
-            if p.items.is_empty() {
-                break;
-            }
-            page.offset += p.items.len();
-            for i in p.items {
-                rows.push(vec![
-                    i.path,
-                    i.title.unwrap_or_default(),
-                    i.author.unwrap_or_default(),
-                    i.year.map(|y| y.to_string()).unwrap_or_default(),
-                    yn(i.is_scan),
-                    yn(i.is_new),
-                    i.topic_id.and_then(|t| names.get(&t).cloned()).unwrap_or_default(),
-                    i.level,
-                    format!("{:.2}", i.confidence),
-                    i.reasons.into_iter().map(|r| r.text).collect::<Vec<_>>().join("; "),
-                ]);
-            }
-            if page.offset as u64 >= p.total {
-                break;
-            }
+        // one pass over the whole library (not page after page, which would reload it every time)
+        let mut all = filter.clone();
+        all.limit = usize::MAX;
+        all.offset = 0;
+        let p = self.suggestions_capped(&all, usize::MAX)?;
+        let mut rows = Vec::with_capacity(p.items.len());
+        for i in p.items {
+            rows.push(vec![
+                i.path,
+                i.title.unwrap_or_default(),
+                i.author.unwrap_or_default(),
+                i.year.map(|y| y.to_string()).unwrap_or_default(),
+                yn(i.is_scan),
+                yn(i.is_new),
+                i.topic_id.and_then(|t| names.get(&t).cloned()).unwrap_or_default(),
+                i.level,
+                format!("{:.2}", i.confidence),
+                i.reasons.into_iter().map(|r| r.text).collect::<Vec<_>>().join("; "),
+            ]);
         }
         Ok(rows)
     }

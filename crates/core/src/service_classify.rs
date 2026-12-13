@@ -480,10 +480,23 @@ impl Service {
     }
 
     pub fn suggestions(&self, filter: &SuggestionFilterDto) -> Result<SuggestionPageDto, ErrorDto> {
+        self.suggestions_capped(filter, 500)
+    }
+
+    /// `suggestions` with another page-size cap (the CSV export reads everything in one pass).
+    pub(crate) fn suggestions_capped(
+        &self,
+        filter: &SuggestionFilterDto,
+        max_limit: usize,
+    ) -> Result<SuggestionPageDto, ErrorDto> {
         let store = self.store()?;
         let ctx = load_ctx(&store)?;
         let (thr, defs, rules) = (ctx.thr, &ctx.defs, &ctx.rules);
-        let limit = if filter.limit == 0 { 100 } else { filter.limit.min(500) };
+        let limit = if filter.limit == 0 {
+            100
+        } else {
+            filter.limit.min(max_limit)
+        };
         let query = filter
             .query
             .as_ref()

@@ -92,7 +92,12 @@ fn exports_books_with_topic_and_honours_the_filter() {
     assert!(text.contains("Ẩm thực,assigned,1.00"), "{text}");
     assert!(text.contains("'=HYPERLINK"), "công thức bị vô hiệu: {text}");
     assert!(text.ends_with("\r\n"));
-    assert!(!e.tmp.path().join("books.csv.part").exists());
+    assert!(
+        !e.tmp
+            .path()
+            .join(format!(".bo-export-{}.part", std::process::id()))
+            .exists()
+    );
     // only the assigned book
     let out2 = dest(&e, "assigned.csv");
     let f = SuggestionFilterDto {

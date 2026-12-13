@@ -42,11 +42,14 @@ impl Default for Settings {
 }
 
 /// Small named values kept beside the settings (reviewed scan run, last scanned folders...).
-pub fn kv_get(store: &Store, key: &str) -> Option<String> {
-    store
+/// `Ok(None)` only when the key is absent; a database error is an error (a busy database must not
+/// look like a missing value).
+pub fn kv_get(store: &Store, key: &str) -> Result<Option<String>> {
+    use rusqlite::OptionalExtension;
+    Ok(store
         .conn()
         .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0))
-        .ok()
+        .optional()?)
 }
 
 pub fn kv_set(store: &Store, key: &str, value: &str) -> Result<()> {

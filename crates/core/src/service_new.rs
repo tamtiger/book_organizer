@@ -14,20 +14,27 @@ const EXCLUDES: &str = "last_scan_excludes";
 /// Files whose `first_run` is greater than this are new. A library that was never scanned reports
 /// `i64::MAX` so nothing counts as new before the first scan finishes.
 pub(crate) fn reviewed_run(store: &Store) -> i64 {
-    kv_get(store, REVIEWED).and_then(|v| v.parse().ok()).unwrap_or(i64::MAX)
+    kv_get(store, REVIEWED)
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(i64::MAX)
 }
 
-/// Called after every completed scan: remember the folders, and make the very first scan the
-/// baseline so a whole existing library is not shown as "new".
-pub(crate) fn after_scan(store: &Store, roots: &[PathBuf], excludes: &[String]) -> StoreResult<()> {
-    let list: Vec<String> = roots.iter().map(|r| r.to_string_lossy().into_owned()).collect();
-    kv_set(store, ROOTS, &serde_json::to_string(&list).expect("roots serialise"))?;
-    kv_set(
-        store,
-        EXCLUDES,
-        &serde_json::to_string(excludes).expect("excludes serialise"),
-    )?;
-    if kv_get(store, REVIEWED).is_none() {
+/// Called after every completed scan: make the very first scan the baseline so a whole existing
+/// library is not shown as "new", and, for a scan the user asked for, remember its folders and
+/// exclusions (a watcher scan passes `None` so it never narrows the remembered list).
+pub(crate) fn after_scan(store: &Store, remember: Option<(&[PathBuf], &[String])>) -> StoreResult<()> {
+    if let Some((roots, excludes)) = remember {
+        let list: Vec<String> = roots.iter().map(|r| r.to_string_lossy().into_owned()).collect();
+        kv_set(store, ROOTS, &serde_json::to_string(&list).expect("roots serialise"))?;
+        kv_set(
+            store,
+            EXCLUDES,
+            &serde_json::to_string(excludes).expect("excludes serialise"),
+        )?;
+    }
+    if kv_get(store, REVIEWED)?.is_none() {
         let last: i64 = store
             .conn()
             .query_row("SELECT COALESCE(MAX(id), 0) FROM scan_runs", [], |r| r.get(0))?;
@@ -41,6 +48,7 @@ impl Service {
     pub fn last_scan_roots(&self) -> std::result::Result<Vec<String>, ErrorDto> {
         let store = self.store()?;
         Ok(kv_get(&store, ROOTS)
+            .map_err(crate::service::store_err)?
             .and_then(|v| serde_json::from_str(&v).ok())
             .unwrap_or_default())
     }
@@ -49,6 +57,7 @@ impl Service {
     pub fn last_scan_excludes(&self) -> std::result::Result<Vec<String>, ErrorDto> {
         let store = self.store()?;
         Ok(kv_get(&store, EXCLUDES)
+            .map_err(crate::service::store_err)?
             .and_then(|v| serde_json::from_str(&v).ok())
             .unwrap_or_default())
     }

@@ -177,7 +177,7 @@ describe("Đổi tên hàng loạt", () => {
     expect(applyRename).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Áp dụng đổi tên" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đổi tên" }));
-    expect(applyRename).toHaveBeenCalledWith({ fileIds: [1], rules: [{ type: "case", mode: "title" }] });
+    expect(applyRename).toHaveBeenCalledWith({ fileIds: [1, 2, 3], rules: [{ type: "case", mode: "title" }], excludeIds: [2] });
     expect(await screen.findByText("Đã đổi tên 1, bỏ qua 0, lỗi 0, bị chặn 0.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Hoàn tác lô này" }));
     expect(undo).toHaveBeenCalledWith(9);
@@ -215,5 +215,21 @@ describe("Đổi tên hàng loạt", () => {
     await user.click(screen.getByRole("button", { name: "Xóa bộ Chuẩn" }));
     await waitFor(() => expect(deleteRuleset).toHaveBeenCalledWith(4));
     confirm.mockRestore();
+  });
+});
+
+describe("Xem trước cũ không quay lại", () => {
+  it("drops an answer that arrives after the selection was cleared", async () => {
+    let release: (p: RenamePlanDto) => void = () => {};
+    const renamePreview = vi.fn(() => new Promise<RenamePlanDto>((res) => (release = res)));
+    const { user } = await open({ renamePreview });
+    await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
+    await user.click(screen.getByRole("button", { name: "+ Hoa/thường" }));
+    await waitFor(() => expect(renamePreview).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: "Bỏ chọn" }));
+    release(plan([row(1, "a_b.pdf", "A B.pdf")]));
+    await waitFor(() => expect(screen.queryByText("Đang xem trước…")).not.toBeInTheDocument());
+    expect(screen.queryByText("A B.pdf")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Áp dụng đổi tên" })).not.toBeInTheDocument();
   });
 });

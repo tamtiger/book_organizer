@@ -16,6 +16,10 @@ use crate::store::Store;
 pub struct RenameRequestDto {
     pub file_ids: Vec<i64>,
     pub rules: Vec<Rule>,
+    /// Files left out of the apply (unticked in the preview). Numbering is still computed over all
+    /// `file_ids`, so the names match the preview.
+    #[serde(default)]
+    pub exclude_ids: Vec<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -237,7 +241,8 @@ impl Service {
     /// and runs through the move journal, so it can be undone like any other batch.
     pub fn apply_rename(&self, req: &RenameRequestDto, ctl: &ScanControl) -> Result<ApplyResultDto, ErrorDto> {
         let mut store = self.store()?;
-        let items = rename_items(&store, &req.file_ids, &req.rules)?;
+        let mut items = rename_items(&store, &req.file_ids, &req.rules)?;
+        items.retain(|i| !req.exclude_ids.contains(&i.file_id));
         let opts = MoveOptions {
             allow_chain: true,
             ..Default::default()

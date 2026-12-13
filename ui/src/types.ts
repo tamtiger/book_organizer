@@ -268,6 +268,8 @@ export type RenameRule =
 export interface RenameRequestDto {
   fileIds: number[];
   rules: RenameRule[];
+  /** Files left out of the apply; numbering still counts them so names match the preview. */
+  excludeIds?: number[];
 }
 
 export interface RenameRowDto {

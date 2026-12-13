@@ -229,6 +229,7 @@ fn service_apply_rename_changes_names_reports_files_and_undoes() {
     let req = RenameRequestDto {
         file_ids: ids.clone(),
         rules: vec![Rule::Case { mode: CaseMode::Upper }],
+        exclude_ids: vec![],
     };
     let preview = svc.rename_preview(&req).unwrap();
     assert_eq!(preview.changed_count, 3);
@@ -251,6 +252,7 @@ fn service_apply_rename_changes_names_reports_files_and_undoes() {
             &RenameRequestDto {
                 file_ids: ids,
                 rules: vec![Rule::Case { mode: CaseMode::Lower }],
+                exclude_ids: vec![],
             },
             &ScanControl::new(),
         )
@@ -260,10 +262,52 @@ fn service_apply_rename_changes_names_reports_files_and_undoes() {
         svc.apply_rename(
             &RenameRequestDto {
                 file_ids: vec![],
-                rules: vec![]
+                rules: vec![],
+                exclude_ids: vec![],
             },
             &ScanControl::new()
         )
         .is_err()
     );
+}
+
+#[test]
+fn excluded_files_keep_the_numbering_the_preview_showed() {
+    let (svc, root) = {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("lib");
+        std::fs::create_dir_all(&root).unwrap();
+        let svc = bo_core::service::Service::new(
+            tmp.path().join("bo.db"),
+            std::sync::Arc::new(bo_core::testing::DirRecycler::new(tmp.path().join("bin")).unwrap()),
+        );
+        std::mem::forget(tmp);
+        (svc, root)
+    };
+    for n in ["a.txt", "b.txt", "c.txt"] {
+        std::fs::write(root.join(n), n.as_bytes()).unwrap();
+    }
+    svc.scan(std::slice::from_ref(&root), &[], &ScanControl::new(), &mut |_| {})
+        .unwrap();
+    let items = svc.suggestions(&Default::default()).unwrap().items;
+    let id = |n: &str| items.iter().find(|i| i.path.ends_with(n)).unwrap().file_id;
+    let rules = vec![Rule::Numbering {
+        start: 1,
+        step: 1,
+        width: 2,
+        position: bo_core::rename::NumberPosition::Prefix,
+        separator: " ".into(),
+    }];
+    let req = RenameRequestDto {
+        file_ids: vec![id("a.txt"), id("b.txt"), id("c.txt")],
+        rules,
+        exclude_ids: vec![id("b.txt")],
+    };
+    let r = svc.apply_rename(&req, &ScanControl::new()).unwrap();
+    assert_eq!(r.done, 2);
+    assert!(
+        root.join("01 a.txt").exists() && root.join("03 c.txt").exists(),
+        "c giữ số 03 như xem trước"
+    );
+    assert!(root.join("b.txt").exists());
 }
