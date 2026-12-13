@@ -12,12 +12,14 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::control::ScanControl;
-use crate::dedupe::{Group, exact_groups};
+use crate::dedupe::{Group, exact_groups_with};
 use crate::executor::{self, Recycler};
 use crate::hasher::hash_pending;
 use crate::planner::{self, OpStatus, Plan, PlanError, Selection};
 use crate::recycle::caps_for;
 use crate::scanner::{Progress, RunStatus, ScanError, ScanOptions, scan as scan_roots};
+use crate::settings::Settings;
+use crate::similar::{SimilarGroup, similar_groups};
 use crate::store::{Store, StoreError};
 
 // ---------------------------------------------------------------- DTOs
@@ -75,6 +77,8 @@ pub struct MemberDto {
     pub size: i64,
     pub mtime_secs: i64,
     pub volume_id: Option<String>,
+    /// Lower-case extension without the dot.
+    pub ext: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -159,6 +163,33 @@ pub struct HistoryDto {
     pub batches: Vec<BatchDto>,
 }
 
+/// Suspected-duplicate group: for review only, never deletable.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarGroupDto {
+    pub id: String,
+    /// `version`, `format`, `size` or `name`.
+    pub kind: String,
+    pub score: f64,
+    pub reason: String,
+    pub members: Vec<MemberDto>,
+    pub keep_index: usize,
+    pub keep_reason: String,
+    /// True for `version` and `format`: the default is to keep every member.
+    pub keep_all: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarReportDto {
+    pub groups: Vec<SimilarGroupDto>,
+    pub comparisons: u64,
+    pub skipped_blocks: u64,
+    pub skipped_files: u64,
+}
+
+pub type SettingsDto = Settings;
+
 // ---------------------------------------------------------------- errors
 
 fn store_err(e: StoreError) -> ErrorDto {
@@ -226,12 +257,37 @@ fn group_dto(g: &Group) -> GroupDto {
                 size: m.size,
                 mtime_secs: m.mtime.div_euclid(1_000_000_000),
                 volume_id: m.volume_id.clone(),
+                ext: m.ext.clone(),
             })
             .collect(),
         keep_index: g.keep,
         keep_reason: g.keep_reason.clone(),
         reclaimable_by_volume: g.reclaimable_by_volume.clone(),
         reclaimable_bytes: g.reclaimable_by_volume.values().sum(),
+    }
+}
+
+fn member_dto(m: &crate::dedupe::Member) -> MemberDto {
+    MemberDto {
+        id: m.file_row_id,
+        path: m.path.clone(),
+        size: m.size,
+        mtime_secs: m.mtime.div_euclid(1_000_000_000),
+        volume_id: m.volume_id.clone(),
+        ext: m.ext.clone(),
+    }
+}
+
+fn similar_dto(g: &SimilarGroup) -> SimilarGroupDto {
+    SimilarGroupDto {
+        id: g.id.clone(),
+        kind: g.kind.as_str().to_string(),
+        score: g.score,
+        reason: g.reason.clone(),
+        members: g.members.iter().map(member_dto).collect(),
+        keep_index: 0,
+        keep_reason: g.keep_reason.clone(),
+        keep_all: g.keep_all,
     }
 }
 
@@ -369,7 +425,12 @@ impl Service {
     /// Duplicate groups, most reclaimable space first (ties by id for a stable order).
     pub fn groups(&self) -> Result<Vec<GroupDto>, ErrorDto> {
         let store = self.store()?;
-        let mut gs: Vec<GroupDto> = exact_groups(&store).map_err(store_err)?.iter().map(group_dto).collect();
+        let rules = Settings::load(&store).map_err(store_err)?.keep_rules();
+        let mut gs: Vec<GroupDto> = exact_groups_with(&store, &rules)
+            .map_err(store_err)?
+            .iter()
+            .map(group_dto)
+            .collect();
         gs.sort_by(|a, b| {
             b.reclaimable_bytes
                 .cmp(&a.reclaimable_bytes)
@@ -378,8 +439,63 @@ impl Service {
         Ok(gs)
     }
 
+    /// Suspected duplicates (by name/size), most members first. Review only.
+    pub fn similar_groups(&self) -> Result<SimilarReportDto, ErrorDto> {
+        let store = self.store()?;
+        let settings = Settings::load(&store).map_err(store_err)?;
+        let dismissed = self.dismissed(&store)?;
+        let r = similar_groups(&store, &settings.params(), &settings.keep_rules(), &dismissed).map_err(store_err)?;
+        let mut groups: Vec<SimilarGroupDto> = r.groups.iter().map(similar_dto).collect();
+        groups.sort_by(|a, b| b.members.len().cmp(&a.members.len()).then_with(|| a.id.cmp(&b.id)));
+        Ok(SimilarReportDto {
+            groups,
+            comparisons: r.stats.comparisons,
+            skipped_blocks: r.stats.skipped_blocks,
+            skipped_files: r.stats.skipped_files,
+        })
+    }
+
+    fn dismissed(&self, store: &Store) -> Result<std::collections::HashSet<String>, ErrorDto> {
+        let mut st = store.conn().prepare("SELECT key FROM dismissals").map_err(sqlite_err)?;
+        let set = st
+            .query_map([], |r| r.get::<_, String>(0))
+            .map_err(sqlite_err)?
+            .collect::<Result<_, _>>()
+            .map_err(sqlite_err)?;
+        Ok(set)
+    }
+
+    /// Marks a suspected group as "not a duplicate" so it is not listed again.
+    pub fn dismiss_similar(&self, group_id: &str) -> Result<(), ErrorDto> {
+        if !group_id.starts_with("s:") || group_id.len() > 64 {
+            return Err(ErrorDto::new(
+                "unknown_group",
+                "Nhóm được chọn không còn tồn tại, hãy quét lại.",
+            ));
+        }
+        let store = self.store()?;
+        store
+            .conn()
+            .execute("INSERT OR IGNORE INTO dismissals (key) VALUES (?1)", [group_id])
+            .map_err(sqlite_err)?;
+        Ok(())
+    }
+
+    pub fn settings(&self) -> Result<SettingsDto, ErrorDto> {
+        Settings::load(&self.store()?).map_err(store_err)
+    }
+
+    pub fn save_settings(&self, s: &SettingsDto) -> Result<SettingsDto, ErrorDto> {
+        s.validate().map_err(|m| ErrorDto::new("bad_settings", &m))?;
+        let mut clean = s.clone();
+        clean.format_order = clean.format_order.iter().map(|e| e.to_lowercase()).collect();
+        clean.save(&self.store()?).map_err(store_err)?;
+        Ok(clean)
+    }
+
     fn build_plan(&self, store: &Store, sels: &[SelectionDto]) -> Result<Plan, ErrorDto> {
-        let groups = exact_groups(store).map_err(store_err)?;
+        let rules = Settings::load(store).map_err(store_err)?.keep_rules();
+        let groups = exact_groups_with(store, &rules).map_err(store_err)?;
         let mut selections = Vec::new();
         for s in sels {
             let hash = from_hex(&s.group_id).ok_or_else(|| plan_err(PlanError::UnknownGroup { group_hash: vec![] }))?;

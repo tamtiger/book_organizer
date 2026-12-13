@@ -12,6 +12,8 @@ fn m(id: i64, path: &str, size: i64, mtime: i64, vol: &str, flags: u32) -> Membe
         volume_id: Some(vol.to_string()),
         file_id: Some(format!("{id:016X}")),
         flags,
+        ext: String::new(),
+        ctime: None,
     }
 }
 

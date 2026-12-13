@@ -275,3 +275,116 @@ fn recover_reconciles_a_batch_left_in_progress() {
     assert_eq!((rec.done, rec.failed), (3, 0));
     assert_eq!(e.svc.history().unwrap().batches[0].status, "done");
 }
+
+fn add_similar(e: &Env) {
+    w(&e.root, "Dune.epub", &vec![3u8; 40_000]);
+    w(&e.root, "Dune.pdf", &vec![4u8; 90_000]);
+    w(&e.root, "Atlas of Anatomy.pdf", &vec![5u8; 50_000]);
+    w(&e.root, "atlas_of_anatomy (1).pdf", &vec![6u8; 51_000]);
+}
+
+#[test]
+fn similar_groups_list_review_only_suspicions_with_reasons() {
+    let e = env();
+    add_similar(&e);
+    scan(&e);
+    let r = e.svc.similar_groups().unwrap();
+    let kinds: Vec<&str> = r.groups.iter().map(|g| g.kind.as_str()).collect();
+    assert!(kinds.contains(&"format") && kinds.contains(&"size"), "{kinds:?}");
+    let format = r.groups.iter().find(|g| g.kind == "format").unwrap();
+    assert!(format.keep_all && format.members.len() == 2);
+    assert_eq!(format.members[0].ext, "epub", "định dạng ưu tiên đứng đầu");
+    assert!(!format.reason.contains("C:\\") && !format.reason.is_empty());
+    // exact duplicates (a/b/c.bin) are not suspicions
+    assert!(
+        r.groups
+            .iter()
+            .all(|g| g.members.iter().all(|m| !m.path.ends_with("a.bin")))
+    );
+}
+
+#[test]
+fn a_similar_group_can_never_be_applied_and_nothing_is_touched() {
+    let e = env();
+    add_similar(&e);
+    scan(&e);
+    let g = e.svc.similar_groups().unwrap().groups.remove(0);
+    let sel = SelectionDto {
+        group_id: g.id.clone(),
+        delete_ids: vec![g.members[1].id],
+    };
+    assert_eq!(
+        e.svc.preview(std::slice::from_ref(&sel)).unwrap_err().code,
+        "unknown_group"
+    );
+    assert_eq!(
+        e.svc.apply(&[sel], &ScanControl::new()).unwrap_err().code,
+        "unknown_group"
+    );
+    assert!(g.members.iter().all(|m| Path::new(&m.path).exists()));
+    assert!(e.svc.history().unwrap().batches.is_empty());
+}
+
+#[test]
+fn dismissed_groups_stay_hidden_and_bad_ids_are_refused() {
+    let e = env();
+    add_similar(&e);
+    scan(&e);
+    let before = e.svc.similar_groups().unwrap().groups;
+    let id = before[0].id.clone();
+    e.svc.dismiss_similar(&id).unwrap();
+    let after = e.svc.similar_groups().unwrap().groups;
+    assert_eq!(after.len(), before.len() - 1);
+    assert!(after.iter().all(|g| g.id != id));
+    assert_eq!(e.svc.dismiss_similar("abcd").unwrap_err().code, "unknown_group");
+    scan(&e); // rescan keeps the dismissal
+    assert!(e.svc.similar_groups().unwrap().groups.iter().all(|g| g.id != id));
+}
+
+#[test]
+fn settings_round_trip_and_invalid_values_are_rejected() {
+    let e = env();
+    let mut s = e.svc.settings().unwrap();
+    assert_eq!(s.format_order, ["epub", "pdf", "mobi"]);
+    s.preferred_roots = vec!["D:\\Library".into()];
+    s.format_order = vec!["PDF".into(), "epub".into()];
+    s.name_threshold = 0.9;
+    s.size_pct = 5.0;
+    s.max_block = 100;
+    let saved = e.svc.save_settings(&s).unwrap();
+    assert_eq!(saved.format_order, ["pdf", "epub"], "chuẩn hóa chữ thường");
+    assert_eq!(e.svc.settings().unwrap(), saved);
+    for bad in [
+        |s: &mut bo_core::settings::Settings| s.name_threshold = 0.2,
+        |s: &mut bo_core::settings::Settings| s.name_threshold = f64::NAN,
+        |s: &mut bo_core::settings::Settings| s.size_pct = 80.0,
+        |s: &mut bo_core::settings::Settings| s.max_block = 1,
+        |s: &mut bo_core::settings::Settings| s.format_order = vec!["p d f".into()],
+        |s: &mut bo_core::settings::Settings| s.preferred_roots = vec!["  ".into()],
+    ] {
+        let mut t = saved.clone();
+        bad(&mut t);
+        assert_eq!(e.svc.save_settings(&t).unwrap_err().code, "bad_settings");
+    }
+    assert_eq!(e.svc.settings().unwrap(), saved, "giá trị sai không ghi đè");
+}
+
+#[test]
+fn keep_settings_change_which_exact_copy_is_suggested() {
+    let e = env();
+    scan(&e);
+    let before = e.svc.groups().unwrap();
+    let g = before.iter().find(|g| g.members.len() == 3).unwrap();
+    let last = g.members.last().unwrap().path.clone();
+    let folder = Path::new(&last).parent().unwrap().to_string_lossy().into_owned();
+    let mut s = e.svc.settings().unwrap();
+    s.preferred_roots = vec![folder.clone()];
+    e.svc.save_settings(&s).unwrap();
+    let after = e.svc.groups().unwrap();
+    let g2 = after.iter().find(|x| x.id == g.id).unwrap();
+    let keeper = &g2.members[g2.keep_index].path;
+    assert!(
+        keeper.starts_with(&folder),
+        "bản trong thư mục ưu tiên phải được giữ: {keeper}"
+    );
+}

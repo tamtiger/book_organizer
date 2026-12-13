@@ -24,6 +24,7 @@ fn group_dto_uses_camel_case_and_hex_id() {
             size: 70000,
             mtime_secs: 1600000000,
             volume_id: Some("1A2B3C4D".into()),
+            ext: "pdf".into(),
         }],
         keep_index: 0,
         keep_reason: "giữ bản có ngày sửa cũ nhất".into(),
@@ -35,7 +36,7 @@ fn group_dto_uses_camel_case_and_hex_id() {
         json!({
             "id": "ab".repeat(32),
             "size": 70000,
-            "members": [{"id": 7, "path": "C:\\books\\a.pdf", "size": 70000, "mtimeSecs": 1600000000i64, "volumeId": "1A2B3C4D"}],
+            "members": [{"id": 7, "path": "C:\\books\\a.pdf", "size": 70000, "mtimeSecs": 1600000000i64, "volumeId": "1A2B3C4D", "ext": "pdf"}],
             "keepIndex": 0,
             "keepReason": "giữ bản có ngày sửa cũ nhất",
             "reclaimableByVolume": {"1A2B3C4D": 140000},
@@ -150,5 +151,51 @@ fn error_dto_is_code_and_message_without_absolute_paths() {
     assert_eq!(
         to_value(&e),
         json!({"code": "root_not_found", "message": "Thư mục cần quét không tồn tại."})
+    );
+}
+
+#[test]
+fn similar_and_settings_dtos_have_stable_fields() {
+    use bo_core::service::{SimilarGroupDto, SimilarReportDto};
+    let r = SimilarReportDto {
+        groups: vec![SimilarGroupDto {
+            id: "s:abc".into(),
+            kind: "format".into(),
+            score: 1.0,
+            reason: "Cùng tên".into(),
+            members: vec![MemberDto {
+                id: 1,
+                path: "C:\\a.epub".into(),
+                size: 5,
+                mtime_secs: 9,
+                volume_id: None,
+                ext: "epub".into(),
+            }],
+            keep_index: 0,
+            keep_reason: "giữ bản có định dạng ưu tiên (EPUB)".into(),
+            keep_all: true,
+        }],
+        comparisons: 12,
+        skipped_blocks: 1,
+        skipped_files: 400,
+    };
+    assert_eq!(
+        to_value(&r),
+        json!({
+            "groups": [{
+                "id": "s:abc", "kind": "format", "score": 1.0, "reason": "Cùng tên",
+                "members": [{"id": 1, "path": "C:\\a.epub", "size": 5, "mtimeSecs": 9, "volumeId": null, "ext": "epub"}],
+                "keepIndex": 0, "keepReason": "giữ bản có định dạng ưu tiên (EPUB)", "keepAll": true
+            }],
+            "comparisons": 12, "skippedBlocks": 1, "skippedFiles": 400
+        })
+    );
+    let s = bo_core::settings::Settings::default();
+    assert_eq!(
+        to_value(&s),
+        json!({
+            "preferredRoots": [], "formatOrder": ["epub", "pdf", "mobi"],
+            "nameThreshold": 0.85, "sizePct": 2.0, "maxBlock": 300
+        })
     );
 }

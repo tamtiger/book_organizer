@@ -191,6 +191,7 @@ struct Row<'a> {
     name_nfc: &'a str,
     size: i64,
     mtime: i64,
+    ctime: Option<i64>,
     ext: &'a str,
     volume_id: Option<String>,
     file_id: Option<String>,
@@ -201,13 +202,13 @@ struct Row<'a> {
 }
 
 const UPSERT: &str = "
-INSERT INTO files (root_id,path,name_nfc,size,mtime,ext,volume_id,file_id,link_count,flags,status,error_reason,last_seen_run)
-VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)
+INSERT INTO files (root_id,path,name_nfc,size,mtime,ext,volume_id,file_id,link_count,flags,status,error_reason,last_seen_run,ctime)
+VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
 ON CONFLICT(root_id,path) DO UPDATE SET
   name_nfc=excluded.name_nfc, size=excluded.size, mtime=excluded.mtime, ext=excluded.ext,
   volume_id=excluded.volume_id, file_id=excluded.file_id, link_count=excluded.link_count,
   flags=excluded.flags, status=excluded.status, error_reason=excluded.error_reason,
-  last_seen_run=excluded.last_seen_run,
+  last_seen_run=excluded.last_seen_run, ctime=excluded.ctime,
   hash_head = CASE WHEN files.size=excluded.size AND files.mtime=excluded.mtime THEN files.hash_head END,
   hash_tail = CASE WHEN files.size=excluded.size AND files.mtime=excluded.mtime THEN files.hash_tail END,
   hash_full = CASE WHEN files.size=excluded.size AND files.mtime=excluded.mtime THEN files.hash_full END";
@@ -221,6 +222,14 @@ UPDATE files SET
   hash_full = (SELECT o.hash_full FROM files o WHERE o.volume_id = files.volume_id AND o.file_id = files.file_id
                AND o.size = files.size AND o.mtime = files.mtime AND o.last_seen_run != ?3 AND o.hash_head IS NOT NULL LIMIT 1)
 WHERE root_id = ?1 AND path = ?2";
+
+/// Creation time in nanoseconds since the Unix epoch (None when the file system has none).
+pub fn ctime_nanos(m: &fs::Metadata) -> Option<i64> {
+    m.created()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos() as i64)
+}
 
 pub fn mtime_nanos(m: &fs::Metadata) -> i64 {
     m.modified()
@@ -317,6 +326,7 @@ pub fn scan(
                     name_nfc: &name_nfc,
                     size: meta.len() as i64,
                     mtime: mtime_nanos(&meta),
+                    ctime: ctime_nanos(&meta),
                     ext: &ext,
                     volume_id: None,
                     file_id: None,
@@ -380,7 +390,8 @@ pub fn scan(
                     row.flags,
                     row.status,
                     row.error_reason,
-                    run_id
+                    run_id,
+                    row.ctime
                 ])?;
                 if !known {
                     // A path we have not seen: if the same physical file (same identity, size and mtime)

@@ -1,0 +1,149 @@
+use bo_core::keep::{Contender, KeepRules, rank};
+
+const DAY: i64 = 86_400_000_000_000;
+
+fn c(path: &str, ext: &str, size: i64, mtime: i64, ctime: Option<i64>) -> Contender {
+    Contender {
+        path: path.into(),
+        ext: ext.into(),
+        size,
+        mtime,
+        ctime,
+        meta_score: 0,
+    }
+}
+
+fn order(items: &mut Vec<Contender>, rules: &KeepRules) -> (Vec<String>, String) {
+    let why = rank(items, rules);
+    (items.iter().map(|i| i.path.clone()).collect(), why)
+}
+
+#[test]
+fn preferred_folder_beats_everything_else() {
+    let rules = KeepRules {
+        preferred_roots: vec!["D:/Library/".into()],
+        ..KeepRules::default()
+    };
+    let mut v = vec![
+        c("E:\\x\\a.epub", "epub", 9_000, 1, Some(1)),
+        c("d:\\library\\b.pdf", "pdf", 1, 99, Some(99)),
+    ];
+    let (o, why) = order(&mut v, &rules);
+    assert_eq!(o[0], "d:\\library\\b.pdf");
+    assert!(why.contains("thư mục ưu tiên"), "{why}");
+}
+
+#[test]
+fn a_folder_that_merely_shares_a_prefix_is_not_preferred() {
+    let rules = KeepRules {
+        preferred_roots: vec!["D:\\Lib".into()],
+        ..KeepRules::default()
+    };
+    let mut v = vec![
+        c("D:\\Library2\\a.pdf", "pdf", 5, 1, None),
+        c("D:\\Lib\\b.pdf", "pdf", 5, 2, None),
+    ];
+    assert_eq!(order(&mut v, &rules).0[0], "D:\\Lib\\b.pdf");
+}
+
+#[test]
+fn format_order_decides_next_and_unlisted_formats_rank_last() {
+    let rules = KeepRules::default();
+    let mut v = vec![
+        c("x\\a.djvu", "djvu", 99, 1, None),
+        c("x\\b.pdf", "pdf", 1, 5, None),
+        c("x\\c.epub", "epub", 1, 9, None),
+    ];
+    let (o, why) = order(&mut v, &rules);
+    assert_eq!(o, ["x\\c.epub", "x\\b.pdf", "x\\a.djvu"]);
+    assert!(why.contains("EPUB"), "{why}");
+}
+
+#[test]
+fn larger_size_wins_only_when_the_format_is_the_same() {
+    let rules = KeepRules::default();
+    let mut same = vec![
+        c("x\\small.pdf", "pdf", 10, 1, None),
+        c("x\\big.pdf", "pdf", 20, 9, None),
+    ];
+    let (o, why) = order(&mut same, &rules);
+    assert_eq!(o[0], "x\\big.pdf");
+    assert!(why.contains("dung lượng"), "{why}");
+    // different formats ranked equal (both unlisted): size must not decide, age does
+    let mut mixed = vec![c("x\\a.djvu", "djvu", 99, 9, None), c("x\\b.chm", "chm", 1, 1, None)];
+    assert_eq!(order(&mut mixed, &rules).0[0], "x\\b.chm");
+}
+
+#[test]
+fn older_creation_date_wins_when_trustworthy() {
+    let rules = KeepRules::default();
+    // mtime says b is older, ctime says a is older; both ctimes are sane, so ctime decides
+    let mut v = vec![
+        c("x\\a.pdf", "pdf", 5, 2 * DAY, Some(2 * DAY - 1)),
+        c("x\\b.pdf", "pdf", 5, DAY, Some(2 * DAY)),
+    ];
+    let (o, why) = order(&mut v, &rules);
+    assert_eq!(o[0], "x\\a.pdf");
+    assert!(why.contains("ngày tạo"), "{why}");
+}
+
+#[test]
+fn creation_date_is_ignored_when_it_looks_like_a_copy() {
+    let rules = KeepRules::default();
+    // b was created 5 days after its mtime (a copied file): fall back to mtime for everyone
+    let mut v = vec![
+        c("x\\a.pdf", "pdf", 5, 4 * DAY, Some(4 * DAY)),
+        c("x\\b.pdf", "pdf", 5, DAY, Some(6 * DAY)),
+    ];
+    let (o, why) = order(&mut v, &rules);
+    assert_eq!(o[0], "x\\b.pdf");
+    assert!(why.contains("ngày sửa"), "{why}");
+    // a missing ctime also forces mtime
+    let mut w = vec![
+        c("x\\a.pdf", "pdf", 5, 4 * DAY, Some(DAY)),
+        c("x\\b.pdf", "pdf", 5, 3 * DAY, None),
+    ];
+    assert_eq!(order(&mut w, &rules).0[0], "x\\b.pdf");
+}
+
+#[test]
+fn ties_fall_back_to_shorter_path_then_alphabetical() {
+    let rules = KeepRules::default();
+    let mut v = vec![
+        c("x\\longer-name.pdf", "pdf", 5, 1, None),
+        c("x\\a.pdf", "pdf", 5, 1, None),
+    ];
+    let (o, why) = order(&mut v, &rules);
+    assert_eq!(o[0], "x\\a.pdf");
+    assert!(why.contains("ngắn"), "{why}");
+    let mut t = vec![c("x\\b.pdf", "pdf", 5, 1, None), c("x\\a.pdf", "pdf", 5, 1, None)];
+    let (o, why) = order(&mut t, &rules);
+    assert_eq!(o[0], "x\\a.pdf");
+    assert!(why.contains("chữ cái"), "{why}");
+}
+
+#[test]
+fn ranking_is_a_total_order_for_many_mixed_items() {
+    // would panic in sort_by if the comparator were inconsistent
+    let rules = KeepRules::default();
+    let exts = ["pdf", "epub", "djvu", "chm", "mobi"];
+    let mut v: Vec<Contender> = (0..200)
+        .map(|i| {
+            c(
+                &format!("x\\f{i}.{}", exts[i % 5]),
+                exts[i % 5],
+                (i * 7 % 13) as i64,
+                (i * 3 % 11) as i64,
+                if i % 4 == 0 { None } else { Some(i as i64) },
+            )
+        })
+        .collect();
+    rank(&mut v, &rules);
+    assert_eq!(v.len(), 200);
+}
+
+#[test]
+fn single_item_has_no_reason() {
+    let mut v = vec![c("x\\a.pdf", "pdf", 1, 1, None)];
+    assert_eq!(rank(&mut v, &KeepRules::default()), "");
+}

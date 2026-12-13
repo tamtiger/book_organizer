@@ -1,0 +1,97 @@
+//! User settings kept in the DB (`settings` table, one JSON value under the key `app`).
+
+use serde::{Deserialize, Serialize};
+
+use crate::keep::KeepRules;
+use crate::similar::Params;
+use crate::store::{Result, Store};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub preferred_roots: Vec<String>,
+    pub format_order: Vec<String>,
+    pub name_threshold: f64,
+    pub size_pct: f64,
+    pub max_block: usize,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        let (r, p) = (KeepRules::default(), Params::default());
+        Settings {
+            preferred_roots: r.preferred_roots,
+            format_order: r.format_order,
+            name_threshold: p.name_threshold,
+            size_pct: p.size_pct,
+            max_block: p.max_block,
+        }
+    }
+}
+
+impl Settings {
+    pub fn keep_rules(&self) -> KeepRules {
+        KeepRules {
+            preferred_roots: self.preferred_roots.clone(),
+            format_order: self.format_order.iter().map(|e| e.to_lowercase()).collect(),
+        }
+    }
+
+    pub fn params(&self) -> Params {
+        Params {
+            name_threshold: self.name_threshold,
+            size_pct: self.size_pct,
+            max_block: self.max_block,
+        }
+    }
+
+    /// `Err` carries a Vietnamese message without paths.
+    pub fn validate(&self) -> std::result::Result<(), String> {
+        if !(0.5..=1.0).contains(&self.name_threshold) || self.name_threshold.is_nan() {
+            return Err("Ngưỡng giống tên phải từ 0,5 đến 1.".into());
+        }
+        if !(0.0..=50.0).contains(&self.size_pct) || self.size_pct.is_nan() {
+            return Err("Ngưỡng chênh dung lượng phải từ 0 đến 50%.".into());
+        }
+        if !(10..=5000).contains(&self.max_block) {
+            return Err("Giới hạn khối phải từ 10 đến 5000.".into());
+        }
+        if self.preferred_roots.len() > 50
+            || self
+                .preferred_roots
+                .iter()
+                .any(|r| r.trim().is_empty() || r.len() > 500)
+        {
+            return Err("Danh sách thư mục ưu tiên không hợp lệ (tối đa 50 mục, không để trống).".into());
+        }
+        if self.format_order.len() > 30
+            || self
+                .format_order
+                .iter()
+                .any(|e| e.is_empty() || e.len() > 8 || !e.chars().all(|c| c.is_ascii_alphanumeric()))
+        {
+            return Err("Thứ tự định dạng chỉ gồm phần mở rộng (chữ và số, tối đa 8 ký tự).".into());
+        }
+        Ok(())
+    }
+
+    pub fn load(store: &Store) -> Result<Settings> {
+        let v: Option<String> = store
+            .conn()
+            .query_row("SELECT value FROM settings WHERE key = 'app'", [], |r| r.get(0))
+            .ok();
+        // a corrupt or older value falls back to defaults rather than blocking the app
+        Ok(v.and_then(|s| serde_json::from_str(&s).ok())
+            .filter(|s: &Settings| s.validate().is_ok())
+            .unwrap_or_default())
+    }
+
+    pub fn save(&self, store: &Store) -> Result<()> {
+        let json = serde_json::to_string(self).expect("settings serialise");
+        store.conn().execute(
+            "INSERT INTO settings (key, value) VALUES ('app', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [json],
+        )?;
+        Ok(())
+    }
+}

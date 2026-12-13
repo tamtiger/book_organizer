@@ -30,10 +30,18 @@ fn v1_database_is_upgraded_in_place_and_keeps_its_data() {
     let db = dir.path().join("bo.db");
     make_v1(&db);
     let s = Store::open(&db).unwrap();
-    assert_eq!(s.schema_version(), 2);
-    assert_eq!(SCHEMA_VERSION, 2);
+    assert_eq!(s.schema_version(), 3);
+    assert_eq!(SCHEMA_VERSION, 3);
     let t = tables(&s);
-    for name in ["batches", "ops", "files", "roots", "scan_runs"] {
+    for name in [
+        "batches",
+        "ops",
+        "files",
+        "roots",
+        "scan_runs",
+        "settings",
+        "dismissals",
+    ] {
         assert!(t.contains(&name.to_string()), "thiếu {name}: {t:?}");
     }
     let (n, size): (i64, i64) = s
@@ -56,7 +64,7 @@ fn v2_database_reopens_unchanged() {
             .unwrap();
     }
     let s = Store::open(&db).unwrap();
-    assert_eq!(s.schema_version(), 2);
+    assert_eq!(s.schema_version(), 3);
     let n: i64 = s
         .conn()
         .query_row("SELECT COUNT(*) FROM batches", [], |r| r.get(0))
@@ -89,18 +97,59 @@ fn ops_table_has_the_journal_columns() {
 }
 
 #[test]
-fn database_newer_than_v2_is_still_rejected_untouched() {
+fn database_newer_than_v3_is_still_rejected_untouched() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("f.db");
     {
         let c = rusqlite::Connection::open(&db).unwrap();
-        c.execute_batch("CREATE TABLE future (x); PRAGMA user_version = 3;")
+        c.execute_batch("CREATE TABLE future (x); PRAGMA user_version = 4;")
             .unwrap();
     }
     let before = std::fs::read(&db).unwrap();
     assert!(matches!(
         Store::open(&db),
-        Err(StoreError::NewerSchema { found: 3, supported: 2 })
+        Err(StoreError::NewerSchema { found: 4, supported: 3 })
     ));
     assert_eq!(std::fs::read(&db).unwrap(), before);
+}
+
+#[test]
+fn v2_database_with_data_is_upgraded_to_v3_without_losing_rows() {
+    use bo_core::store::MIGRATION_V2;
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("bo.db");
+    {
+        let c = rusqlite::Connection::open(&db).unwrap();
+        c.execute_batch(&format!(
+            "BEGIN; {MIGRATION_V1} {MIGRATION_V2} PRAGMA user_version = 2; COMMIT;"
+        ))
+        .unwrap();
+        c.execute("INSERT INTO roots (path) VALUES ('R')", []).unwrap();
+        for i in 0..3 {
+            c.execute(
+                "INSERT INTO files (root_id, path, name_nfc, size, mtime) VALUES (1, ?1, 'x', 5, 7)",
+                [format!("R\\{i}.pdf")],
+            )
+            .unwrap();
+        }
+    }
+    let s = Store::open(&db).unwrap();
+    assert_eq!(s.schema_version(), 3);
+    let (n, null_ctime): (i64, i64) = s
+        .conn()
+        .query_row("SELECT COUNT(*), SUM(ctime IS NULL) FROM files", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(
+        (n, null_ctime),
+        (3, 3),
+        "dòng cũ giữ nguyên, ctime còn NULL cho tới lần quét sau"
+    );
+    s.conn()
+        .execute("INSERT INTO settings (key, value) VALUES ('k', 'v')", [])
+        .unwrap();
+    s.conn()
+        .execute("INSERT INTO dismissals (key) VALUES ('g')", [])
+        .unwrap();
 }

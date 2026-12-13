@@ -82,7 +82,7 @@ fn groups_only_real_duplicates() {
         "thứ tự ưu tiên: cũ nhất trước"
     );
     assert_eq!(g.keep, 0);
-    assert!(g.keep_reason.contains("cũ nhất"), "{}", g.keep_reason);
+    assert!(g.keep_reason.contains("cũ hơn"), "{}", g.keep_reason);
     let total: u64 = g.reclaimable_by_volume.values().sum();
     assert_eq!(total, 2 * 70_000);
     assert_eq!(g.reclaimable_by_volume.len(), 1);
@@ -191,5 +191,5 @@ fn shorter_path_is_the_reason_when_dates_tie_and_lengths_differ() {
     w(r, "b.bin", &data, 500);
     let g = &exact_groups(&indexed(r)).unwrap()[0];
     assert_eq!(names(g), ["b.bin", "long_name_copy.bin"]);
-    assert!(g.keep_reason.contains("đường dẫn ngắn nhất"), "{}", g.keep_reason);
+    assert!(g.keep_reason.contains("đường dẫn ngắn hơn"), "{}", g.keep_reason);
 }

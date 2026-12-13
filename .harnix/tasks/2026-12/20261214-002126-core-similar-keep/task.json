@@ -1,0 +1,232 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261214-002126-core-similar-keep",
+  "title": "Lõi nghi trùng, blocking và quy tắc giữ bản",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Lõi nghi trùng, blocking và quy tắc giữ bản",
+  "nonGoals": [],
+  "epicId": "20261214-002125-v02-similar",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Chuẩn hóa tên (`normalize::normalize_name`): NFC rồi bỏ dấu tiếng Việt (đ→d), hạ chữ thường, bỏ phần mở rộng, bỏ hậu tố sao chép (`(1)`, `- Copy`, `copy of`), bỏ từ rác (`final`), đổi ký tự phân cách thành khoảng trắng và gộp khoảng trắng; giữ riêng các token phiên bản (năm 1900-2099, `2nd/3rd/4th edition`, `ed 4`, `v2`, `vol 3`, `tap 2`) trong `version_tokens` đã sắp xếp, không lẫn vào `tokens` cơ sở; hai tên chỉ khác dấu/hoa thường/phân cách cho cùng `key`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Nhóm nghi trùng (`similar::similar_groups`): chỉ gom các file vật lý khác nhau (không hardlink, không rỗng, không lỗi); cụm mà mọi thành viên cùng `hash_full` không được báo (đó là trùng chắc chắn); loại nhóm theo thứ tự ưu tiên `version` (token phiên bản khác nhau), `format` (cùng khóa tên, khác phần mở rộng), `size` (tên giống và dung lượng chênh ≤ ngưỡng %), `name` (tên giống, nội dung khác); hai tên không liên quan không vào cùng nhóm; mỗi nhóm có lý do tiếng Việt và điểm tương đồng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Blocking theo tiền tố token hiếm nhất (prefix filtering, không bỏ sót cặp có Dice từ ngưỡng trở lên); khối vượt giới hạn bị bỏ qua và đếm trong skipped_blocks; 50.000 tên tổng hợp: số cặp so sánh dưới 1% của n(n-1)/2 và dưới 20 giây trong bản debug.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Quy tắc giữ bản (`keep::rank`): sắp theo thứ tự (1) thư mục ưu tiên, (2) thứ tự định dạng cấu hình (mặc định epub > pdf > mobi > khác), (3) điểm metadata (chưa có dữ liệu nên coi là bằng nhau, chừa chỗ cho v0.3), (4) dung lượng lớn hơn khi cùng định dạng, (5) ngày tạo cũ hơn, nhưng không dùng ngày tạo khi nó bất thường (ngày tạo mới hơn ngày sửa quá 1 ngày, dấu hiệu bản sao chép) mà dùng ngày sửa, rồi đường dẫn ngắn, rồi thứ tự chữ cái; luôn trả lý do cho tiêu chí quyết định; `exact_groups` dùng cùng quy tắc và với cấu hình mặc định giữ nguyên hành vi v0.1.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Lưu trữ: migration v3 thêm bảng `settings` (khóa/giá trị), `dismissals` (khóa nhóm đã bỏ qua) và cột `files.ctime` (cho phép NULL); DB v2 có dữ liệu nâng lên v3 không mất dòng nào; scanner ghi `ctime` (nano giây) cho file mới quét.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Dịch vụ: `Service::similar_groups`, `settings`, `save_settings`, `dismiss_similar` trả DTO camelCase đã được test hợp đồng; cài đặt (thư mục ưu tiên, thứ tự định dạng, ngưỡng tên, ngưỡng dung lượng %, giới hạn khối) được lưu và đọc lại, giá trị không hợp lệ bị từ chối bằng mã lỗi `bad_settings`; nhóm đã bỏ qua không xuất hiện lại; nhóm nghi trùng không bao giờ xóa được: `apply` với `group_id` của nhóm nghi trùng trả `unknown_group` và không file nào bị đụng tới.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "Toàn bộ bộ test của workspace, clippy và rustfmt đều sạch sau thay đổi (không làm hỏng test v0.1).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1",
+        "ev-check-4-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Chuẩn hóa tên, nhóm nghi trùng và blocking (ac-1, ac-2, ac-3)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test normalize --test similar"
+    },
+    {
+      "id": "check-2",
+      "description": "Quy tắc giữ bản, migration v3, dịch vụ và hợp đồng JSON (ac-4, ac-5, ac-6)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test keep --test migration --test service --test contract --test dedupe"
+    },
+    {
+      "id": "check-3",
+      "description": "Toàn bộ test workspace (ac-7)",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "check-4",
+      "description": "rustfmt không đổi gì (ac-7)",
+      "command": "cargo fmt --all --check",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "task-contract-revision-01",
+      "recordedAt": "2026-12-14T00:28:28.522+07:00",
+      "result": "skipped",
+      "summary": "Task contract revised at persisted replan: prefix filtering",
+      "artifactPaths": [
+        ".harnix/tasks/20261214-002126-core-similar-keep/task.json"
+      ]
+    },
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T00:34:19.417+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test normalize --test similar — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "2fe45e919a8d902b768ca6c6c978551e61aa444a928c8f93da1d30a9ddf44bae",
+      "durationMs": 4238
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T00:34:23.970+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test keep --test migration --test service --test contract --test dedupe — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d765df38d2ec92a3606710e22ce113e2963e2f0b79222a7658b792ae0c45bfbd",
+      "durationMs": 3186
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T00:34:25.444+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "bb7e65bf41e774eb4daeb0379af143e7f8eaa4fe4af8fb9a805ebe711ac827f9",
+      "durationMs": 239
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T00:34:42.450+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "b73e43f3197b2aac966681f5522229b86624e629a52c60c86e2dbbb8ac2166f8",
+      "durationMs": 15291
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-14T00:21:26.040+07:00",
+  "updatedAt": "2026-12-14T00:35:05.600+07:00",
+  "decisions": [
+    {
+      "id": "d-keep-no-meta",
+      "text": "Tiêu chí 3 của quy tắc giữ bản (metadata đầy đủ hơn) chưa có dữ liệu ở v0.2: coi bằng nhau, v0.3 nối điểm metadata vào",
+      "rationale": "Metadata chỉ có từ v0.3; giữ đúng thứ tự ưu tiên ở tài liệu 04 mà không bịa dữ liệu"
+    },
+    {
+      "id": "d-similar-not-deletable",
+      "text": "Nhóm nghi trùng chỉ xem, so sánh, bỏ qua; không đưa vào kế hoạch xóa (executor chỉ xóa khi có bản cùng hash còn lại)",
+      "rationale": "FR-9: nghi trùng phải duyệt tay; nội dung khác nhau nên xóa một bản là mất dữ liệu thật"
+    },
+    {
+      "id": "d-blocking",
+      "text": "Blocking theo hai token hiếm nhất (df thấp nhất), độ giống là hệ số Dice trên tập token cơ sở, mặc định 0.85; cụm bằng union-find",
+      "rationale": "Tự cài đặt, không thêm phụ thuộc; so 50.000 tên không O(n²)"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Bản ghi cũ chưa có ctime đến lần quét lại nên quy tắc ngày tạo dùng ngày sửa; điểm metadata chưa có dữ liệu đến v0.3; nhóm nghi trùng chuỗi dài có thể nối chéo (A~B, B~C) nên điểm lấy mức thấp nhất",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T00:35:05.600+07:00"
+}

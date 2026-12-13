@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261214-002127-similar-ui",
+  "title": "Giao diện nghi trùng, so sánh và cài đặt quy tắc",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Giao diện nghi trùng, so sánh và cài đặt quy tắc",
+  "nonGoals": [],
+  "epicId": "20261214-002125-v02-similar",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Giao diện nghi trùng, so sánh và cài đặt quy tắc",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-14T00:21:27.040+07:00",
+  "updatedAt": "2026-12-14T00:21:27.040+07:00"
+}

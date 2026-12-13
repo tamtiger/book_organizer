@@ -337,3 +337,21 @@ fn stored_paths_have_no_extended_length_prefix_and_can_be_joined() {
     assert!(!rows[0].path.starts_with(r"\\?\"), "{}", rows[0].path);
     assert_eq!(rows[0].path, dir.path().join("a.pdf").to_string_lossy());
 }
+
+#[test]
+fn records_creation_time_for_new_files() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("a.pdf"), b"hello").unwrap();
+    let mut store = Store::open_in_memory().unwrap();
+    run_scan(&mut store, dir.path(), &[]);
+    let ctime: Option<i64> = store
+        .conn()
+        .query_row("SELECT ctime FROM files WHERE name_nfc = 'a.pdf'", [], |r| r.get(0))
+        .unwrap();
+    let c = ctime.expect("ctime phải được ghi");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos() as i64;
+    assert!(c > 0 && c <= now + 5_000_000_000, "ctime {c} không hợp lý");
+}
