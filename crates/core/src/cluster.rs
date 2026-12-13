@@ -3,14 +3,14 @@
 
 use std::collections::HashMap;
 
-use crate::embed::{STOP, SparseVec, cosine, embed, mean};
+use crate::embed::{STOP, SparseVec, embed, mean};
 use crate::normalize::fold_tokens;
 
 /// A book joins the closest group when at least this similar to its centre.
 pub const JOIN_THRESHOLD: f64 = 0.12;
 pub const MIN_CLUSTER: usize = 3;
 pub const LABEL_WORDS: usize = 4;
-const PASSES: usize = 2;
+const REFINE_PASSES: usize = 2;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cluster {
@@ -20,61 +20,112 @@ pub struct Cluster {
     pub keywords: Vec<String>,
 }
 
+/// Inverted index over the (unit-length) centre vectors: the cosine of a book to every centre it
+/// shares a word with is accumulated from the postings, so books are never compared with centres
+/// they have nothing in common with (this is what keeps a library of mostly different titles fast).
+struct Index {
+    postings: HashMap<u32, Vec<(u32, f32)>>,
+    scores: Vec<f32>,
+    touched: Vec<u32>,
+}
+
+impl Index {
+    fn new() -> Self {
+        Index {
+            postings: HashMap::new(),
+            scores: Vec::new(),
+            touched: Vec::new(),
+        }
+    }
+
+    fn build(centres: &[SparseVec]) -> Self {
+        let mut ix = Index::new();
+        for c in centres {
+            ix.push(c);
+        }
+        ix
+    }
+
+    fn push(&mut self, c: &SparseVec) -> usize {
+        let id = self.scores.len();
+        self.scores.push(0.0);
+        for (i, v) in c.idx.iter().zip(&c.val) {
+            self.postings.entry(*i).or_default().push((id as u32, *v));
+        }
+        id
+    }
+
+    /// The most similar centre, ties to the lowest id.
+    fn best(&mut self, v: &SparseVec) -> Option<(usize, f64)> {
+        for (i, x) in v.idx.iter().zip(&v.val) {
+            if let Some(list) = self.postings.get(i) {
+                for (c, cv) in list {
+                    if self.scores[*c as usize] == 0.0 {
+                        self.touched.push(*c);
+                    }
+                    self.scores[*c as usize] += x * cv;
+                }
+            }
+        }
+        let mut best: Option<(usize, f64)> = None;
+        for c in self.touched.drain(..) {
+            let s = f64::from(std::mem::take(&mut self.scores[c as usize]));
+            let c = c as usize;
+            if best.is_none_or(|(bc, bs)| s > bs || (s == bs && c < bc)) {
+                best = Some((c, s));
+            }
+        }
+        best
+    }
+}
+
 /// Groups `texts`; groups smaller than `MIN_CLUSTER` are dropped. Biggest group first, ties by the
 /// lowest member index, so the result is deterministic for a given input order.
+///
+/// Pass 0 picks leaders (a book far from every leader starts a group); the groups smaller than
+/// `MIN_CLUSTER` are then dropped and the others replaced by their mean, and the remaining passes
+/// only re-assign books to the nearest such mean.
 pub fn cluster(texts: &[String]) -> Vec<Cluster> {
     let vecs: Vec<SparseVec> = texts.iter().map(|t| embed(t)).collect();
-    let mut centres: Vec<SparseVec> = Vec::new();
     let mut assign: Vec<Option<usize>> = vec![None; vecs.len()];
-    for pass in 0..PASSES {
+    let mut centres: Vec<SparseVec> = Vec::new();
+    let mut ix = Index::new();
+    for (i, v) in vecs.iter().enumerate() {
+        if v.is_empty() {
+            continue;
+        }
+        let slot = match ix.best(v) {
+            Some((c, s)) if s >= JOIN_THRESHOLD => c,
+            _ => {
+                centres.push(v.clone());
+                ix.push(v)
+            }
+        };
+        assign[i] = Some(slot);
+    }
+    for _ in 0..REFINE_PASSES {
         let mut groups: Vec<Vec<usize>> = vec![Vec::new(); centres.len()];
-        for (i, v) in vecs.iter().enumerate() {
-            if v.is_empty() {
-                continue;
+        for (i, a) in assign.iter().enumerate() {
+            if let Some(c) = a {
+                groups[*c].push(i);
             }
-            let best = centres
-                .iter()
-                .enumerate()
-                .map(|(c, cv)| (c, f64::from(cosine(v, cv))))
-                .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
-            let slot = match best {
-                Some((c, s)) if s >= JOIN_THRESHOLD => c,
-                _ if pass == 0 => {
-                    centres.push(v.clone());
-                    groups.push(Vec::new());
-                    centres.len() - 1
+        }
+        // keep only real groups, as the mean of their members
+        centres = groups
+            .iter()
+            .filter(|g| g.len() >= MIN_CLUSTER)
+            .map(|g| mean(&g.iter().map(|&m| &vecs[m]).collect::<Vec<_>>()))
+            .collect();
+        ix = Index::build(&centres);
+        assign = vecs
+            .iter()
+            .map(|v| {
+                if v.is_empty() {
+                    return None;
                 }
-                _ => continue,
-            };
-            groups[slot].push(i);
-            if pass == 0 {
-                // Online update only in the first pass; the second re-assigns against final centres.
-                let members: Vec<&SparseVec> = groups[slot].iter().map(|&m| &vecs[m]).collect();
-                centres[slot] = mean(&members);
-            }
-        }
-        for (c, g) in groups.iter().enumerate() {
-            let members: Vec<&SparseVec> = g.iter().map(|&m| &vecs[m]).collect();
-            if !members.is_empty() {
-                centres[c] = mean(&members);
-            }
-        }
-        assign = vec![None; vecs.len()];
-        for (c, g) in groups.iter().enumerate() {
-            for &m in g {
-                assign[m] = Some(c);
-            }
-        }
-        if pass + 1 < PASSES {
-            // Tiny groups seeded by one odd title would attract only themselves; drop them so
-            // their books can be re-assigned to the real groups in the next pass.
-            centres = centres
-                .iter()
-                .zip(&groups)
-                .filter(|(_, g)| g.len() >= MIN_CLUSTER)
-                .map(|(c, _)| c.clone())
-                .collect();
-        }
+                ix.best(v).filter(|&(_, s)| s >= JOIN_THRESHOLD).map(|(c, _)| c)
+            })
+            .collect();
     }
     let mut groups: Vec<Vec<usize>> = vec![Vec::new(); centres.len()];
     for (i, a) in assign.iter().enumerate() {

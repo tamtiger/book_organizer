@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261214-025522-bundle-installer",
+  "title": "Đóng gói trình cài đặt NSIS theo người dùng và phiên bản 1.0.0",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Đóng gói trình cài đặt NSIS theo người dùng và phiên bản 1.0.0",
+  "nonGoals": [],
+  "epicId": "20261214-025520-v10-release",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Đóng gói trình cài đặt NSIS theo người dùng và phiên bản 1.0.0",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-14T02:55:22.959+07:00",
+  "updatedAt": "2026-12-14T02:55:22.959+07:00"
+}

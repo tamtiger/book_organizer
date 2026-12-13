@@ -39,7 +39,7 @@ pub struct ClassificationReportDto {
 }
 
 /// More books than this are not clustered in one go (the work grows with books x groups).
-pub const CLUSTER_MAX_FILES: usize = 20_000;
+pub const CLUSTER_MAX_FILES: usize = 50_000;
 
 /// A group of not-yet-assigned books that look alike.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

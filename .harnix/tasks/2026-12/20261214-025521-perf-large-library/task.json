@@ -1,0 +1,234 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261214-025521-perf-large-library",
+  "title": "Đo hiệu năng kho 50.000 sách và tối ưu điểm nghẽn",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Đo hiệu năng kho 50.000 sách và tối ưu điểm nghẽn",
+  "nonGoals": [],
+  "epicId": "20261214-025520-v10-release",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Có benchmark kho lớn (`tests/perf.rs`, chạy bằng `--ignored` ở chế độ release, số sách chỉnh bằng `BO_BENCH_FILES`) đo gợi ý, gom cụm, báo cáo độ chính xác, nghi trùng và nhóm trùng trên 50.000 sách nạp thẳng vào DB, kèm ca xấu nhất là tiêu đề gần như khác nhau hoàn toàn.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Gom cụm dùng chỉ mục đảo (không so từng sách với mọi tâm nhóm): 20.000 tiêu đề khác nhau gom dưới 2 giây ở bản release (trước tối ưu 8,7 giây); kết quả gom vẫn đúng ở các test hiện có; giới hạn mỗi lần gom nâng lên 50.000 sách.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Test bảo vệ trong bộ test thường kiểm tra thời gian phân tích tăng gần tuyến tính (không bậc hai) khi số sách tăng 4 lần.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Số đo 50.000 sách ở bản release: một trang gợi ý, gom cụm, báo cáo, nghi trùng đều dưới 1 giây (xác minh bằng benchmark và ghi vào tài liệu người dùng).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Toàn bộ test Rust, rustfmt và clippy đều sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1",
+        "ev-check-4-1",
+        "ev-check-5-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Test gom cụm và độ tuyến tính (ac-2, ac-3)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test clusters --test perf"
+    },
+    {
+      "id": "check-2",
+      "description": "Benchmark release kho 50.000 sách (ac-1, ac-4)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-4"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test --release -p bo_core --test perf -- --ignored"
+    },
+    {
+      "id": "check-3",
+      "description": "rustfmt (ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-4",
+      "description": "clippy (ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo clippy --workspace --all-targets -j 2 -- -D warnings"
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test workspace (ac-5)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T03:00:19.897+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test clusters --test perf — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "db13107641b55b4e5e87ff789c9a0c5034899497c4457b3d4242231e458a1dac",
+      "durationMs": 4813
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T03:00:34.794+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test --release -p bo_core --test perf -- --ignored — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c625c58e3349575db44ebf705d52104b8f2bd4126f6e7efce46586d795b94e07",
+      "durationMs": 12561
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T03:00:37.553+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "977c1e5152fb3f6a3ec566acb4bc39f5b9fef1b02bff1ffd51d23c79716e64ec",
+      "durationMs": 368
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T03:00:48.224+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -j 2 -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "1aa3953c9ef30b22ac3b7681426ea090135cc762009c1a1c4763cc88e5d3aec3",
+      "durationMs": 7048
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T03:01:38.092+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "21fd88007cf65d8d2d50adf3898ddb917721ecb07a579b64bf9a324f98655867",
+      "durationMs": 45370
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-14T02:55:21.959+07:00",
+  "updatedAt": "2026-12-14T03:02:01.220+07:00",
+  "decisions": [
+    {
+      "id": "d-inverted-index",
+      "text": "Gom cụm bằng chỉ mục đảo trên các tâm nhóm",
+      "rationale": "Chi phí theo số từ chung thay vì số sách x số nhóm; chính xác như cosine đầy đủ"
+    },
+    {
+      "id": "d-bench-direct-db",
+      "text": "Benchmark nạp hàng trực tiếp vào DB thay vì tạo 50.000 file thật",
+      "rationale": "Đo phần phân tích nhanh và lặp lại được; quét và băm file đã có đo riêng ở v0.1/v0.2"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Chưa đo quét/băm 50.000 file thật trên đĩa và HDD rời (cần máy người dùng); mỗi lần mở trang gợi ý vẫn tính lại vector (~0,4 giây ở 50.000 sách)",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T03:02:01.220+07:00"
+}
