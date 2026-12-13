@@ -3,6 +3,7 @@ import type { Api } from "../api";
 import { baseName } from "../format";
 import { S } from "../strings";
 import type { SuggestionDto, SuggestionFilterDto, SuggestionLevel, TopicDto } from "../types";
+import { ClusterPanel } from "./ClusterPanel";
 import { MovePanel } from "./MovePanel";
 
 const PAGE = 100;
@@ -30,6 +31,7 @@ export function OrganizeScreen({ api, onError }: Props) {
   const [note, setNote] = useState<string | null>(null);
   const [thumbs, setThumbs] = useState<Record<number, string | null>>({});
   const [newName, setNewName] = useState("");
+  const [showClusters, setShowClusters] = useState(false);
 
   const filter = useCallback(
     (offset: number, limit: number): SuggestionFilterDto => ({
@@ -194,6 +196,19 @@ export function OrganizeScreen({ api, onError }: Props) {
     <section aria-labelledby="organize-title" className="organize">
       <h2 id="organize-title">{S.organize.title}</h2>
       <p className="note">{S.organize.intro}</p>
+      <button aria-expanded={showClusters} onClick={() => setShowClusters((v) => !v)}>
+        {showClusters ? S.clusters.close : S.clusters.open}
+      </button>
+      {showClusters && (
+        <ClusterPanel
+          api={api}
+          onError={onError}
+          onChanged={() => {
+            void loadTopics();
+            void reload();
+          }}
+        />
+      )}
       <div className="organize-layout">
         <aside aria-label={S.organize.topics}>
           <h3>{S.organize.topics}</h3>

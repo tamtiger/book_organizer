@@ -4,37 +4,224 @@
   "id": "20261214-022950-semantic-ui",
   "title": "Giao diện nhóm gợi ý và độ chính xác",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Giao diện nhóm gợi ý và độ chính xác",
   "nonGoals": [],
   "epicId": "20261214-022947-v04-semantic",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Giao diện nhóm gợi ý và độ chính xác",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Màn Phân loại có nút “Nhóm tự động” mở/ẩn bảng nhóm: mỗi nhóm hiện từ khóa, số sách, vài tên mẫu; ghi chú số sách đã xét và số bị bỏ qua.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Đặt tên cho nhóm (gợi ý sẵn từ khóa đầu) rồi “Tạo chủ đề và gán” tạo chủ đề, gán cả nhóm, báo kết quả, tải lại nhóm và danh sách chủ đề; tên trống bị từ chối bằng tiếng Việt không gọi backend.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Hiện độ chính xác và độ phủ đo được (hoặc giải thích chưa đủ dữ liệu); trạng thái chưa có nhóm có thông báo rõ.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Toàn bộ test giao diện, tsc, build UI, test Rust, rustfmt và clippy đều sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1",
+        "ev-check-3-1",
+        "ev-check-4-1",
+        "ev-check-5-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Test giao diện nhóm tự động (ac-1..ac-3)",
+      "command": "npx vitest run tests/clusters.test.tsx",
+      "cwd": "ui",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3"
       ],
       "inputs": [
-        "**"
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
       ]
+    },
+    {
+      "id": "check-2",
+      "description": "Build giao diện (ac-4)",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-3",
+      "description": "Toàn bộ test giao diện (ac-4)",
+      "command": "npm test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-4",
+      "description": "rustfmt (ac-4)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test workspace (ac-4)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T02:39:49.773+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npx vitest run tests/clusters.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "b62a0e1a20390a945d6c699d9ba05b4d80f5e5ccc3a1b554ce2cbe6a622b94cd",
+      "durationMs": 3539
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T02:39:53.592+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "50bb339e5e0af511bc48cbf640e062ad0fb2cd0b8e27449fb51bfd1016aa1822",
+      "durationMs": 1011
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T02:40:06.698+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "6edc9462e8b0f43a0a0811a9d2d74d9e7088bd6f4c35212c0460393aa3edfcc6",
+      "durationMs": 10322
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T02:40:09.342+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "063ed28bd334c06778986f2b5ba26917da8b1739dd9fe2b49b57ef2a038674e8",
+      "durationMs": 354
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T02:40:18.686+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "b5f367916528c66ff33d54b3ce81c04ada032094d90c516f7d53e59b6b85c3e4",
+      "durationMs": 6236
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-14T02:29:50.865+07:00",
-  "updatedAt": "2026-12-14T02:29:50.865+07:00"
+  "updatedAt": "2026-12-14T02:40:38.816+07:00",
+  "decisions": [
+    {
+      "id": "d-cluster-in-organize",
+      "text": "Nhóm tự động là bảng mở/ẩn trong màn Phân loại",
+      "rationale": "Cùng luồng gán chủ đề, không thêm màn mới"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "UI chưa xem bằng mắt trong Tauri; gợi ý tên nhóm từ hai từ khóa có thể thô",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T02:40:38.816+07:00"
 }

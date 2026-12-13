@@ -218,6 +218,35 @@ export interface MovePlanDto {
   totalBytes: number;
 }
 
+export interface ClusterDto {
+  id: number;
+  keywords: string[];
+  size: number;
+  samples: string[];
+  fileIds: number[];
+}
+
+export interface ClustersDto {
+  clusters: ClusterDto[];
+  considered: number;
+  skipped: number;
+}
+
+export interface LevelAccuracyDto {
+  n: number;
+  correct: number;
+}
+
+export interface ClassificationReportDto {
+  labelled: number;
+  topicsWithExamples: number;
+  predicted: number;
+  correct: number;
+  accuracy: number | null;
+  coverage: number | null;
+  byLevel: Record<string, LevelAccuracyDto>;
+}
+
 export type CaseMode = "lower" | "upper" | "title" | "sentence";
 
 export type RenameRule =

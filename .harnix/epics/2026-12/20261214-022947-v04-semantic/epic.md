@@ -6,7 +6,7 @@ v0.4: gợi ý theo nội dung, gom cụm và đo độ chính xác
 
 ## Next task
 
-- `20261214-022950-semantic-ui` — Giao diện nhóm gợi ý và độ chính xác (`planning`)
+Không còn task nào chưa hoàn tất.
 
 ## Members (3 tasks)
 
@@ -14,7 +14,7 @@ v0.4: gợi ý theo nội dung, gom cụm và đo độ chính xác
 |---|---------|-------|------|--------|
 | 1 | `20261214-022948-core-embed-signal` | Vector nội dung cục bộ, tín hiệu ngữ nghĩa và báo cáo độ chính xác | `full` | `completed` |
 | 2 | `20261214-022949-core-clusters` | Gom cụm tự động với nhãn c-TF-IDF | `full` | `completed` |
-| 3 | `20261214-022950-semantic-ui` | Giao diện nhóm gợi ý và độ chính xác | `full` | `planning` |
+| 3 | `20261214-022950-semantic-ui` | Giao diện nhóm gợi ý và độ chính xác | `full` | `completed` |
 
 ## Task Overview & Scope
 
@@ -32,6 +32,6 @@ v0.4: gợi ý theo nội dung, gom cụm và đo độ chính xác
 
 ### 3. `20261214-022950-semantic-ui` — Giao diện nhóm gợi ý và độ chính xác
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Giao diện nhóm gợi ý và độ chính xác
-- **Tiêu chí nghiệm thu:** 1 tiêu chí
+- **Tiêu chí nghiệm thu:** 4 tiêu chí

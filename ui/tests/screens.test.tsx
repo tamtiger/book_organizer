@@ -80,6 +80,8 @@ function fakeApi(
     suggestions: async () => ({ total: 0, counts: { high: 0, medium: 0, low: 0, assigned: 0 }, topicCounts: {}, items: [] }),
     thumbnail: async () => "data:image/png;base64,AA==",
     previewMove: async () => ({ ops: [], plannedCount: 0, blockedCount: 0, renamedCount: 0, crossVolumeCount: 0, totalBytes: 0 }),
+    clusters: async () => ({ clusters: [], considered: 0, skipped: 0 }),
+    classificationReport: async () => ({ labelled: 0, topicsWithExamples: 0, predicted: 0, correct: 0, accuracy: null, coverage: null, byLevel: {} }),
     applyMove: async () => ({ batchId: 1, done: 0, skipped: 0, failed: 0, blocked: 0, cancelled: false }),
     renamePreview: async () => ({ rows: [], changedCount: 0, unchangedCount: 0, missingCount: 0, blockedCount: 0, suffixedCount: 0 }),
     applyRename: async () => ({ batchId: 1, done: 0, skipped: 0, failed: 0, blocked: 0, cancelled: false }),

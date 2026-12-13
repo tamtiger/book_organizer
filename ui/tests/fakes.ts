@@ -83,6 +83,16 @@ export function makeApi(over: Partial<Api> = {}): Api & { calls: Record<string, 
     rulesets: rec("rulesets", async () => []),
     saveRuleset: rec("saveRuleset", async (name: string, rules: unknown[]) => ({ id: 1, name, rules: rules as never })),
     deleteRuleset: rec("deleteRuleset", async () => {}),
+    clusters: rec("clusters", async () => ({ clusters: [], considered: 0, skipped: 0 })),
+    classificationReport: rec("classificationReport", async () => ({
+      labelled: 0,
+      topicsWithExamples: 0,
+      predicted: 0,
+      correct: 0,
+      accuracy: null,
+      coverage: null,
+      byLevel: {},
+    })),
     applyMove: rec("applyMove", async () => ({ batchId: 1, done: 0, skipped: 0, failed: 0, blocked: 0, cancelled: false })),
   };
   return Object.assign(base, over, { calls });

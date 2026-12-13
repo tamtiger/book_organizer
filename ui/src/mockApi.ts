@@ -240,6 +240,12 @@ export function createMockApi(): Api {
     async deleteRuleset(id) {
       rulesets = rulesets.filter((x) => x.id !== id);
     },
+    async clusters() {
+      return { clusters: [], considered: 0, skipped: 0 };
+    },
+    async classificationReport() {
+      return { labelled: 0, topicsWithExamples: 0, predicted: 0, correct: 0, accuracy: null, coverage: null, byLevel: {} };
+    },
     async applyMove(_destRoot, items) {
       const id = batches.length + 1;
       batches.unshift({ id, createdAtSecs: Math.floor(Date.now() / 1000), status: "done", kind: "move", total: items.length, counts: { done: items.length } });

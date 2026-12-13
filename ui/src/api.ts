@@ -8,6 +8,8 @@ import type {
   MoveItemDto,
   MovePlanDto,
   PlanDto,
+  ClassificationReportDto,
+  ClustersDto,
   RenamePlanDto,
   RenameRequestDto,
   RulesetDto,
@@ -58,6 +60,8 @@ export interface Api {
   thumbnail(fileId: number): Promise<string>;
   previewMove(destRoot: string, items: MoveItemDto[]): Promise<MovePlanDto>;
   applyMove(destRoot: string, items: MoveItemDto[]): Promise<ApplyResultDto>;
+  clusters(): Promise<ClustersDto>;
+  classificationReport(): Promise<ClassificationReportDto>;
   renamePreview(request: RenameRequestDto): Promise<RenamePlanDto>;
   applyRename(request: RenameRequestDto): Promise<ApplyResultDto>;
   rulesets(): Promise<RulesetDto[]>;
@@ -109,6 +113,8 @@ export async function createTauriApi(): Promise<Api> {
     thumbnail: (fileId) => invoke("thumbnail", { fileId }),
     previewMove: (destRoot, items) => invoke("preview_move", { destRoot, items }),
     applyMove: (destRoot, items) => invoke("apply_move", { destRoot, items }),
+    clusters: () => invoke("clusters"),
+    classificationReport: () => invoke("classification_report"),
     renamePreview: (request) => invoke("rename_preview", { request }),
     applyRename: (request) => invoke("apply_rename", { request }),
     rulesets: () => invoke("get_rulesets"),
