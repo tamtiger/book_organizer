@@ -8,6 +8,7 @@ import type {
   MoveItemDto,
   MovePlanDto,
   PlanDto,
+  ExportResultDto,
   ClassificationReportDto,
   ClustersDto,
   RenamePlanDto,
@@ -42,6 +43,10 @@ export interface Api {
   history(): Promise<HistoryDto>;
   undo(batchId: number): Promise<UndoResultDto>;
   pickFolder(): Promise<string | null>;
+  /** Asks where to save a CSV; `null` when the user cancels. */
+  pickSaveFile(defaultName: string): Promise<string | null>;
+  exportCsv(kind: "books" | "duplicates", dest: string, filter: SuggestionFilterDto | null, overwrite: boolean): Promise<ExportResultDto>;
+  markNewReviewed(): Promise<void>;
   similarGroups(): Promise<SimilarReportDto>;
   dismissSimilar(groupId: string): Promise<void>;
   settings(): Promise<SettingsDto>;
@@ -80,7 +85,7 @@ export function hasTauri(): boolean {
 export async function createTauriApi(): Promise<Api> {
   const { invoke } = await import("@tauri-apps/api/core");
   const { listen } = await import("@tauri-apps/api/event");
-  const { open } = await import("@tauri-apps/plugin-dialog");
+  const { open, save } = await import("@tauri-apps/plugin-dialog");
   return {
     scanStart: (roots, excludes) => invoke("scan_start", { roots, excludes }),
     scanCancel: () => invoke<boolean>("scan_cancel"),
@@ -120,6 +125,12 @@ export async function createTauriApi(): Promise<Api> {
     rulesets: () => invoke("get_rulesets"),
     saveRuleset: (name, rules) => invoke("save_ruleset", { name, rules }),
     deleteRuleset: (id) => invoke("delete_ruleset", { id }),
+    pickSaveFile: async (defaultName) => {
+      const r = await save({ defaultPath: defaultName, filters: [{ name: "CSV", extensions: ["csv"] }] });
+      return typeof r === "string" ? r : null;
+    },
+    exportCsv: (kind, dest, filter, overwrite) => invoke("export_csv", { kind, dest, filter, overwrite }),
+    markNewReviewed: () => invoke("mark_new_reviewed"),
     pickFolder: async () => {
       const r = await open({ directory: true, multiple: false });
       return typeof r === "string" ? r : null;

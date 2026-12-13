@@ -18,6 +18,7 @@ const sug = (id: number, title: string, over: Partial<SuggestionDto> = {}): Sugg
   author: "Tác giả",
   year: 2008,
   isScan: false,
+  isNew: false,
   topicId: 1,
   confidence: 0.9,
   level: "high",
@@ -29,7 +30,7 @@ const sug = (id: number, title: string, over: Partial<SuggestionDto> = {}): Sugg
 const ITEMS = [sug(1, "Clean Code"), sug(2, "Mắt biếc", { topicId: 2, confidence: 0.6, level: "medium" }), sug(3, "scan_01", { topicId: null, confidence: 0, level: "low", isScan: true, reasons: [] })];
 
 function page(items = ITEMS, total = items.length) {
-  return { total, counts: { high: 1, medium: 1, low: 1, assigned: 0 }, topicCounts: { "1": 1, "2": 1 }, items };
+  return { total, counts: { high: 1, medium: 1, low: 1, assigned: 0 }, topicCounts: { "1": 1, "2": 1 }, newCount: 0, items };
 }
 
 async function open(over: Partial<Api> = {}, firstTitle = "Clean Code") {
@@ -168,7 +169,7 @@ describe("Di chuyển", () => {
   };
 
   async function toPreview(over: Partial<Api> = {}) {
-    const ctx = await open({ settings: async () => ({ preferredRoots: [], formatOrder: ["epub"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "E:\\Kho" }), previewMove: async () => plan, ...over });
+    const ctx = await open({ settings: async () => ({ preferredRoots: [], formatOrder: ["epub"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "E:\\Kho", watchMinutes: 0 }), previewMove: async () => plan, ...over });
     await ctx.user.click(screen.getByRole("checkbox", { name: "Chọn Clean Code.pdf" }));
     await ctx.user.click(screen.getByRole("checkbox", { name: "Chọn Mắt biếc.pdf" }));
     await ctx.user.click(screen.getByRole("button", { name: "Xem trước di chuyển" }));
@@ -211,7 +212,7 @@ describe("Di chuyển", () => {
     const saveSettings = vi.fn(async (s) => s);
     const { user } = await open({ saveSettings });
     await user.click(screen.getByRole("button", { name: "Chọn thư mục…" }));
-    await waitFor(() => expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ destRoot: "E:\\Kho sach" })));
+    await waitFor(() => expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ destRoot: "E:\\Kho sach", watchMinutes: 0 })));
   });
 
   it("asks for a destination before previewing", async () => {

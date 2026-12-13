@@ -4,37 +4,233 @@
   "id": "20261214-024130-watch-ui",
   "title": "Giao diện sách mới, theo dõi, xuất CSV và cài đặt",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Giao diện sách mới, theo dõi, xuất CSV và cài đặt",
   "nonGoals": [],
   "epicId": "20261214-024126-v05-watch",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Giao diện sách mới, theo dõi, xuất CSV và cài đặt",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Màn Phân loại: sách mới có nhãn “mới”; ô lọc “Sách mới (n)” gửi `onlyNew`; nút “Đã xem hết sách mới” gọi `markNewReviewed`, tải lại và báo, bị khóa khi không có sách mới.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Nút “Xuất danh sách CSV” hỏi nơi lưu (hộp thoại lưu), xuất đúng bộ lọc hiện tại và báo số dòng; hủy hộp thoại thì không làm gì; lỗi từ backend hiện bằng tiếng Việt.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Màn Nhóm trùng có nút “Xuất nhóm trùng CSV” khi có nhóm; không có nhóm thì không hiện.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Cài đặt có mục Theo dõi thư mục (`watchMinutes`) với ghi chú; lỗi kiểm tra từ backend hiện bằng tiếng Việt và lưu thành công báo “Đã lưu”.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Toàn bộ test giao diện, tsc, build UI, test Rust, rustfmt đều sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1",
+        "ev-check-3-1",
+        "ev-check-4-1",
+        "ev-check-5-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Test giao diện sách mới, xuất CSV, theo dõi (ac-1..ac-4)",
+      "command": "npx vitest run tests/newbooks.test.tsx",
+      "cwd": "ui",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
       ],
       "inputs": [
-        "**"
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
       ]
+    },
+    {
+      "id": "check-2",
+      "description": "Build giao diện (ac-5)",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-3",
+      "description": "Toàn bộ test giao diện (ac-5)",
+      "command": "npm test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-4",
+      "description": "rustfmt (ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test workspace (ac-5)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T02:54:09.867+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npx vitest run tests/newbooks.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "53729083c1770df9f519d60fecb5945b00d464af5cae6466611cca43e5cb4c11",
+      "durationMs": 4114
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T02:54:13.725+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "b724675a791cd98651e73217596f42fbc4076fcdb2d9d1d6899cdeec2730d167",
+      "durationMs": 1026
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T02:54:26.058+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e8c678aca62cc4f1b31bdede813e319ede53ea00f864cdd316d8f417e5f472ce",
+      "durationMs": 9540
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T02:54:28.728+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "ee4c428d1394fc8df04c6469297cd6f7afb7c231f1ad7c44325293bc561158a7",
+      "durationMs": 373
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T02:54:40.419+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "1605af68474a2438295792800a05918f591e8441881b485bded4622abb16f73d",
+      "durationMs": 8493
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-14T02:41:30.680+07:00",
-  "updatedAt": "2026-12-14T02:41:30.680+07:00"
+  "updatedAt": "2026-12-14T02:55:01.454+07:00",
+  "decisions": [
+    {
+      "id": "d-export-where",
+      "text": "Nút xuất đặt ngay cạnh danh sách/nhóm thay vì màn riêng",
+      "rationale": "Xuất đúng thứ người dùng đang xem và lọc"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Giao diện chưa xem bằng mắt trong Tauri; hộp thoại lưu của Tauri chưa chạy thật; số sách mới chỉ ở màn Phân loại",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T02:55:01.454+07:00"
 }

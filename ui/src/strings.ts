@@ -188,8 +188,23 @@ export const S = {
       `${blocks} nhóm tên quá phổ biến nên chưa được so sánh (${files} file). Có thể tăng giới hạn khối trong Cài đặt.`,
     col: { name: "Tên", format: "Định dạng", size: "Dung lượng", date: "Ngày sửa", volume: "Ổ" },
   },
+  exportCsv: {
+    books: "Xuất danh sách CSV",
+    duplicates: "Xuất nhóm trùng CSV",
+    done: (n: number) => `Đã xuất ${n} dòng ra file CSV.`,
+    defaultName: { books: "danh-sach-sach.csv", duplicates: "nhom-trung.csv" } as Record<string, string>,
+  },
+  newBooks: {
+    filter: "Sách mới",
+    badge: "mới",
+    markSeen: "Đã xem hết sách mới",
+    seen: "Đã xóa danh sách sách mới.",
+  },
   settings: {
     title: "Cài đặt",
+    watchTitle: "Theo dõi thư mục",
+    watchMinutes: "Tự quét lại sau mỗi (phút; 0 = tắt, tối thiểu 5)",
+    watchNote: "Khi bật, ứng dụng đang mở sẽ quét lại các thư mục của lần quét gần nhất; sách mới xuất hiện trong mục Sách mới của màn Phân loại. Thư mục ổ rời đang vắng mặt được bỏ qua.",
     keepTitle: "Quy tắc chọn bản giữ",
     preferred: "Thư mục ưu tiên (bản nằm trong đó được giữ trước)",
     addFolder: "Thêm thư mục…",

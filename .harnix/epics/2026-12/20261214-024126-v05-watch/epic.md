@@ -6,7 +6,7 @@ v0.5: theo dõi thư mục, sách mới, xuất CSV và cài đặt
 
 ## Next task
 
-- `20261214-024130-watch-ui` — Giao diện sách mới, theo dõi, xuất CSV và cài đặt (`planning`)
+Không còn task nào chưa hoàn tất.
 
 ## Members (4 tasks)
 
@@ -15,7 +15,7 @@ v0.5: theo dõi thư mục, sách mới, xuất CSV và cài đặt
 | 1 | `20261214-024127-core-new-books` | Sách mới: đánh dấu lần đầu thấy, nhớ thư mục quét, bộ lọc sách mới | `full` | `completed` |
 | 2 | `20261214-024128-app-watch` | Theo dõi thư mục tự động và cài đặt theo dõi | `full` | `completed` |
 | 3 | `20261214-024129-core-export-csv` | Xuất CSV danh sách gợi ý và nhóm trùng | `full` | `completed` |
-| 4 | `20261214-024130-watch-ui` | Giao diện sách mới, theo dõi, xuất CSV và cài đặt | `full` | `planning` |
+| 4 | `20261214-024130-watch-ui` | Giao diện sách mới, theo dõi, xuất CSV và cài đặt | `full` | `completed` |
 
 ## Task Overview & Scope
 
@@ -39,6 +39,6 @@ v0.5: theo dõi thư mục, sách mới, xuất CSV và cài đặt
 
 ### 4. `20261214-024130-watch-ui` — Giao diện sách mới, theo dõi, xuất CSV và cài đặt
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Giao diện sách mới, theo dõi, xuất CSV và cài đặt
-- **Tiêu chí nghiệm thu:** 1 tiêu chí
+- **Tiêu chí nghiệm thu:** 5 tiêu chí

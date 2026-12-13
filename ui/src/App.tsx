@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import type { Api } from "./api";
 import { isErrorDto } from "./api";
+import { ExportButton } from "./screens/ExportButton";
 import { GroupsScreen } from "./screens/GroupsScreen";
 import { HistoryScreen } from "./screens/HistoryScreen";
 import { OrganizeScreen } from "./screens/OrganizeScreen";
@@ -78,6 +79,7 @@ export function App({ api }: { api: Api }) {
             onViewGroups={() => setScreen("groups")}
           />
         </div>
+        {screen === "groups" && groups !== null && groups.length > 0 && <ExportButton api={api} kind="duplicates" onError={fail} />}
         {screen === "groups" && (
           <GroupsScreen
             groups={groups}

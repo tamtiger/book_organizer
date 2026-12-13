@@ -3,6 +3,7 @@ import type { Api } from "../api";
 import { baseName } from "../format";
 import { S } from "../strings";
 import type { SuggestionDto, SuggestionFilterDto, SuggestionLevel, TopicDto } from "../types";
+import { ExportButton } from "./ExportButton";
 import { ClusterPanel } from "./ClusterPanel";
 import { MovePanel } from "./MovePanel";
 
@@ -19,6 +20,8 @@ export function OrganizeScreen({ api, onError }: Props) {
   const [level, setLevel] = useState<"all" | SuggestionLevel>("all");
   const [topicId, setTopicId] = useState<number | null>(null);
   const [onlyScans, setOnlyScans] = useState(false);
+  const [onlyNew, setOnlyNew] = useState(false);
+  const [newCount, setNewCount] = useState(0);
   const [items, setItems] = useState<SuggestionDto[]>([]);
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState({ high: 0, medium: 0, low: 0, assigned: 0 });
@@ -38,10 +41,11 @@ export function OrganizeScreen({ api, onError }: Props) {
       level: level === "all" ? null : level,
       topicId,
       onlyScans,
+      onlyNew,
       offset,
       limit,
     }),
-    [level, topicId, onlyScans],
+    [level, topicId, onlyScans, onlyNew],
   );
 
   const loadTopics = useCallback(async () => {
@@ -59,6 +63,7 @@ export function OrganizeScreen({ api, onError }: Props) {
       setTotal(p.total);
       setCounts(p.counts);
       setTopicCounts(p.topicCounts);
+      setNewCount(p.newCount);
       setLoaded(true);
     } catch (e) {
       onError(e);
@@ -189,6 +194,14 @@ export function OrganizeScreen({ api, onError }: Props) {
       setTopics(await api.applyTemplate());
     });
 
+  const markSeen = () =>
+    guard(async () => {
+      await api.markNewReviewed();
+      setOnlyNew(false);
+      setNote(S.newBooks.seen);
+      await reload();
+    });
+
   const moveItems = [...selected.entries()].flatMap(([fileId, t]) => (t === null ? [] : [{ fileId, topicId: t }]));
   const tabCount = (l: string) => (l === "all" ? counts.high + counts.medium + counts.low + counts.assigned : counts[l as keyof typeof counts]);
 
@@ -255,6 +268,13 @@ export function OrganizeScreen({ api, onError }: Props) {
             <label>
               <input type="checkbox" checked={onlyScans} onChange={(e) => setOnlyScans(e.target.checked)} /> {S.organize.onlyScans}
             </label>
+            <label>
+              <input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} /> {S.newBooks.filter} ({newCount})
+            </label>
+            <button onClick={markSeen} disabled={newCount === 0}>
+              {S.newBooks.markSeen}
+            </button>
+            <ExportButton api={api} kind="books" filter={filter(0, 500)} onError={onError} />
             <button onClick={acceptHigh} disabled={counts.high === 0}>
               {S.organize.acceptHigh}
             </button>
@@ -274,6 +294,7 @@ export function OrganizeScreen({ api, onError }: Props) {
                       <strong>{s.title ?? baseName(s.path)}</strong>
                     </label>
                     <span className="note">{[s.author, s.year].filter(Boolean).join(" · ")}</span>
+                    {s.isNew && <span className="badge">{S.newBooks.badge}</span>}
                     {s.isScan && <span className="badge ext">{S.organize.scan}</span>}
                     <span className="badge">
                       {topicName(s.topicId)} · {S.organize.confidence(Math.round(s.confidence * 100))}

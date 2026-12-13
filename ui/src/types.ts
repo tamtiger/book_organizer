@@ -127,6 +127,8 @@ export interface SettingsDto {
   thresholdHigh: number;
   thresholdLow: number;
   destRoot: string;
+  /** Minutes between automatic re-scans; 0 = off. */
+  watchMinutes: number;
 }
 
 export interface TopicDto {
@@ -151,6 +153,7 @@ export interface SuggestionDto {
   author: string | null;
   year: number | null;
   isScan: boolean;
+  isNew: boolean;
   topicId: number | null;
   confidence: number;
   level: SuggestionLevel;
@@ -162,6 +165,7 @@ export interface SuggestionFilterDto {
   level?: SuggestionLevel | null;
   topicId?: number | null;
   onlyScans?: boolean;
+  onlyNew?: boolean;
   query?: string | null;
   limit?: number;
   offset?: number;
@@ -178,7 +182,12 @@ export interface SuggestionPageDto {
   total: number;
   counts: LevelCountsDto;
   topicCounts: Record<string, number>;
+  newCount: number;
   items: SuggestionDto[];
+}
+
+export interface ExportResultDto {
+  rows: number;
 }
 
 export interface AssignDto {

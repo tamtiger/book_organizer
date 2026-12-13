@@ -119,6 +119,14 @@ export function SettingsScreen({ api, onError }: Props) {
           <input type="number" step="10" value={Number.isNaN(form.maxBlock) ? "" : form.maxBlock} onChange={(e) => change({ maxBlock: num(e.target.value) })} />
         </label>
       </fieldset>
+      <fieldset>
+        <legend>{S.settings.watchTitle}</legend>
+        <label>
+          {S.settings.watchMinutes}
+          <input type="number" step="5" min="0" value={Number.isNaN(form.watchMinutes) ? "" : form.watchMinutes} onChange={(e) => change({ watchMinutes: num(e.target.value) })} />
+        </label>
+        <p className="note">{S.settings.watchNote}</p>
+      </fieldset>
       <footer className="bar">
         <button className="primary" onClick={save}>
           {S.settings.save}

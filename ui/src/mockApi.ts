@@ -65,7 +65,7 @@ function sampleSimilar(): SimilarGroupDto[] {
 export function createMockApi(): Api {
   const groups = sampleGroups();
   let similar = sampleSimilar();
-  let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "" };
+  let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0 };
   const batches: BatchDto[] = [];
   let topics: TopicDto[] = [];
   let rulesets: RulesetDto[] = [];
@@ -82,6 +82,7 @@ export function createMockApi(): Api {
     author: a as string | null,
     year: y as number | null,
     isScan: i === 3,
+    isNew: i === 2,
     topicId: null,
     confidence: level === "high" ? 0.9 : level === "medium" ? 0.65 : 0,
     level: level as SuggestionDto["level"],
@@ -145,6 +146,13 @@ export function createMockApi(): Api {
       }
       return { batchId, restored: b?.total ?? 0, skipped: 0 };
     },
+    async pickSaveFile(name) {
+      return `E:\\${name}`;
+    },
+    async exportCsv() {
+      return { rows: 0 };
+    },
+    async markNewReviewed() {},
     async pickFolder() {
       return "D:\\Sach";
     },
@@ -202,6 +210,7 @@ export function createMockApi(): Api {
         total: shown.length,
         counts: { high: count("high"), medium: count("medium"), low: count("low"), assigned: count("assigned") },
         topicCounts,
+        newCount: 0,
         items: shown.slice(f.offset ?? 0, (f.offset ?? 0) + limit),
       };
     },

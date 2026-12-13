@@ -14,6 +14,7 @@ const file = (id: number, name: string): SuggestionDto => ({
   author: null,
   year: null,
   isScan: false,
+  isNew: false,
   topicId: null,
   confidence: 0,
   level: "low",
@@ -48,7 +49,7 @@ function plan(rows: RenameRow[]): RenamePlanDto {
 
 async function open(over: Partial<Api> = {}, first = "D:\\Sach\\a_b.pdf") {
   const api = makeApi({
-    suggestions: async () => ({ total: 3, counts: { high: 0, medium: 0, low: 3, assigned: 0 }, topicCounts: {}, items: FILES }),
+    suggestions: async () => ({ total: 3, counts: { high: 0, medium: 0, low: 3, assigned: 0 }, topicCounts: {}, newCount: 0, items: FILES }),
     ...over,
   });
   const user = userEvent.setup();
@@ -60,7 +61,7 @@ async function open(over: Partial<Api> = {}, first = "D:\\Sach\\a_b.pdf") {
 
 describe("Đổi tên hàng loạt", () => {
   it("searches by path through the API and selects files", async () => {
-    const suggestions = vi.fn(async () => ({ total: 3, counts: { high: 0, medium: 0, low: 3, assigned: 0 }, topicCounts: {}, items: FILES }));
+    const suggestions = vi.fn(async () => ({ total: 3, counts: { high: 0, medium: 0, low: 3, assigned: 0 }, topicCounts: {}, newCount: 0, items: FILES }));
     const { user } = await open({ suggestions });
     await user.type(screen.getByLabelText("Tìm theo đường dẫn hoặc tên"), "pdf");
     await waitFor(() => expect(suggestions).toHaveBeenLastCalledWith(expect.objectContaining({ query: "pdf" })));
@@ -77,7 +78,7 @@ describe("Đổi tên hàng loạt", () => {
     const suggestions = vi.fn(async (f: { offset?: number; limit?: number }) => ({
       total: 4,
       counts: { high: 0, medium: 0, low: 4, assigned: 0 },
-      topicCounts: {},
+      topicCounts: {}, newCount: 0,
       items: all.slice(f.offset ?? 0).slice(0, f.limit === 500 ? 2 : 1),
     }));
     const { user } = await open({ suggestions }, "D:\\Sach\\f1.pdf");
