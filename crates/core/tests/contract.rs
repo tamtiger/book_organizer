@@ -128,6 +128,7 @@ fn progress_scan_result_and_history_dtos() {
     );
     let h = HistoryDto {
         batches: vec![BatchDto {
+            kind: "move".into(),
             id: 1,
             created_at_secs: 1700000000,
             status: "interrupted".into(),
@@ -137,7 +138,7 @@ fn progress_scan_result_and_history_dtos() {
     };
     assert_eq!(
         to_value(&h),
-        json!({"batches": [{"id": 1, "createdAtSecs": 1700000000i64, "status": "interrupted", "total": 3, "counts": {"done": 2, "pending": 1}}]})
+        json!({"batches": [{"id": 1, "createdAtSecs": 1700000000i64, "status": "interrupted", "kind": "move", "total": 3, "counts": {"done": 2, "pending": 1}}]})
     );
 }
 
@@ -198,7 +199,7 @@ fn similar_and_settings_dtos_have_stable_fields() {
         json!({
             "preferredRoots": [], "formatOrder": ["epub", "pdf", "mobi"],
             "nameThreshold": 0.85, "sizePct": 2.0, "maxBlock": 300,
-            "thresholdHigh": 0.8, "thresholdLow": 0.5
+            "thresholdHigh": 0.8, "thresholdLow": 0.5, "destRoot": ""
         })
     );
 }

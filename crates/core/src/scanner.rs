@@ -239,7 +239,7 @@ pub fn mtime_nanos(m: &fs::Metadata) -> i64 {
         .unwrap_or(0)
 }
 
-fn hex_id(volume: u32, index: u64) -> (String, String) {
+pub(crate) fn hex_id(volume: u32, index: u64) -> (String, String) {
     (format!("{volume:08X}"), format!("{index:016X}"))
 }
 

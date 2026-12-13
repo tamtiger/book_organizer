@@ -51,7 +51,7 @@ fn head_tail(path: &Path, size: u64) -> std::io::Result<([u8; 32], [u8; 32])> {
     Ok((head, *blake3::hash(&buf).as_bytes()))
 }
 
-fn full(path: &Path) -> std::io::Result<[u8; 32]> {
+pub(crate) fn full(path: &Path) -> std::io::Result<[u8; 32]> {
     let mut f = open(path)?;
     let mut h = blake3::Hasher::new();
     h.update_reader(&mut f)?;

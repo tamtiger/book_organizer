@@ -67,7 +67,7 @@ function fakeApi(
     pickFolder: async () => "E:\\Kho sach",
     similarGroups: async () => ({ groups: [], comparisons: 0, skippedBlocks: 0, skippedFiles: 0 }),
     dismissSimilar: async () => {},
-    settings: async () => ({ preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5 }),
+    settings: async () => ({ preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "" }),
     saveSettings: async (s) => s,
     reveal: async () => {},
     ...over,
@@ -277,9 +277,9 @@ describe("plan screen", () => {
 
 describe("history screen", () => {
   const batches: BatchDto[] = [
-    { id: 3, createdAtSecs: 1_700_000_000, status: "interrupted", total: 4, counts: { done: 2, pending: 2 } },
-    { id: 2, createdAtSecs: 1_699_000_000, status: "done", total: 2, counts: { done: 2 } },
-    { id: 1, createdAtSecs: 1_698_000_000, status: "undone", total: 2, counts: { undone: 2 } },
+    { id: 3, createdAtSecs: 1_700_000_000, status: "interrupted", kind: "delete", total: 4, counts: { done: 2, pending: 2 } },
+    { id: 2, createdAtSecs: 1_699_000_000, status: "done", kind: "delete", total: 2, counts: { done: 2 } },
+    { id: 1, createdAtSecs: 1_698_000_000, status: "undone", kind: "delete", total: 2, counts: { undone: 2 } },
   ];
 
   it("lists batches, flags an unfinished one and warns about an emptied bin", async () => {
@@ -338,7 +338,7 @@ describe("robustness", () => {
   it("does not undo twice when the button is clicked twice", async () => {
     let release!: () => void;
     const api = fakeApi(
-      { history: [{ id: 2, createdAtSecs: 1_699_000_000, status: "done", total: 2, counts: { done: 2 } }] },
+      { history: [{ id: 2, createdAtSecs: 1_699_000_000, status: "done", kind: "delete", total: 2, counts: { done: 2 } }] },
       { undo: () => new Promise((r) => (release = () => r({ batchId: 2, restored: 2, skipped: 0 }))) },
     );
     const user = userEvent.setup();

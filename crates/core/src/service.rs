@@ -28,6 +28,7 @@ pub use crate::service_classify::{
     AssignDto, AssignResultDto, LevelCountsDto, ReasonDto, SuggestionDto, SuggestionFilterDto, SuggestionPageDto,
     TopicDto,
 };
+pub use crate::service_move::{MoveItemDto, MoveOpDto, MovePlanDto, MoveToDto};
 
 // ---------------------------------------------------------------- DTOs
 
@@ -164,6 +165,8 @@ pub struct BatchDto {
     pub id: i64,
     pub created_at_secs: i64,
     pub status: String,
+    /// `delete` or `move`.
+    pub kind: String,
     pub total: u64,
     pub counts: BTreeMap<String, u64>,
 }
@@ -334,7 +337,7 @@ fn plan_dto(p: &Plan) -> PlanDto {
 
 pub struct Service {
     pub(crate) db: PathBuf,
-    recycler: Arc<dyn Recycler + Send + Sync>,
+    pub(crate) recycler: Arc<dyn Recycler + Send + Sync>,
 }
 
 impl Service {
@@ -599,10 +602,18 @@ impl Service {
                 .map_err(sqlite_err)?
                 .collect::<Result<_, _>>()
                 .map_err(sqlite_err)?;
+            let kind: String = conn
+                .query_row(
+                    "SELECT COALESCE(MIN(kind), 'delete') FROM ops WHERE batch_id = ?1",
+                    [id],
+                    |r| r.get(0),
+                )
+                .map_err(sqlite_err)?;
             batches.push(BatchDto {
                 id,
                 created_at_secs,
                 status,
+                kind,
                 total: counts.values().sum(),
                 counts,
             });

@@ -87,6 +87,8 @@ export interface BatchDto {
   id: number;
   createdAtSecs: number;
   status: string;
+  /** `delete` or `move`. */
+  kind: "delete" | "move";
   total: number;
   counts: Record<string, number>;
 }
@@ -124,4 +126,5 @@ export interface SettingsDto {
   maxBlock: number;
   thresholdHigh: number;
   thresholdLow: number;
+  destRoot: string;
 }

@@ -4,37 +4,272 @@
   "id": "20261214-004031-core-move",
   "title": "Di chuyển file: planner, copy-verify, journal và hoàn tác",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Di chuyển file: planner, copy-verify, journal và hoàn tác",
   "nonGoals": [],
   "epicId": "20261214-004028-v03-classify-move",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Di chuyển file: planner, copy-verify, journal và hoàn tác",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Di chuyển cùng ổ đĩa là một lần đổi tên nguyên tử không ghi đè (MoveFileExW không REPLACE_EXISTING); dòng `files` đổi sang đường dẫn mới và giữ hash, id, metadata và phân công chủ đề; thư mục đích được tạo khi cần.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Xung đột không bao giờ ghi đè: đích đã có file hoặc trùng chỉ khác hoa thường trong cùng lô thì thêm hậu tố ` (2)`, ` (3)`; đích xuất hiện sau khi lập kế hoạch bị bỏ qua (`dest_exists`) và file lạ giữ nguyên; đổi hoa thường của chính file đó được phép.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Kiểm tra đầu vào khi lập kế hoạch: đường dẫn tương đối hoặc có `..` hoặc tiền tố `\\\\?\\` là `bad_path`; tên chứa ký tự cấm, tên thiết bị (CON, NUL...), kết thúc bằng dấu chấm hoặc cách, hoặc thành phần dài hơn 255 là `bad_name`; đường dẫn đầy đủ dài hơn 259 ký tự là `path_too_long`; đích trùng nguồn là `same_location`; file lạ hoặc đã mất là `unknown_file` hay `source_missing`; file placeholder đám mây hoặc reparse là `not_regular`; mọi op bị chặn đều được ghi vào nhật ký và không đụng tới file.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Khác ổ đĩa: sao chép sang `<đích>.bo-part`, flush, so sánh hash BLAKE3 toàn phần với nguồn, đổi tên vào chỗ (không ghi đè), giữ mtime, rồi mới đưa nguồn vào Thùng rác; sai hash hay lỗi thì xóa file tạm và nguồn còn nguyên; nếu không đưa được nguồn vào Thùng rác thì giữ cả hai bản và op `failed` với lý do `source_not_removed`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Nhật ký ghi trước (write-ahead): lô và các op được commit trước khi đụng file, mỗi op chuyển `in_progress` trước khi di chuyển; nguồn đổi hoặc mất sau lập kế hoạch bị bỏ qua (`changed`, `missing`); huỷ giữa chừng dừng giữa hai file; `recover` xử lý op bị gián đoạn dựa trên đĩa: đích có nguồn mất là `done`, chưa bắt đầu là `interrupted`, cả hai cùng tồn tại là `both_exist` (không xóa gì), xóa file `.bo-part` mồ côi.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Hoàn tác di chuyển (`undo`): đưa file về đường dẫn cũ, không bao giờ ghi đè; bỏ qua có lý do và thử lại được khi đường dẫn cũ đã bị chiếm (`occupied`), file ở đích đã bị sửa (`changed`) hoặc mất (`missing`); trạng thái lô `undone` hoặc `partially_undone`; hoạt động cả với lô khác ổ đĩa (sao chép về và kiểm tra hash).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "Service: `preview_move`/`apply_move` đặt file vào `<thư mục đích>\\<đường dẫn chủ đề>\\<tên file>` với tên chủ đề được làm sạch cho hợp lệ trên Windows; xem trước trả số lượng planned, blocked, renamed, cross_volume, tổng byte và không đụng file; thư mục đích không phải đường dẫn tuyệt đối trả `bad_dest`, chủ đề lạ trả `unknown_topic`; `preview_move_to`/`apply_move_to` cho đường dẫn chính xác (dùng khi đổi tên); `history` có trường `kind` (`delete` hoặc `move`); Settings có `destRoot` hợp lệ khi rỗng hoặc tuyệt đối; hợp đồng JSON camelCase được test.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-8",
+      "text": "Toàn bộ test Rust và giao diện, rustfmt và clippy đều sạch, kể cả kiểu TypeScript của Settings.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1",
+        "ev-check-4-1",
+        "ev-check-5-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Mover: rename, xung đột, kiểm tra đầu vào, cross-volume, nhật ký, recover, undo (ac-1..ac-6)",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
       ],
       "inputs": [
-        "**"
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test mover"
+    },
+    {
+      "id": "check-2",
+      "description": "Service di chuyển, history kind, settings, hợp đồng, migration, executor cũ (ac-7)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test move_service --test contract --test migration --test executor"
+    },
+    {
+      "id": "check-3",
+      "description": "rustfmt (ac-8)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-8"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-4",
+      "description": "Test giao diện (ac-8)",
+      "command": "npm test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-8"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
       ]
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test workspace (ac-8)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-8"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T01:02:07.464+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test mover — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "025a12c7c67c701aa4ff5a55517b6cf1911ce38b860ff8eacc165698c6c8bea0",
+      "durationMs": 1983
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T01:02:11.758+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test move_service --test contract --test migration --test executor — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "cecd1c5b59bb09bf95efdbcf6ed55a083678155c2667834582b86bd0d89bf4e4",
+      "durationMs": 2560
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T01:02:13.785+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "2817d171e8cf9de538f24fdc7f30f26f6f2c5ec7b5e5e1a75a47031d5d4472ee",
+      "durationMs": 297
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T01:02:24.658+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d3585eed5805b47f2207b0bc10afba51b717b644e9e84d616700fc0aa2e066bb",
+      "durationMs": 8744
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T01:03:03.278+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9ce661b30be2f4c5fd0898a5855d872de383b41fe5836d9a6d70f6db031f48f3",
+      "durationMs": 35696
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-14T00:40:31.121+07:00",
-  "updatedAt": "2026-12-14T00:40:31.121+07:00"
+  "updatedAt": "2026-12-14T01:03:45.308+07:00",
+  "decisions": [
+    {
+      "id": "d-no-replace",
+      "text": "Dùng MoveFileExW không cờ REPLACE_EXISTING thay vì fs::rename, và kiểm tra đích tồn tại ngay trước khi di chuyển",
+      "rationale": "fs::rename trên Windows ghi đè file đích âm thầm; mất dữ liệu người dùng là rủi ro không chấp nhận được"
+    },
+    {
+      "id": "d-copy-verify",
+      "text": "Khác ổ đĩa tự sao chép + kiểm tra hash + Thùng rác thay vì MoveFileEx COPY_ALLOWED",
+      "rationale": "COPY_ALLOWED xóa vĩnh viễn nguồn và không kiểm chứng bản sao; cách tự làm giữ được đường lui (Thùng rác) và phát hiện hỏng dữ liệu"
+    },
+    {
+      "id": "d-temp-suffix",
+      "text": "File tạm đặt tên cố định <đích>.bo-part cạnh đích",
+      "rationale": "Cho phép recover dọn đúng file tạm của mình mà không cần bảng phụ"
+    },
+    {
+      "id": "d-path-limit",
+      "text": "Chặn đường dẫn đầy đủ dài hơn 259 ký tự dù Windows cho phép dài hơn",
+      "rationale": "Explorer, pCloud và nhiều công cụ vẫn lỗi quá MAX_PATH; chặn sớm và báo path_too_long để người dùng rút ngắn tên"
+    },
+    {
+      "id": "d-register-root",
+      "text": "File chuyển ra ngoài mọi thư mục gốc đã quét thì thư mục đích được đăng ký làm root",
+      "rationale": "Dòng files bắt buộc có root_id; giữ metadata và phân công thay vì xóa dòng"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Chưa kiểm thử trên hai ổ đĩa vật lý thật (cross-volume được kiểm bằng force_copy trên cùng ổ); Thùng rác Windows thật chưa dùng trong test mover; thư mục rỗng ở nguồn không bị xóa sau khi chuyển; đường dẫn dài hơn 259 bị chặn thay vì rút gọn",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T01:03:45.308+07:00"
 }

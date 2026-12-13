@@ -65,7 +65,7 @@ function sampleSimilar(): SimilarGroupDto[] {
 export function createMockApi(): Api {
   const groups = sampleGroups();
   let similar = sampleSimilar();
-  let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5 };
+  let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "" };
   const batches: BatchDto[] = [];
   let handlers: ScanHandlers | null = null;
   let timer: number | undefined;
@@ -110,7 +110,7 @@ export function createMockApi(): Api {
     async apply(sels) {
       const n = sels.reduce((c, s) => c + s.deleteIds.length, 0);
       const id = batches.length + 1;
-      batches.unshift({ id, createdAtSecs: Math.floor(Date.now() / 1000), status: "done", total: n, counts: { done: n } });
+      batches.unshift({ id, createdAtSecs: Math.floor(Date.now() / 1000), status: "done", kind: "delete", total: n, counts: { done: n } });
       return { batchId: id, done: n, skipped: 0, failed: 0, blocked: 0, cancelled: false };
     },
     async history() {

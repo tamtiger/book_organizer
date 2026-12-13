@@ -65,7 +65,7 @@ pub struct UndoSummary {
     pub skipped: u64,
 }
 
-fn now_secs() -> String {
+pub(crate) fn now_secs() -> String {
     std::time::SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -73,7 +73,7 @@ fn now_secs() -> String {
         .to_string()
 }
 
-fn set_state(store: &Store, op_id: i64, state: &str, reason: Option<&str>) -> Result<()> {
+pub(crate) fn set_state(store: &Store, op_id: i64, state: &str, reason: Option<&str>) -> Result<()> {
     store.conn().execute(
         "UPDATE ops SET state = ?1, reason = ?2 WHERE id = ?3",
         rusqlite::params![state, reason, op_id],
@@ -81,23 +81,25 @@ fn set_state(store: &Store, op_id: i64, state: &str, reason: Option<&str>) -> Re
     Ok(())
 }
 
-struct OpRow {
-    id: i64,
-    path: String,
+pub(crate) struct OpRow {
+    pub(crate) id: i64,
+    pub(crate) path: String,
+    pub(crate) dest: Option<String>,
     group_hash: Option<Vec<u8>>,
-    pre_size: i64,
-    pre_mtime: i64,
+    pub(crate) pre_size: i64,
+    pub(crate) pre_mtime: i64,
 }
 
-fn ops_in_state(store: &Store, batch: Option<i64>, states: &[&str]) -> Result<Vec<OpRow>> {
+pub(crate) fn ops_in_state(store: &Store, batch: Option<i64>, kind: &str, states: &[&str]) -> Result<Vec<OpRow>> {
     let list = states.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
     let mut stmt = store.conn().prepare(&format!(
-        "SELECT id, path, group_hash, pre_size, pre_mtime FROM ops WHERE state IN ({list}) AND (?1 IS NULL OR batch_id = ?1) ORDER BY batch_id, seq"
+        "SELECT id, path, group_hash, pre_size, pre_mtime, dest FROM ops WHERE state IN ({list}) AND kind = ?2 AND (?1 IS NULL OR batch_id = ?1) ORDER BY batch_id, seq"
     ))?;
-    let rows = stmt.query_map([batch], |r| {
+    let rows = stmt.query_map(rusqlite::params![batch, kind], |r| {
         Ok(OpRow {
             id: r.get(0)?,
             path: r.get(1)?,
+            dest: r.get(5)?,
             group_hash: r.get(2)?,
             pre_size: r.get(3)?,
             pre_mtime: r.get(4)?,
@@ -106,7 +108,7 @@ fn ops_in_state(store: &Store, batch: Option<i64>, states: &[&str]) -> Result<Ve
     Ok(rows.collect::<std::result::Result<_, _>>()?)
 }
 
-fn exists(path: &str) -> bool {
+pub(crate) fn exists(path: &str) -> bool {
     fs::symlink_metadata(long_path(Path::new(path))).is_ok()
 }
 
@@ -127,7 +129,7 @@ fn settle(store: &Store, op: &OpRow, rec: &dyn Recycler, call_failed: bool) -> R
     }
 }
 
-fn refresh_batch_status(store: &Store, batch: i64) -> Result<()> {
+pub(crate) fn refresh_batch_status(store: &Store, batch: i64) -> Result<()> {
     let open: i64 = store.conn().query_row(
         "SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state IN ('pending','in_progress')",
         [batch],
@@ -152,7 +154,7 @@ fn has_surviving_copy(store: &Store, op: &OpRow) -> Result<bool> {
         "SELECT f.path, f.size, f.mtime FROM files f
          WHERE f.hash_full = ?1 AND f.path != ?2 AND f.status = 'ok' AND (f.flags & 3) = 0
            AND NOT EXISTS (SELECT 1 FROM ops o WHERE o.path = f.path
-                           AND o.state IN ('pending', 'in_progress', 'done'))",
+                           AND o.kind = 'delete' AND o.state IN ('pending', 'in_progress', 'done'))",
     )?;
     let rows = stmt.query_map(rusqlite::params![hash, op.path], |r| {
         Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?))
@@ -208,7 +210,7 @@ pub fn apply(store: &mut Store, plan: &Plan, rec: &dyn Recycler, ctl: &ScanContr
         };
     sum.batch_id = batch_id;
 
-    for op in ops_in_state(store, Some(batch_id), &["pending"])? {
+    for op in ops_in_state(store, Some(batch_id), "delete", &["pending"])? {
         if !ctl.checkpoint() {
             sum.cancelled = true;
             break;
@@ -252,7 +254,8 @@ pub fn apply(store: &mut Store, plan: &Plan, rec: &dyn Recycler, ctl: &ScanContr
 /// Reconcile operations left `in_progress` by a crash. Never deletes anything; safe to repeat.
 pub fn recover(store: &mut Store, rec: &dyn Recycler) -> Result<RecoverSummary> {
     let mut sum = RecoverSummary::default();
-    for op in ops_in_state(store, None, &["in_progress"])? {
+    crate::mover::recover_moves(store)?;
+    for op in ops_in_state(store, None, "delete", &["in_progress"])? {
         if exists(&op.path) {
             set_state(store, op.id, "failed", Some("interrupted"))?;
             sum.failed += 1;
@@ -280,8 +283,16 @@ pub fn recover(store: &mut Store, rec: &dyn Recycler) -> Result<RecoverSummary> 
 /// Restore what a batch moved to the bin. Never overwrites; items that cannot be restored are
 /// recorded as `undo_skipped` with a reason and can be retried.
 pub fn undo(store: &mut Store, batch_id: i64, rec: &dyn Recycler) -> Result<UndoSummary> {
+    let is_move: i64 = store.conn().query_row(
+        "SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND kind = 'move'",
+        [batch_id],
+        |r| r.get(0),
+    )?;
+    if is_move > 0 {
+        return crate::mover::undo_moves(store, batch_id, rec, &crate::mover::MoveOptions::default());
+    }
     let mut sum = UndoSummary::default();
-    for op in ops_in_state(store, Some(batch_id), &["done", "undo_skipped"])? {
+    for op in ops_in_state(store, Some(batch_id), "delete", &["done", "undo_skipped"])? {
         let path = Path::new(&op.path);
         let skip = |reason: &str| set_state(store, op.id, "undo_skipped", Some(reason));
         if exists(&op.path) {

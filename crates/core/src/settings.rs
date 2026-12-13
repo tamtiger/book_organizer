@@ -18,6 +18,8 @@ pub struct Settings {
     pub threshold_high: f64,
     /// Confidence at or above which a topic suggestion is `medium`; below it goes to the review queue.
     pub threshold_low: f64,
+    /// Default folder the organised library is moved into (absolute path); empty = not chosen yet.
+    pub dest_root: String,
 }
 
 impl Default for Settings {
@@ -31,6 +33,7 @@ impl Default for Settings {
             max_block: p.max_block,
             threshold_high: 0.8,
             threshold_low: 0.5,
+            dest_root: String::new(),
         }
     }
 }
@@ -65,6 +68,10 @@ impl Settings {
         let ok = |v: f64| v > 0.0 && v <= 1.0;
         if !(ok(self.threshold_high) && ok(self.threshold_low) && self.threshold_low <= self.threshold_high) {
             return Err("Ngưỡng tin cậy phải trong khoảng (0; 1] và ngưỡng thấp không lớn hơn ngưỡng cao.".into());
+        }
+        let d = self.dest_root.trim();
+        if !d.is_empty() && (!std::path::Path::new(d).is_absolute() || d.starts_with(r"\\?\")) {
+            return Err("Thư mục đích phải là đường dẫn đầy đủ (ví dụ D:\\Sách).".into());
         }
         if self.preferred_roots.len() > 50
             || self
