@@ -6,14 +6,14 @@ v0.3b: đổi tên hàng loạt có xem trước
 
 ## Next task
 
-- `20261214-021606-core-rename-apply` — Đổi tên an toàn: hoán đổi, chuỗi phụ thuộc, áp dụng qua journal (`planning`)
+- `20261214-021607-rename-ui` — Giao diện đổi tên hàng loạt (`planning`)
 
 ## Members (3 tasks)
 
 | # | Task ID | Title | Mode | Status |
 |---|---------|-------|------|--------|
 | 1 | `20261214-021605-core-rename-rules` | Bộ quy tắc đổi tên thuần và bộ quy tắc đã lưu | `full` | `completed` |
-| 2 | `20261214-021606-core-rename-apply` | Đổi tên an toàn: hoán đổi, chuỗi phụ thuộc, áp dụng qua journal | `full` | `planning` |
+| 2 | `20261214-021606-core-rename-apply` | Đổi tên an toàn: hoán đổi, chuỗi phụ thuộc, áp dụng qua journal | `full` | `completed` |
 | 3 | `20261214-021607-rename-ui` | Giao diện đổi tên hàng loạt | `full` | `planning` |
 
 ## Task Overview & Scope
@@ -26,9 +26,9 @@ v0.3b: đổi tên hàng loạt có xem trước
 
 ### 2. `20261214-021606-core-rename-apply` — Đổi tên an toàn: hoán đổi, chuỗi phụ thuộc, áp dụng qua journal
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Đổi tên an toàn: hoán đổi, chuỗi phụ thuộc, áp dụng qua journal
-- **Tiêu chí nghiệm thu:** 1 tiêu chí
+- **Tiêu chí nghiệm thu:** 6 tiêu chí
 
 ### 3. `20261214-021607-rename-ui` — Giao diện đổi tên hàng loạt
 

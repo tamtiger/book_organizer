@@ -5,9 +5,10 @@ use std::path::Path;
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
-use crate::mover::{MoveOptions, MoveRequest, MoveStatus, plan_moves};
+use crate::control::ScanControl;
+use crate::mover::{MoveOptions, MoveRequest, MoveStatus, apply_moves, plan_moves};
 use crate::rename::{DEFAULT_MAX_PATH, Facts, Rule, apply_rules, fit_stem, validate_all};
-use crate::service::{ErrorDto, Service, sqlite_err, store_err};
+use crate::service::{ApplyResultDto, ErrorDto, Service, sqlite_err, store_err};
 use crate::store::Store;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -176,7 +177,11 @@ impl Service {
     pub fn rename_preview(&self, req: &RenameRequestDto) -> Result<RenamePlanDto, ErrorDto> {
         let store = self.store()?;
         let items = rename_items(&store, &req.file_ids, &req.rules)?;
-        let plan = plan_moves(&store, &move_requests(&items), &MoveOptions::default()).map_err(store_err)?;
+        let opts = MoveOptions {
+            allow_chain: true,
+            ..Default::default()
+        };
+        let plan = plan_moves(&store, &move_requests(&items), &opts).map_err(store_err)?;
         let mut rows = Vec::with_capacity(items.len());
         for it in &items {
             let mut row = RenameRowDto {
@@ -195,7 +200,8 @@ impl Service {
                     row.reason = Some(f.clone());
                 }
                 Outcome::Changed(_) => {
-                    let op = plan.ops.iter().find(|o| o.file_id == it.file_id);
+                    // a swapped file has two ops (park, finish); the last one carries the final name
+                    let op = plan.ops.iter().rev().find(|o| o.file_id == it.file_id);
                     match op.map(|o| &o.status) {
                         Some(MoveStatus::Planned) => {
                             let o = op.expect("planned op");
@@ -224,6 +230,36 @@ impl Service {
             blocked_count: n("blocked"),
             suffixed_count: rows.iter().filter(|r| r.suffixed).count() as u64,
             rows,
+        })
+    }
+
+    /// Renames for real: re-plans from the same inputs (nothing is held between preview and apply)
+    /// and runs through the move journal, so it can be undone like any other batch.
+    pub fn apply_rename(&self, req: &RenameRequestDto, ctl: &ScanControl) -> Result<ApplyResultDto, ErrorDto> {
+        let mut store = self.store()?;
+        let items = rename_items(&store, &req.file_ids, &req.rules)?;
+        let opts = MoveOptions {
+            allow_chain: true,
+            ..Default::default()
+        };
+        let plan = plan_moves(&store, &move_requests(&items), &opts).map_err(store_err)?;
+        let s = apply_moves(&mut store, &plan, &*self.recycler, ctl, &opts).map_err(store_err)?;
+        // Parking a file under a temporary name is bookkeeping, not an extra file: report files.
+        let legs: u64 = store
+            .conn()
+            .query_row(
+                "SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state = 'done' AND dest LIKE '%\\.bo-swap-%.tmp'",
+                [s.batch_id],
+                |r| r.get::<_, i64>(0),
+            )
+            .map_err(sqlite_err)? as u64;
+        Ok(ApplyResultDto {
+            batch_id: s.batch_id,
+            done: s.done.saturating_sub(legs),
+            skipped: s.skipped,
+            failed: s.failed,
+            blocked: s.blocked,
+            cancelled: s.cancelled,
         })
     }
 

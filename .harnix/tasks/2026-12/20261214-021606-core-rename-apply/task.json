@@ -4,37 +4,212 @@
   "id": "20261214-021606-core-rename-apply",
   "title": "Đổi tên an toàn: hoán đổi, chuỗi phụ thuộc, áp dụng qua journal",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Đổi tên an toàn: hoán đổi, chuỗi phụ thuộc, áp dụng qua journal",
   "nonGoals": [],
   "epicId": "20261214-021604-v03b-rename",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Đổi tên an toàn: hoán đổi, chuỗi phụ thuộc, áp dụng qua journal",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Với `allow_chain`, đích là tên mà file khác trong cùng lô sắp rời đi không bị coi là bị chiếm: các thao tác được sắp xếp theo thứ tự phụ thuộc (chuỗi a→b, b→c, c→d chạy c trước), và vòng (hoán đổi a↔b, xoay 3 file) được giải bằng một tên tạm `.bo-swap-*.tmp` rồi hoàn tất; kết quả cuối đúng và không còn file tạm.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Tên đích mà file không di chuyển (bị chặn hoặc không nằm trong lô) đang giữ vẫn bị coi là bị chiếm và được thêm hậu tố ` (2)`; không bật `allow_chain` thì hoán đổi vẫn là xung đột và không bao giờ ghi đè.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Lỗi giữa chừng không làm mất file: đích bị chiếm sau khi lập kế hoạch khiến thao tác bị bỏ qua và mọi thao tác phụ thuộc cũng bị bỏ qua; mọi file còn nguyên.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Hoàn tác lô có chuỗi hoặc hoán đổi chạy theo thứ tự ngược và trả đúng tên cũ cho mọi file, kể cả khi dùng tên tạm; dòng `files` đi theo file ở mọi bước.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Service: `apply_rename` lập lại kế hoạch từ cùng đầu vào rồi áp dụng qua nhật ký di chuyển (lô `kind=move`, hoàn tác được), `done` đếm số file chứ không đếm bước đỗ tạm; xem trước dùng tên cuối cùng của file hoán đổi; quy tắc rỗng hoặc sai bị từ chối `bad_rule` trước khi đụng file.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Toàn bộ test Rust và giao diện, rustfmt và clippy đều sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1",
+        "ev-check-3-1",
+        "ev-check-4-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Chuỗi, hoán đổi, lỗi giữa chừng, hoàn tác, apply_rename (ac-1..ac-5)",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
       ],
       "inputs": [
-        "**"
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test rename_apply --test mover --test rename_service"
+    },
+    {
+      "id": "check-2",
+      "description": "rustfmt (ac-6)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-3",
+      "description": "Test giao diện (ac-6)",
+      "command": "npm test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
       ]
+    },
+    {
+      "id": "check-4",
+      "description": "Toàn bộ test workspace (ac-6)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T02:23:41.749+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test rename_apply --test mover --test rename_service — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "6f812505060f674f1fcea4a65347127f6a500a3f23f2743ad75b869076250a55",
+      "durationMs": 2717
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T02:23:44.013+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "36f5574ea93da89b9c5d7085fb3f9397835983d38b670df291b83e8bab65ccb7",
+      "durationMs": 327
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T02:23:55.615+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7a2461c4d5745f3bb352d8c9d19a2563c4d8113d24f5da091b044d3b0cafae07",
+      "durationMs": 9151
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T02:24:34.665+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "59a9bd6a5c4ca9c1bfe0e2af7f388882cd57a65fdb1ef3ee87084cb71ff5befd",
+      "durationMs": 35805
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-14T02:16:06.307+07:00",
-  "updatedAt": "2026-12-14T02:16:06.307+07:00"
+  "updatedAt": "2026-12-14T02:24:53.703+07:00",
+  "decisions": [
+    {
+      "id": "d-park-temp",
+      "text": "Vòng đổi tên được giải bằng cách đỗ một file dưới tên tạm trong cùng thư mục, hai thao tác trong cùng lô nhật ký",
+      "rationale": "Dùng lại toàn bộ cơ chế journal, recover và undo của di chuyển; undo chỉ cần chạy ngược thứ tự"
+    },
+    {
+      "id": "d-undo-reverse",
+      "text": "undo_moves chạy các thao tác theo thứ tự ngược",
+      "rationale": "Chuỗi và hoán đổi chỉ hoàn tác đúng khi gỡ từ thao tác cuối về đầu"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Sự cố giữa hai bước đỗ tạm để file ở tên .bo-swap tới khi người dùng hoàn tác lô; tên tạm có thể bị pCloud đồng bộ thoáng qua",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T02:24:53.703+07:00"
 }
