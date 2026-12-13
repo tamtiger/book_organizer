@@ -145,6 +145,11 @@ async fn suggestions(core: Shared<'_>, filter: SuggestionFilterDto) -> Result<Su
 }
 
 #[tauri::command]
+async fn mark_new_reviewed(core: Shared<'_>) -> Result<(), ErrorDto> {
+    blocking(&core, |c| c.mark_new_reviewed()).await
+}
+
+#[tauri::command]
 async fn clusters(core: Shared<'_>) -> Result<ClustersDto, ErrorDto> {
     blocking(&core, |c| c.clusters()).await
 }
@@ -198,6 +203,26 @@ async fn delete_ruleset(core: Shared<'_>, id: i64) -> Result<(), ErrorDto> {
     blocking(&core, move |c| c.delete_ruleset(id)).await
 }
 
+/// Re-scans the last scanned folders at the interval set in the settings (about one tick a minute).
+fn spawn_watcher(app: AppHandle, core: Arc<Core>) {
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(60));
+            let handle = app.clone();
+            let emit: Arc<dyn Fn(ScanEvent) + Send + Sync> = Arc::new(move |ev| {
+                let _ = match ev {
+                    ScanEvent::Progress(p) => handle.emit("scan-progress", p),
+                    ScanEvent::Finished(r) => handle.emit("scan-finished", r),
+                    ScanEvent::Failed(e) => handle.emit("scan-failed", e),
+                };
+            });
+            if let Err(e) = core.watch_tick(std::time::Instant::now(), emit) {
+                eprintln!("watch: {e}");
+            }
+        }
+    });
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -209,7 +234,8 @@ pub fn run() {
             if let Err(e) = core.startup() {
                 eprintln!("recover: {e}");
             }
-            app.manage(core);
+            app.manage(core.clone());
+            spawn_watcher(app.handle().clone(), core);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -236,6 +262,7 @@ pub fn run() {
             thumbnail,
             clusters,
             classification_report,
+            mark_new_reviewed,
             preview_move,
             apply_move,
             rename_preview,

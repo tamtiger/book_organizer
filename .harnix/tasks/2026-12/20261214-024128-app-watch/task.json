@@ -4,37 +4,293 @@
   "id": "20261214-024128-app-watch",
   "title": "Theo dõi thư mục tự động và cài đặt theo dõi",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Theo dõi thư mục tự động và cài đặt theo dõi",
   "nonGoals": [],
   "epicId": "20261214-024126-v05-watch",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Theo dõi thư mục tự động và cài đặt theo dõi",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Cài đặt `watchMinutes` (0 = tắt, hoặc 5–1440 phút) có kiểm tra hợp lệ và báo lỗi tiếng Việt; mặc định tắt.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-2"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "`watch_tick` quét lại thư mục và mẫu loại trừ của lần quét gần nhất khi đến kỳ: tắt thì không làm gì, chưa quét lần nào thì không có gì để lặp, chưa đến kỳ thì bỏ qua, kỳ tính lại từ lần bắt đầu quét; sách mới xuất hiện trong danh sách sách mới và file bị loại trừ thì không.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-2",
+        "ev-check-2-2"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Thư mục không truy cập được (ổ rời rút ra) được bỏ qua mà không lỗi và thử lại ở lần sau; đang quét hoặc đang áp dụng/hoàn tác thì báo bận và không làm gián đoạn.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-2"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Tiến trình nền chạy mỗi phút khi ứng dụng mở và phát cùng sự kiện quét như quét tay; lệnh `mark_new_reviewed` xóa danh sách sách mới.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-2"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Toàn bộ test Rust, rustfmt và clippy đều sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-2",
+        "ev-check-4-2",
+        "ev-check-5-2"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Test Core Tauri: theo dõi, cài đặt, đánh dấu đã xem (ac-1..ac-4)",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
       ],
       "inputs": [
-        "**"
-      ]
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_app --test core"
+    },
+    {
+      "id": "check-2",
+      "description": "Test nhớ thư mục và loại trừ (ac-2)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test new_books"
+    },
+    {
+      "id": "check-3",
+      "description": "rustfmt (ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-4",
+      "description": "clippy (ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo clippy --workspace --all-targets -j 2 -- -D warnings"
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test workspace (ac-5)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T02:46:23.980+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app --test core — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "bbef34a2e2d9c28eb3e1a850d0cfa9f4a6e43249e3b9d9f30518bddb2e823c1d",
+      "durationMs": 1042
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T02:46:30.834+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test new_books — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "471558f8ae29d7bd5448b717c6cfb45b6efe451998ae575c7d87cafc3082a934",
+      "durationMs": 4821
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T02:46:33.202+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9f26ca5796c7547bfd6cc5c53def552dcf4dcb14270a9408815818a365bb984c",
+      "durationMs": 352
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T02:46:42.885+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -j 2 -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "cc1328dd78240457a41414e4d22af0991f71d64e713851fa0d2cd28ffc20fefe",
+      "durationMs": 6565
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T02:46:59.219+07:00",
+      "result": "fail",
+      "exitCode": 101,
+      "summary": "cargo test — exit 101",
+      "artifactPaths": [],
+      "inputDigest": "a454c0d932d008aa7a8844bada18d17f81f929447bdbec7313917089e190e6ad",
+      "durationMs": 12433
+    },
+    {
+      "id": "ev-check-3-2",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T02:47:41.333+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "95660270a382444516eb1627324506edfaacc15784f76ca4529d6feca8debdee",
+      "durationMs": 356
+    },
+    {
+      "id": "ev-check-1-2",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T02:47:44.529+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app --test core — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "5709ba6662fb6c825ff32c073752344e5be8f1ef9813a765e3022aa683288eda",
+      "durationMs": 1038
+    },
+    {
+      "id": "ev-check-2-2",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T02:47:47.146+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test new_books — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "403dcde8c9027184cea6947906bf8892a33b7070f4fdc77a2623c61073764f89",
+      "durationMs": 517
+    },
+    {
+      "id": "ev-check-4-2",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T02:47:51.477+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -j 2 -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "46fb393676f653ea773b183b7af97f7f047e0e1c3f08bd5877e62f2d655c11db",
+      "durationMs": 1116
+    },
+    {
+      "id": "ev-check-5-2",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T02:48:01.787+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9259b7c2fbe515049a459104c088d91986c2c4ad9a7ae7d876359a261126de4e",
+      "durationMs": 6572
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-14T02:41:28.680+07:00",
-  "updatedAt": "2026-12-14T02:41:28.680+07:00"
+  "updatedAt": "2026-12-14T02:48:23.558+07:00",
+  "decisions": [
+    {
+      "id": "d-poll-watch",
+      "text": "Theo dõi bằng quét định kỳ thay vì sự kiện hệ thống tập tin",
+      "rationale": "Hoạt động ổn với ổ rời, thư mục pCloud và chia sẻ mạng, không thêm thư viện; quét lại chỉ xử lý file đổi nên rẻ"
+    },
+    {
+      "id": "d-first-tick-delay",
+      "text": "Lần quét tự động đầu tiên sau một chu kỳ kể từ khi mở app",
+      "rationale": "Không quét nặng ngay khi vừa mở app"
+    },
+    {
+      "id": "d-skip-offline",
+      "text": "Bỏ qua thư mục không truy cập được thay vì báo lỗi",
+      "rationale": "Ổ rời thường vắng mặt; quét thư mục còn lại không xóa dữ liệu của thư mục vắng"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Chưa kiểm khi ổ rời cắm lại giữa lúc quét; quét nền dùng chung sự kiện quét tay nên màn Quét có thể hiện tiến trình dù người dùng không bấm; chưa có thông báo hệ thống",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T02:48:23.558+07:00"
 }

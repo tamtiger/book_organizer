@@ -20,6 +20,8 @@ pub struct Settings {
     pub threshold_low: f64,
     /// Default folder the organised library is moved into (absolute path); empty = not chosen yet.
     pub dest_root: String,
+    /// Minutes between automatic re-scans of the last scanned folders; 0 = off.
+    pub watch_minutes: u32,
 }
 
 impl Default for Settings {
@@ -34,6 +36,7 @@ impl Default for Settings {
             threshold_high: 0.8,
             threshold_low: 0.5,
             dest_root: String::new(),
+            watch_minutes: 0,
         }
     }
 }
@@ -84,6 +87,9 @@ impl Settings {
         let ok = |v: f64| v > 0.0 && v <= 1.0;
         if !(ok(self.threshold_high) && ok(self.threshold_low) && self.threshold_low <= self.threshold_high) {
             return Err("Ngưỡng tin cậy phải trong khoảng (0; 1] và ngưỡng thấp không lớn hơn ngưỡng cao.".into());
+        }
+        if self.watch_minutes != 0 && !(5..=1440).contains(&self.watch_minutes) {
+            return Err("Chu kỳ theo dõi phải là 0 (tắt) hoặc từ 5 đến 1440 phút.".into());
         }
         let d = self.dest_root.trim();
         if !d.is_empty() && (!std::path::Path::new(d).is_absolute() || d.starts_with(r"\\?\")) {

@@ -9,6 +9,7 @@ use crate::store::{Result as StoreResult, Store};
 
 const REVIEWED: &str = "reviewed_run";
 const ROOTS: &str = "last_scan_roots";
+const EXCLUDES: &str = "last_scan_excludes";
 
 /// Files whose `first_run` is greater than this are new. A library that was never scanned reports
 /// `i64::MAX` so nothing counts as new before the first scan finishes.
@@ -18,9 +19,14 @@ pub(crate) fn reviewed_run(store: &Store) -> i64 {
 
 /// Called after every completed scan: remember the folders, and make the very first scan the
 /// baseline so a whole existing library is not shown as "new".
-pub(crate) fn after_scan(store: &Store, roots: &[PathBuf]) -> StoreResult<()> {
+pub(crate) fn after_scan(store: &Store, roots: &[PathBuf], excludes: &[String]) -> StoreResult<()> {
     let list: Vec<String> = roots.iter().map(|r| r.to_string_lossy().into_owned()).collect();
     kv_set(store, ROOTS, &serde_json::to_string(&list).expect("roots serialise"))?;
+    kv_set(
+        store,
+        EXCLUDES,
+        &serde_json::to_string(excludes).expect("excludes serialise"),
+    )?;
     if kv_get(store, REVIEWED).is_none() {
         let last: i64 = store
             .conn()
@@ -35,6 +41,14 @@ impl Service {
     pub fn last_scan_roots(&self) -> std::result::Result<Vec<String>, ErrorDto> {
         let store = self.store()?;
         Ok(kv_get(&store, ROOTS)
+            .and_then(|v| serde_json::from_str(&v).ok())
+            .unwrap_or_default())
+    }
+
+    /// The exclusion patterns of the last completed scan.
+    pub fn last_scan_excludes(&self) -> std::result::Result<Vec<String>, ErrorDto> {
+        let store = self.store()?;
+        Ok(kv_get(&store, EXCLUDES)
             .and_then(|v| serde_json::from_str(&v).ok())
             .unwrap_or_default())
     }

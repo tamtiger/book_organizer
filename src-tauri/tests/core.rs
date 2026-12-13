@@ -404,3 +404,107 @@ fn clusters_and_report_commands_work_on_an_empty_library() {
     let r = e.core.classification_report().unwrap();
     assert_eq!((r.labelled, r.accuracy), (0, None));
 }
+
+fn watch_on(e: &Env, minutes: u32) {
+    let mut s = e.core.settings().unwrap();
+    s.watch_minutes = minutes;
+    e.core.save_settings(&s).unwrap();
+}
+
+fn new_count(e: &Env) -> u64 {
+    e.core.suggestions(&Default::default()).unwrap().new_count
+}
+
+#[test]
+fn watcher_rescans_the_last_folders_only_when_due_and_new_files_show_up() {
+    use bo_app::core::WatchOutcome::*;
+    use std::time::{Duration, Instant};
+    let e = env();
+    let t0 = Instant::now();
+    let min = |m: u64| t0 + Duration::from_secs(m * 60);
+    let (emit, _log) = collector();
+    // off by default
+    assert_eq!(e.core.watch_tick(min(999), emit.clone()).unwrap(), Disabled);
+    watch_on(&e, 5);
+    // nothing scanned yet: nothing to repeat
+    assert_eq!(
+        e.core
+            .watch_tick(Instant::now() + Duration::from_secs(3600), emit.clone())
+            .unwrap(),
+        NoFolders
+    );
+    e.core
+        .scan_start(roots(&e), vec!["*.skip".into()], emit.clone())
+        .unwrap();
+    e.core.wait_scan();
+    assert_eq!(new_count(&e), 0, "lần quét đầu là mốc");
+    // not due right after start-up
+    assert_eq!(e.core.watch_tick(Instant::now(), emit.clone()).unwrap(), NotDue);
+    w(&e.root, "fresh.bin", b"fresh book");
+    w(&e.root, "ignored.skip", b"excluded by the saved pattern");
+    let later = Instant::now() + Duration::from_secs(6 * 60);
+    assert_eq!(e.core.watch_tick(later, emit.clone()).unwrap(), Started);
+    e.core.wait_scan();
+    assert_eq!(new_count(&e), 1, "sách mới xuất hiện, file bị loại trừ thì không");
+    // the interval restarts from the tick that started a scan
+    assert_eq!(
+        e.core
+            .watch_tick(later + Duration::from_secs(60), emit.clone())
+            .unwrap(),
+        NotDue
+    );
+    assert_eq!(
+        e.core.watch_tick(later + Duration::from_secs(5 * 60), emit).unwrap(),
+        Started
+    );
+    e.core.wait_scan();
+}
+
+#[test]
+fn watcher_skips_unreachable_folders_and_busy_moments() {
+    use bo_app::core::WatchOutcome::*;
+    use std::time::{Duration, Instant};
+    let e = env();
+    let (emit, _log) = collector();
+    e.core.scan_start(roots(&e), vec![], emit.clone()).unwrap();
+    e.core.wait_scan();
+    watch_on(&e, 5);
+    let due = Instant::now() + Duration::from_secs(10 * 60);
+    // a scan is running -> busy, and the scan is not disturbed
+    let (pe, _log2, release, started) = parked();
+    e.core.scan_start(roots(&e), vec![], pe).unwrap();
+    started.recv().unwrap();
+    assert_eq!(e.core.watch_tick(due, emit.clone()).unwrap(), Busy);
+    release.send(()).unwrap();
+    e.core.wait_scan();
+    // the folder is gone (unplugged drive): skipped, not an error, retried at the next tick
+    let moved = e.tmp.path().join("lib_away");
+    fs::rename(&e.root, &moved).unwrap();
+    assert_eq!(e.core.watch_tick(due, emit.clone()).unwrap(), Offline);
+    fs::rename(&moved, &e.root).unwrap();
+    assert_eq!(e.core.watch_tick(due, emit).unwrap(), Started);
+    e.core.wait_scan();
+}
+
+#[test]
+fn watch_interval_is_validated_and_marking_reviewed_clears_the_new_list() {
+    let e = env();
+    let mut s = e.core.settings().unwrap();
+    for bad in [1u32, 4, 1441] {
+        s.watch_minutes = bad;
+        assert_eq!(e.core.save_settings(&s).unwrap_err().code, "bad_settings", "{bad}");
+    }
+    for ok in [0u32, 5, 1440] {
+        s.watch_minutes = ok;
+        assert_eq!(e.core.save_settings(&s).unwrap().watch_minutes, ok);
+    }
+    let (emit, _log) = collector();
+    e.core.scan_start(roots(&e), vec![], emit.clone()).unwrap();
+    e.core.wait_scan();
+    w(&e.root, "n.bin", b"new one");
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    assert_eq!(new_count(&e), 1);
+    e.core.mark_new_reviewed().unwrap();
+    assert_eq!(new_count(&e), 0);
+}

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use bo_core::control::ScanControl;
 use bo_core::service::{
@@ -35,12 +36,29 @@ impl Drop for BusyGuard {
     }
 }
 
+/// What one tick of the folder watcher did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WatchOutcome {
+    /// `watchMinutes` is 0.
+    Disabled,
+    /// Not enough time since the last automatic scan.
+    NotDue,
+    /// Nothing has been scanned yet, so there is nothing to repeat.
+    NoFolders,
+    /// None of the remembered folders can be reached (for example an unplugged drive).
+    Offline,
+    /// A scan or an apply/undo is running; try again at the next tick.
+    Busy,
+    Started,
+}
+
 pub struct Core {
     service: Arc<Service>,
     /// Serialises apply/undo so two batches can never race on the same group.
     writer: Mutex<()>,
     busy: Arc<AtomicBool>,
     running: Mutex<Option<Running>>,
+    last_watch: Mutex<Instant>,
 }
 
 fn busy_err() -> ErrorDto {
@@ -57,6 +75,8 @@ impl Core {
             writer: Mutex::new(()),
             busy: Arc::new(AtomicBool::new(false)),
             running: Mutex::new(None),
+            // the first automatic scan comes one interval after start-up, not at once
+            last_watch: Mutex::new(Instant::now()),
         }
     }
 
@@ -97,6 +117,45 @@ impl Core {
         let mut slot = self.running.lock().unwrap();
         *slot = Some(Running { ctl, handle });
         Ok(())
+    }
+
+    /// One tick of the folder watcher, called about once a minute: re-scans the folders of the last
+    /// scan when the interval in the settings has passed. New files then show up in the new-books
+    /// list. Folders that are not reachable are skipped (a scan of the others leaves the rows of the
+    /// missing ones untouched).
+    pub fn watch_tick(
+        &self,
+        now: Instant,
+        emit: Arc<dyn Fn(ScanEvent) + Send + Sync>,
+    ) -> Result<WatchOutcome, ErrorDto> {
+        let minutes = self.service.settings()?.watch_minutes;
+        if minutes == 0 {
+            return Ok(WatchOutcome::Disabled);
+        }
+        let interval = Duration::from_secs(u64::from(minutes) * 60);
+        if now.saturating_duration_since(*self.last_watch.lock().unwrap()) < interval {
+            return Ok(WatchOutcome::NotDue);
+        }
+        let saved = self.service.last_scan_roots()?;
+        if saved.is_empty() {
+            return Ok(WatchOutcome::NoFolders);
+        }
+        let reachable: Vec<String> = saved.into_iter().filter(|r| Path::new(r).is_dir()).collect();
+        if reachable.is_empty() {
+            return Ok(WatchOutcome::Offline);
+        }
+        if self.busy.load(Ordering::SeqCst) || self.writer.try_lock().is_err() {
+            return Ok(WatchOutcome::Busy);
+        }
+        let excludes = self.service.last_scan_excludes()?;
+        match self.scan_start(reachable, excludes, emit) {
+            Ok(()) => {
+                *self.last_watch.lock().unwrap() = now;
+                Ok(WatchOutcome::Started)
+            }
+            Err(e) if e.code == "scan_running" => Ok(WatchOutcome::Busy),
+            Err(e) => Err(e),
+        }
     }
 
     /// Ask the running scan to stop. Returns `false` when nothing is running.
@@ -200,6 +259,10 @@ impl Core {
 
     pub fn suggestions(&self, f: &SuggestionFilterDto) -> Result<SuggestionPageDto, ErrorDto> {
         self.service.suggestions(f)
+    }
+
+    pub fn mark_new_reviewed(&self) -> Result<(), ErrorDto> {
+        self.service.mark_new_reviewed()
     }
 
     pub fn clusters(&self) -> Result<ClustersDto, ErrorDto> {
