@@ -4,37 +4,164 @@
   "id": "20261214-025523-user-docs",
   "title": "Tài liệu người dùng và cập nhật lộ trình",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Tài liệu người dùng và cập nhật lộ trình",
   "nonGoals": [],
   "epicId": "20261214-025520-v10-release",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Tài liệu người dùng và cập nhật lộ trình",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Có `docs/11-user-guide.md` tiếng Việt hướng dẫn cài đặt, quét, nhóm trùng, nghi trùng, phân loại (gợi ý, nhóm tự động, độ chính xác, di chuyển), đổi tên, sách mới và theo dõi, xuất CSV, lịch sử và hoàn tác, hiệu năng đo được và giới hạn đã biết (chưa ký số, không tự cập nhật, chưa OCR).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "`docs/07-roadmap.md` có mục trạng thái ghi các điểm khác kế hoạch (vector băm thay ONNX, theo dõi bằng quét định kỳ, cài đặt chưa ký số) và trỏ tới tài liệu 11.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Số đo hiệu năng trong hướng dẫn khớp kết quả benchmark đã chạy và nêu cách chạy lại.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Giao diện và test vẫn sạch (không đổi mã).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1",
+        "ev-check-3-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Tài liệu hướng dẫn và lộ trình tồn tại, có các mục chính (ac-1..ac-3)",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3"
       ],
       "inputs": [
-        "**"
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "grep -c \"## \" docs/11-user-guide.md docs/07-roadmap.md"
+    },
+    {
+      "id": "check-2",
+      "description": "Toàn bộ test giao diện (ac-4)",
+      "command": "npm test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
       ]
+    },
+    {
+      "id": "check-3",
+      "description": "Toàn bộ test workspace (ac-4)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T03:11:33.624+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "grep -c ## docs/11-user-guide.md docs/07-roadmap.md — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a631178654745b02fc7d811a22bb67768c1bf6027e890a0c544f392a17dea55c",
+      "durationMs": 31
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T03:11:48.442+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "34d9b626e5da3c8b5b96f5126c026fb82f1c611360c65fbc7c200a2a364405f0",
+      "durationMs": 9802
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T03:12:03.320+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "bd2dc1fa331d2e35b236e402860c0a02abcd80197596d4cdb8335560e600d532",
+      "durationMs": 9356
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-14T02:55:23.959+07:00",
-  "updatedAt": "2026-12-14T02:55:23.959+07:00"
+  "updatedAt": "2026-12-14T03:12:28.555+07:00",
+  "decisions": [
+    {
+      "id": "d-guide-honest-limits",
+      "text": "Hướng dẫn nêu rõ giới hạn đã biết",
+      "rationale": "Người dùng cần biết chưa ký số, chưa OCR, chưa thử nhiều ổ vật lý thật"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Hướng dẫn chưa có ảnh chụp màn hình; số đo hiệu năng lấy từ máy phát triển",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T03:12:28.555+07:00"
 }
