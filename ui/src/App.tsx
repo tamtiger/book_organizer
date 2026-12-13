@@ -1,0 +1,98 @@
+import { useCallback, useState } from "react";
+import type { Api } from "./api";
+import { isErrorDto } from "./api";
+import { GroupsScreen } from "./screens/GroupsScreen";
+import { HistoryScreen } from "./screens/HistoryScreen";
+import { PlanScreen } from "./screens/PlanScreen";
+import { ScanScreen } from "./screens/ScanScreen";
+import { defaultSelection, toggle, type Selection } from "./selection";
+import { S } from "./strings";
+import type { GroupDto } from "./types";
+
+type Screen = "scan" | "groups" | "plan" | "history";
+
+export function App({ api }: { api: Api }) {
+  const [screen, setScreen] = useState<Screen>("scan");
+  const [error, setError] = useState<string | null>(null);
+  const [groups, setGroups] = useState<GroupDto[] | null>(null);
+  const [selection, setSelection] = useState<Selection>({});
+  const [needsRescan, setNeedsRescan] = useState(false);
+
+  const fail = useCallback((e: unknown) => {
+    setError(isErrorDto(e) ? e.message : S.errors.generic);
+  }, []);
+
+  const loadGroups = useCallback(async () => {
+    try {
+      const gs = await api.groups();
+      setGroups(gs);
+      setSelection(defaultSelection(gs));
+      setNeedsRescan(false);
+    } catch (e) {
+      fail(e);
+    }
+  }, [api, fail]);
+
+  const nav: [Screen, string][] = [
+    ["scan", S.nav.scan],
+    ["groups", S.nav.groups],
+    ["plan", S.nav.plan],
+    ["history", S.nav.history],
+  ];
+
+  return (
+    <div className="app">
+      <header>
+        <h1>{S.appName}</h1>
+        <nav aria-label="Màn hình">
+          {nav.map(([id, label]) => (
+            <button key={id} aria-current={screen === id ? "page" : undefined} onClick={() => setScreen(id)}>
+              {label}
+            </button>
+          ))}
+        </nav>
+      </header>
+      {error && (
+        <div role="alert" className="error">
+          <span>{error}</span>
+          <button onClick={() => setError(null)}>{S.errors.dismiss}</button>
+        </div>
+      )}
+      <main>
+        {/* Always mounted (only hidden) so scan events are never missed while on another screen. */}
+        <div hidden={screen !== "scan"}>
+          <ScanScreen
+            api={api}
+            onError={fail}
+            onScanned={async () => {
+              await loadGroups();
+            }}
+            onViewGroups={() => setScreen("groups")}
+          />
+        </div>
+        {screen === "groups" && (
+          <GroupsScreen
+            groups={groups}
+            selection={selection}
+            needsRescan={needsRescan}
+            onToggle={(g, id) => setSelection((s) => toggle(s, g, id))}
+            onToPlan={() => setScreen("plan")}
+          />
+        )}
+        {screen === "plan" && (
+          <PlanScreen
+            api={api}
+            selection={selection}
+            onError={fail}
+            onApplied={() => {
+              setNeedsRescan(true);
+              setSelection({});
+            }}
+            onGoHistory={() => setScreen("history")}
+          />
+        )}
+        {screen === "history" && <HistoryScreen api={api} onError={fail} />}
+      </main>
+    </div>
+  );
+}

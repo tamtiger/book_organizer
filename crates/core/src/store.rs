@@ -1,0 +1,149 @@
+//! SQLite store with a versioned schema (`PRAGMA user_version`).
+
+use std::fmt;
+use std::path::Path;
+
+use rusqlite::Connection;
+
+/// Schema version this build understands.
+pub const SCHEMA_VERSION: u32 = 2;
+
+#[derive(Debug)]
+pub enum StoreError {
+    /// The DB was written by a newer app; it is left untouched.
+    NewerSchema {
+        found: u32,
+        supported: u32,
+    },
+    Sqlite(rusqlite::Error),
+}
+
+impl fmt::Display for StoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            StoreError::NewerSchema { found, supported } => {
+                write!(f, "DB có schema v{found} mới hơn bản app hỗ trợ (v{supported})")
+            }
+            StoreError::Sqlite(e) => write!(f, "lỗi SQLite: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for StoreError {}
+
+impl From<rusqlite::Error> for StoreError {
+    fn from(e: rusqlite::Error) -> Self {
+        StoreError::Sqlite(e)
+    }
+}
+
+pub type Result<T> = std::result::Result<T, StoreError>;
+
+pub const MIGRATION_V1: &str = "
+CREATE TABLE roots (
+    id        INTEGER PRIMARY KEY,
+    path      TEXT NOT NULL UNIQUE,
+    volume_id TEXT,
+    online    INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE scan_runs (
+    id          INTEGER PRIMARY KEY,
+    started_at  TEXT NOT NULL,
+    finished_at TEXT,
+    status      TEXT NOT NULL
+);
+CREATE TABLE files (
+    id            INTEGER PRIMARY KEY,
+    root_id       INTEGER NOT NULL REFERENCES roots(id),
+    path          TEXT NOT NULL,
+    name_nfc      TEXT NOT NULL,
+    size          INTEGER NOT NULL,
+    mtime         INTEGER NOT NULL,
+    ext           TEXT NOT NULL DEFAULT '',
+    volume_id     TEXT,
+    file_id       TEXT,
+    link_count    INTEGER NOT NULL DEFAULT 1,
+    flags         INTEGER NOT NULL DEFAULT 0,
+    status        TEXT NOT NULL DEFAULT 'ok',
+    error_reason  TEXT,
+    hash_head     BLOB,
+    hash_tail     BLOB,
+    hash_full     BLOB,
+    last_seen_run INTEGER,
+    UNIQUE (root_id, path)
+);
+CREATE INDEX files_size ON files(size);
+CREATE INDEX files_identity ON files(volume_id, file_id);
+CREATE INDEX files_hash_full ON files(hash_full);
+";
+
+/// v2: write-ahead journal for apply/undo (batches of delete operations).
+pub const MIGRATION_V2: &str = "
+CREATE TABLE batches (
+    id         INTEGER PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    status     TEXT NOT NULL
+);
+CREATE TABLE ops (
+    id         INTEGER PRIMARY KEY,
+    batch_id   INTEGER NOT NULL REFERENCES batches(id),
+    seq        INTEGER NOT NULL,
+    kind       TEXT NOT NULL DEFAULT 'delete',
+    path       TEXT NOT NULL,
+    group_hash BLOB,
+    volume_id  TEXT,
+    pre_size   INTEGER NOT NULL,
+    pre_mtime  INTEGER NOT NULL,
+    state      TEXT NOT NULL,
+    reason     TEXT,
+    UNIQUE (batch_id, seq)
+);
+CREATE INDEX ops_batch_state ON ops(batch_id, state);
+";
+
+pub struct Store {
+    conn: Connection,
+}
+
+impl Store {
+    pub fn open(path: &Path) -> Result<Store> {
+        let conn = Connection::open(path)?;
+        Self::init(conn, true)
+    }
+
+    pub fn open_in_memory() -> Result<Store> {
+        Self::init(Connection::open_in_memory()?, false)
+    }
+
+    fn init(conn: Connection, persistent: bool) -> Result<Store> {
+        // Check the version before any write (even journal_mode writes the file).
+        let found: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        if found > SCHEMA_VERSION {
+            return Err(StoreError::NewerSchema {
+                found,
+                supported: SCHEMA_VERSION,
+            });
+        }
+        conn.busy_timeout(std::time::Duration::from_secs(30))?;
+        conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+        if persistent {
+            conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
+        }
+        for (version, sql) in [(1u32, MIGRATION_V1), (2, MIGRATION_V2)] {
+            if found < version {
+                conn.execute_batch(&format!("BEGIN; {sql} PRAGMA user_version = {version}; COMMIT;"))?;
+            }
+        }
+        Ok(Store { conn })
+    }
+
+    pub fn conn(&self) -> &Connection {
+        &self.conn
+    }
+
+    pub fn schema_version(&self) -> u32 {
+        self.conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap_or(0)
+    }
+}

@@ -1,0 +1,106 @@
+use bo_core::store::{MIGRATION_V1, SCHEMA_VERSION, Store, StoreError};
+
+fn make_v1(path: &std::path::Path) {
+    let c = rusqlite::Connection::open(path).unwrap();
+    c.execute_batch(&format!("BEGIN; {MIGRATION_V1} PRAGMA user_version = 1; COMMIT;"))
+        .unwrap();
+    c.execute("INSERT INTO roots (path, volume_id) VALUES ('R', 'V')", [])
+        .unwrap();
+    c.execute(
+        "INSERT INTO files (root_id, path, name_nfc, size, mtime) VALUES (1, 'R\\a.pdf', 'a.pdf', 5, 7)",
+        [],
+    )
+    .unwrap();
+}
+
+fn tables(s: &Store) -> Vec<String> {
+    let mut st = s
+        .conn()
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+        .unwrap();
+    st.query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+#[test]
+fn v1_database_is_upgraded_in_place_and_keeps_its_data() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("bo.db");
+    make_v1(&db);
+    let s = Store::open(&db).unwrap();
+    assert_eq!(s.schema_version(), 2);
+    assert_eq!(SCHEMA_VERSION, 2);
+    let t = tables(&s);
+    for name in ["batches", "ops", "files", "roots", "scan_runs"] {
+        assert!(t.contains(&name.to_string()), "thiếu {name}: {t:?}");
+    }
+    let (n, size): (i64, i64) = s
+        .conn()
+        .query_row("SELECT COUNT(*), MAX(size) FROM files", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .unwrap();
+    assert_eq!((n, size), (1, 5));
+}
+
+#[test]
+fn v2_database_reopens_unchanged() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("bo.db");
+    {
+        let s = Store::open(&db).unwrap();
+        s.conn()
+            .execute("INSERT INTO batches (created_at, status) VALUES ('t', 'planned')", [])
+            .unwrap();
+    }
+    let s = Store::open(&db).unwrap();
+    assert_eq!(s.schema_version(), 2);
+    let n: i64 = s
+        .conn()
+        .query_row("SELECT COUNT(*) FROM batches", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 1);
+}
+
+#[test]
+fn ops_table_has_the_journal_columns() {
+    let s = Store::open_in_memory().unwrap();
+    let mut st = s.conn().prepare("PRAGMA table_info(ops)").unwrap();
+    let cols: Vec<String> = st
+        .query_map([], |r| r.get::<_, String>(1))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    for c in [
+        "batch_id",
+        "seq",
+        "kind",
+        "path",
+        "group_hash",
+        "pre_size",
+        "pre_mtime",
+        "state",
+        "reason",
+    ] {
+        assert!(cols.contains(&c.to_string()), "thiếu cột {c}: {cols:?}");
+    }
+}
+
+#[test]
+fn database_newer_than_v2_is_still_rejected_untouched() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("f.db");
+    {
+        let c = rusqlite::Connection::open(&db).unwrap();
+        c.execute_batch("CREATE TABLE future (x); PRAGMA user_version = 3;")
+            .unwrap();
+    }
+    let before = std::fs::read(&db).unwrap();
+    assert!(matches!(
+        Store::open(&db),
+        Err(StoreError::NewerSchema { found: 3, supported: 2 })
+    ));
+    assert_eq!(std::fs::read(&db).unwrap(), before);
+}

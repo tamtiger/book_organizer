@@ -1,0 +1,234 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261213-223644-core-scan-hash",
+  "title": "Lõi Rust: kho SQLite, scanner và hasher theo phễu",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Lõi Rust: kho SQLite, scanner và hasher theo phễu",
+  "nonGoals": [],
+  "epicId": "20261213-223643-v01-core",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Kho SQLite: `Store::open(đường_dẫn)` tạo file DB với `PRAGMA user_version = 1` và các bảng `roots`, `scan_runs`, `files`; mở lại DB cũ giữ nguyên dữ liệu; DB có `user_version` lớn hơn bản app hỗ trợ bị từ chối bằng lỗi `NewerSchema` và không bị sửa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1",
+        "ev-check-3-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Scanner ghi cho mỗi file: size, mtime, đuôi chữ thường, volume_id, file_id (khác 0) và link_count; hai hardlink có cùng (volume_id, file_id) và link_count 2; junction/symlink không được đi theo và được đánh cờ `reparse`; file có thuộc tính offline/recall được đánh cờ `cloud_only` và nội dung của nó không bao giờ được mở.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Scan không dừng khi gặp file không đọc được: file bị khóa độc quyền được ghi `status = error` với lý do `locked`, các file còn lại vẫn được quét và lần quét kết thúc `completed`; đường dẫn dài hơn 260 ký tự được quét; tên file được lưu kèm bản chuẩn hóa NFC để so khớp.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Quét tôn trọng loại trừ: các glob người dùng đưa vào và mặc định `$RECYCLE.BIN`, `System Volume Information` không xuất hiện trong bảng `files`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Hasher theo phễu: file có dung lượng duy nhất và file rỗng không được hash; file cùng dung lượng được hash đầu+cuối 64 KB; chỉ file cùng dung lượng và cùng hash đầu+cuối mới được hash toàn bộ bằng BLAKE3; hai file cùng size, cùng đầu và cuối nhưng khác ở giữa có `hash_full` khác nhau; hai đường dẫn hardlink của cùng một file chỉ bị hash một lần.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Cache: quét lại cây không đổi hash 0 file và không đọc lại nội dung file nào; file đổi tên hoặc di chuyển trong cùng ổ giữ nguyên hash (khớp volume_id, file_id, size, mtime) mà không hash lại; file đổi size hoặc mtime được hash lại.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "Điều khiển và tiến độ: `ScanControl` hủy được lần quét đang chạy, kết quả đã quét vẫn nằm trong DB và lần quét sau tiếp tục được; callback tiến độ báo số file đã thấy và đã hash tăng đơn điệu; mặc định hash 1 luồng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-8",
+      "text": "CLI `bo-cli scan <thư_mục>... --db <file>` chạy trên fixture do `tools/fixtures/generate.py` sinh, thoát mã 0 và in tóm tắt; kết quả trong DB khớp `expected.json`: các file nhóm `exact_dup` có cùng `hash_full`, hai file nhóm `same_size_diff_content` có `hash_full` khác nhau, file nhóm `empty_files` không có hash, hai file nhóm `hardlink` có cùng file_id.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Test tích hợp của lõi: store, scanner, hasher (ac-1..ac-7)",
+      "scope": "focused",
+      "required": true,
+      "command": "cargo test --test store --test scanner --test hasher",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6",
+        "ac-7"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ]
+    },
+    {
+      "id": "check-2",
+      "description": "E2E: sinh fixture bằng generate.py, chạy bo-cli scan, đối chiếu expected.json qua sqlite3 (ac-8)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-8"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "tools/e2e/**",
+        "tools/fixtures/generate.py"
+      ],
+      "command": "python -B tools/e2e/check_scan.py"
+    },
+    {
+      "id": "check-3",
+      "description": "Toàn bộ bộ test của package bo_core",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-13T22:47:13.294+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test --test store --test scanner --test hasher — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "55bd763fe379e674b4fa2356176efb02bb81648c941951004f1c0608fadb9c69",
+      "durationMs": 901
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-13T22:47:21.214+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python -B tools/e2e/check_scan.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d3a582eb86e39009d63e73144762db630f9d268da1bbc36a29579b4d42384b8c",
+      "durationMs": 2598
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-13T22:47:28.009+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "b59797ee639011c8d6a8c33891f1866b9f63ebb390df5efd9d57d1ffca135442",
+      "durationMs": 1323
+    }
+  ],
+  "relevantPaths": [
+    "Cargo.toml",
+    "crates/core/**",
+    "tools/e2e/**"
+  ],
+  "relevantSpecs": [
+    "docs/02-requirements.md",
+    "docs/03-architecture.md",
+    "docs/04-duplicate-detection.md",
+    "docs/spikes/s1-metadata.md",
+    "docs/spikes/s3-drives-pcloud.md"
+  ],
+  "createdAt": "2026-12-13T22:36:44.568+07:00",
+  "updatedAt": "2026-12-13T22:48:22.702+07:00",
+  "decisions": [
+    {
+      "id": "d-layout",
+      "text": "Cargo workspace ở gốc repo, package lõi tại crates/core (lib bo_core + bin bo-cli); spikes/ nằm ngoài workspace",
+      "rationale": "Tauri sẽ thêm src-tauri vào cùng workspace ở task sau; spike giữ độc lập"
+    },
+    {
+      "id": "d-deps",
+      "text": "Dùng rusqlite (bundled), blake3, globset, unicode-normalization, windows-sys, serde_json",
+      "rationale": "Phù hợp tài liệu 03 (SQLite, BLAKE3, NFC); windows-sys lấy file ID, link_count và thuộc tính trong một lần gọi GetFileInformationByHandle"
+    },
+    {
+      "id": "d-volume-id",
+      "text": "volume_id lưu số serial của volume (hex) lấy từ GetFileInformationByHandle",
+      "rationale": "Đủ để nhận diện ổ theo FR-1b cho v0.1; volume GUID và ngoại tuyến đầy đủ làm sau"
+    },
+    {
+      "id": "d-one-thread",
+      "text": "Hash mặc định 1 luồng; có tham số số luồng nhưng không bật nhiều luồng trong v0.1",
+      "rationale": "Spike S3: đọc 4 luồng trên HDD external chậm hơn 1 luồng 46%"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-rusqlite-build",
+      "text": "rusqlite bundled cần biên dịch C bằng MSVC; thời gian build lần đầu lâu",
+      "severity": "low"
+    },
+    {
+      "id": "r-locked-test",
+      "text": "Test file bị khóa dùng handle share mode 0, chỉ chạy được trên Windows",
+      "severity": "low"
+    },
+    {
+      "id": "r-fileid-fat",
+      "text": "Gom hardlink theo (volume_id,file_id): ổ không cấp file ID ổn định (exFAT/FAT32, một số NAS) thì mỗi đường dẫn bị coi là file riêng; chỉ ảnh hưởng độ chính xác nhận diện hardlink.",
+      "severity": "low"
+    },
+    {
+      "id": "r-perf-unmeasured",
+      "text": "Chưa đo hiệu năng quét lớn: mới test trên fixture nhỏ; SQL IDENT dùng COALESCE nên không tận dụng chỉ mục files_identity. Cần benchmark vài trăm nghìn file ở task sau.",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-13T22:48:22.702+07:00"
+}

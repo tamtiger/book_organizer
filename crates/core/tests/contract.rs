@@ -1,0 +1,154 @@
+//! The JSON shape the UI depends on. If a sample here changes, `ui/src/types.ts` and its test
+//! fixtures must change with it.
+
+use std::collections::BTreeMap;
+
+use bo_core::service::{
+    ApplyResultDto, BatchDto, ErrorDto, GroupDto, HistoryDto, MemberDto, PlanDto, PlanOpDto, ProgressDto,
+    ScanResultDto, SelectionDto, UndoResultDto,
+};
+use serde_json::json;
+
+fn to_value<T: serde::Serialize>(v: &T) -> serde_json::Value {
+    serde_json::to_value(v).unwrap()
+}
+
+#[test]
+fn group_dto_uses_camel_case_and_hex_id() {
+    let g = GroupDto {
+        id: "ab".repeat(32),
+        size: 70000,
+        members: vec![MemberDto {
+            id: 7,
+            path: "C:\\books\\a.pdf".into(),
+            size: 70000,
+            mtime_secs: 1600000000,
+            volume_id: Some("1A2B3C4D".into()),
+        }],
+        keep_index: 0,
+        keep_reason: "giữ bản có ngày sửa cũ nhất".into(),
+        reclaimable_by_volume: BTreeMap::from([("1A2B3C4D".to_string(), 140000u64)]),
+        reclaimable_bytes: 140000,
+    };
+    assert_eq!(
+        to_value(&g),
+        json!({
+            "id": "ab".repeat(32),
+            "size": 70000,
+            "members": [{"id": 7, "path": "C:\\books\\a.pdf", "size": 70000, "mtimeSecs": 1600000000i64, "volumeId": "1A2B3C4D"}],
+            "keepIndex": 0,
+            "keepReason": "giữ bản có ngày sửa cũ nhất",
+            "reclaimableByVolume": {"1A2B3C4D": 140000},
+            "reclaimableBytes": 140000
+        })
+    );
+}
+
+#[test]
+fn plan_and_result_dtos_have_stable_fields() {
+    let plan = PlanDto {
+        ops: vec![
+            PlanOpDto {
+                id: 7,
+                path: "C:\\a".into(),
+                size: 5,
+                group_id: "g".into(),
+                status: "planned".into(),
+                block_reason: None,
+            },
+            PlanOpDto {
+                id: 8,
+                path: "N:\\b".into(),
+                size: 6,
+                group_id: "g".into(),
+                status: "blocked".into(),
+                block_reason: Some("no_recycle_bin".into()),
+            },
+        ],
+        planned_count: 1,
+        blocked_count: 1,
+        reclaimable_bytes: 5,
+    };
+    assert_eq!(
+        to_value(&plan),
+        json!({
+            "ops": [
+                {"id": 7, "path": "C:\\a", "size": 5, "groupId": "g", "status": "planned", "blockReason": null},
+                {"id": 8, "path": "N:\\b", "size": 6, "groupId": "g", "status": "blocked", "blockReason": "no_recycle_bin"}
+            ],
+            "plannedCount": 1, "blockedCount": 1, "reclaimableBytes": 5
+        })
+    );
+    assert_eq!(
+        to_value(&ApplyResultDto {
+            batch_id: 3,
+            done: 2,
+            skipped: 1,
+            failed: 0,
+            blocked: 1,
+            cancelled: false
+        }),
+        json!({"batchId": 3, "done": 2, "skipped": 1, "failed": 0, "blocked": 1, "cancelled": false})
+    );
+    assert_eq!(
+        to_value(&UndoResultDto {
+            batch_id: 3,
+            restored: 2,
+            skipped: 1
+        }),
+        json!({"batchId": 3, "restored": 2, "skipped": 1})
+    );
+}
+
+#[test]
+fn progress_scan_result_and_history_dtos() {
+    assert_eq!(
+        to_value(&ProgressDto {
+            phase: "scanning".into(),
+            files_seen: 10,
+            files_hashed: 4,
+            errors: 1
+        }),
+        json!({"phase": "scanning", "filesSeen": 10, "filesHashed": 4, "errors": 1})
+    );
+    assert_eq!(
+        to_value(&ScanResultDto {
+            status: "completed".into(),
+            files_seen: 10,
+            errors: 0,
+            reparse: 1,
+            cloud_only: 2,
+            head_tail_hashed: 3,
+            full_hashed: 4,
+        }),
+        json!({"status": "completed", "filesSeen": 10, "errors": 0, "reparse": 1, "cloudOnly": 2, "headTailHashed": 3, "fullHashed": 4})
+    );
+    let h = HistoryDto {
+        batches: vec![BatchDto {
+            id: 1,
+            created_at_secs: 1700000000,
+            status: "interrupted".into(),
+            total: 3,
+            counts: BTreeMap::from([("done".to_string(), 2u64), ("pending".to_string(), 1)]),
+        }],
+    };
+    assert_eq!(
+        to_value(&h),
+        json!({"batches": [{"id": 1, "createdAtSecs": 1700000000i64, "status": "interrupted", "total": 3, "counts": {"done": 2, "pending": 1}}]})
+    );
+}
+
+#[test]
+fn selection_is_read_from_camel_case_json() {
+    let s: SelectionDto = serde_json::from_value(json!({"groupId": "ff", "deleteIds": [2, 3]})).unwrap();
+    assert_eq!((s.group_id.as_str(), s.delete_ids.clone()), ("ff", vec![2, 3]));
+}
+
+#[test]
+fn error_dto_is_code_and_message_without_absolute_paths() {
+    let e = ErrorDto::new("root_not_found", "Thư mục cần quét không tồn tại.");
+    assert_eq!(
+        to_value(&e),
+        json!({"code": "root_not_found", "message": "Thư mục cần quét không tồn tại."})
+    );
+}

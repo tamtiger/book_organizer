@@ -1,0 +1,407 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261213-223646-tauri-ui-shell",
+  "title": "Giao diện Tauri: chọn thư mục, xem nhóm trùng, kế hoạch, áp dụng và hoàn tác",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Giao diện Tauri: chọn thư mục, xem nhóm trùng, kế hoạch, áp dụng và hoàn tác",
+  "nonGoals": [],
+  "epicId": "20261213-223643-v01-core",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Lớp dịch vụ `bo_core::service::Service` (nhận DB và một `Recycler`): `scan` quét rồi hash và báo tiến độ; `groups` trả danh sách nhóm trùng (id ổn định, các đường dẫn, kích thước, vị trí bản giữ lại gợi ý và lý do, dung lượng thu hồi theo ổ); `preview(lựa chọn)` trả kế hoạch gồm thao tác, trạng thái blocked kèm lý do, tổng dung lượng thu hồi, hoặc lỗi có mã (`would_delete_all_copies`, `unknown_group`, `not_in_group`); `apply(lựa chọn)` lập lại kế hoạch tại chỗ rồi thực thi (server không giữ kế hoạch) và trả số liệu done/skipped/failed/blocked; `history` liệt kê các lô; `undo(lô)` khôi phục. Test trên fixture với recycler giả: quét, groups khớp, preview đúng, apply chỉ xóa bản không giữ, undo khôi phục và history phản ánh đúng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-2"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Hợp đồng JSON giữa lõi và UI ổn định: các DTO (`GroupDto`, `PlanDto`, `ApplyResultDto`, `UndoResultDto`, `ProgressDto`, `HistoryDto`, `ErrorDto`) serialize với tên trường camelCase đúng như mẫu JSON cố định trong test; id nhóm là chuỗi hex; lỗi có dạng `{code, message}` và `message` không chứa đường dẫn tuyệt đối.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-2"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Vỏ Tauri `bo_app` (thành viên workspace `src-tauri`): đăng ký các lệnh `scan_start`, `scan_cancel`, `groups`, `preview`, `apply`, `history`, `undo`; mỗi lệnh trả `Result<T, ErrorDto>`; quét chạy ở thread nền, tiến độ phát qua sự kiện `scan-progress` và `scan_cancel` dừng được; DB nằm trong thư mục dữ liệu ứng dụng; khi khởi động ứng dụng gọi `recover` để đối chiếu lô dở dang; các hàm xử lý lệnh gọi được không cần cửa sổ và có test (`cargo test -p bo_app`) gồm trường hợp quét đang chạy mà gọi `scan_start` lần nữa bị từ chối.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Logic chọn trong UI (vitest): mặc định đánh dấu xóa mọi bản trừ bản giữ lại gợi ý của mỗi nhóm; không thể đánh dấu xóa bản cuối còn lại của nhóm (nút bị vô hiệu); nút Áp dụng chỉ bật sau khi Xem trước thành công và có ít nhất một thao tác chạy được; tổng dung lượng thu hồi tính đúng; thao tác blocked hiện lý do và không tính vào dung lượng thu hồi.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1",
+        "ev-check-7-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Bốn màn hình hoạt động với API giả (vitest + testing-library): Thư mục và quét (nhập hoặc chọn thư mục, bắt đầu, thanh tiến độ, hủy), Nhóm trùng (danh sách nhóm, bản giữ lại, thu hồi; không có nút xóa nào ở màn này), Xem trước và Áp dụng (danh sách thao tác, tổng số thao tác và dung lượng, ghi rõ xóa là chuyển vào Thùng rác Windows, bấm Áp dụng phải qua xác nhận nêu số cụ thể như \"Chuyển N file vào Thùng rác?\", rồi hiện kết quả với đường tắt hoàn tác), Lịch sử (các lô kể cả lô dở dang, nút Hoàn tác, cảnh báo hoàn tác chỉ được khi Thùng rác chưa bị dọn, kết quả); mọi chuỗi giao diện bằng tiếng Việt; trạng thái rỗng \"không có file trùng\" hiện thông báo tích cực; lỗi từ backend hiện thông báo thân thiện thay vì làm hỏng màn hình.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1",
+        "ev-check-7-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Toàn bộ biên dịch và test xanh: `npm run build` (tsc nghiêm ngặt + vite) thành công, `cargo build -p bo_app` thành công (nhúng giao diện đã build), và toàn bộ `cargo test` của workspace đạt.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-4-2",
+        "ev-check-5-1"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "Chạy thật: ứng dụng `bo_app` khởi động được, tạo cửa sổ chính tiêu đề `Book Organizer` và vẫn sống sau vài giây (smoke test tự động khởi chạy rồi tắt tiến trình).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-6-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Dịch vụ và hợp đồng JSON của lõi (ac-1, ac-2)",
+      "scope": "focused",
+      "required": true,
+      "command": "cargo test -p bo_core --test service --test contract",
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "tools/fixtures/generate.py"
+      ]
+    },
+    {
+      "id": "check-2",
+      "description": "Test giao diện đầy đủ (ac-4, ac-5)",
+      "command": "npm test",
+      "cwd": "ui",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-3",
+      "description": "Lệnh Tauri không cần cửa sổ (ac-3)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json"
+      ],
+      "command": "cargo test -p bo_app"
+    },
+    {
+      "id": "check-4",
+      "description": "Build giao diện (ac-6)",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test Rust của workspace (ac-6)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "tools/fixtures/generate.py"
+      ],
+      "command": "cargo test"
+    },
+    {
+      "id": "check-6",
+      "description": "Smoke: build rồi khởi chạy bo_app, tìm cửa sổ chính (ac-7)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "tools/e2e/smoke_app.py",
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ],
+      "command": "python -B tools/e2e/smoke_app.py"
+    },
+    {
+      "id": "check-7",
+      "description": "Test giao diện tập trung (ac-4, ac-5)",
+      "command": "npm test -- tests/selection.test.ts tests/screens.test.tsx",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-13T23:34:09.949+07:00",
+      "result": "fail",
+      "exitCode": 101,
+      "summary": "cargo test -p bo_core --test service --test contract — exit 101",
+      "artifactPaths": [],
+      "inputDigest": "8830b2701a13578467dff128ca4b99efa37322800e977225f684e59f2f9b34e8",
+      "durationMs": 4185
+    },
+    {
+      "id": "ev-check-1-2",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-13T23:36:11.085+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test service --test contract — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "8830b2701a13578467dff128ca4b99efa37322800e977225f684e59f2f9b34e8",
+      "durationMs": 523
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-13T23:37:47.793+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "6847c92395e979c866ee4e255da478b456a83e5f3b5939aa2417774686657c95",
+      "durationMs": 95647
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-13T23:38:23.038+07:00",
+      "result": "fail",
+      "exitCode": 2,
+      "summary": "npm build — exit 2",
+      "artifactPaths": [],
+      "inputDigest": "0bf81a6e7ea94c0f94ed45bfbc2ffc12754d42a7776ca81a06539f78b53f5194",
+      "durationMs": 1063
+    },
+    {
+      "id": "ev-check-7-1",
+      "checkId": "check-7",
+      "recordedAt": "2026-12-13T23:38:57.822+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- tests/selection.test.ts tests/screens.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "771f06406c680f3e4bd83d9bb141b5743c8f5af5643ac59d5b21c8876097d80a",
+      "durationMs": 9138
+    },
+    {
+      "id": "ev-check-4-2",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-13T23:39:12.210+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0bf81a6e7ea94c0f94ed45bfbc2ffc12754d42a7776ca81a06539f78b53f5194",
+      "durationMs": 2004
+    },
+    {
+      "id": "ev-check-6-1",
+      "checkId": "check-6",
+      "recordedAt": "2026-12-13T23:39:31.174+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python -B tools/e2e/smoke_app.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d0547856d1cd97c23326642a0e553f4e8683f6dae09b5ec4cbd7b3f3d78cca68",
+      "durationMs": 12357
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-13T23:39:45.261+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "37c9897a04dc20f513d634cb92f650ec8aecf2bf3264bad1a76d088ba8d74eb4",
+      "durationMs": 9978
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-13T23:40:10.465+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "43a85e79d1b516f04fc64123402c52f2b95b854e9164be22dc84cc5ef3e32c14",
+      "durationMs": 22092
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/**",
+    "src-tauri/**",
+    "tools/e2e/**",
+    "ui/**"
+  ],
+  "relevantSpecs": [
+    "docs/02-requirements.md",
+    "docs/03-architecture.md",
+    "docs/06-ux-flow.md"
+  ],
+  "createdAt": "2026-12-13T22:36:46.568+07:00",
+  "updatedAt": "2026-12-13T23:40:48.586+07:00",
+  "decisions": [
+    {
+      "id": "d-service-layer",
+      "text": "Logic nghiệp vụ nằm ở bo_core::service (DTO serde camelCase); src-tauri chỉ là lớp mỏng gọi Service qua lệnh Tauri",
+      "rationale": "Test được không cần cửa sổ/WebView, tách rõ hợp đồng JSON giữa Rust và UI"
+    },
+    {
+      "id": "d-stateless-apply",
+      "text": "apply nhận lại lựa chọn và lập kế hoạch lại (planner thuần, xác định) thay vì giữ kế hoạch phía server",
+      "rationale": "Không có trạng thái kế hoạch cũ để lệch với DB; preview và apply luôn cùng một thuật toán"
+    },
+    {
+      "id": "d-ui-stack",
+      "text": "UI dùng Vite + React + TypeScript nghiêm ngặt, test bằng vitest + testing-library; api.ts bọc invoke và có bản giả cho test",
+      "rationale": "Đúng stack đã chọn trong tài liệu kiến trúc; bản giả cho phép test màn hình mà không cần Tauri"
+    },
+    {
+      "id": "d-vi-only",
+      "text": "Chuỗi giao diện chỉ tiếng Việt ở v0.1, gom vào một file để dễ i18n sau",
+      "rationale": "Người dùng viết tiếng Việt; i18n không thuộc phạm vi task"
+    },
+    {
+      "id": "d-no-bundle",
+      "text": "Không đóng gói installer/MSI (bundle.active = false); chỉ build exe debug",
+      "rationale": "Đóng gói và ký thuộc milestone phát hành, không thuộc task này"
+    },
+    {
+      "id": "d-dist-placeholder",
+      "text": "ui/dist/.gitkeep được commit để cargo build bo_app không lỗi khi chưa build UI; asset thật sinh bởi npm run build và không commit",
+      "rationale": "tauri-build yêu cầu thư mục frontendDist tồn tại"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-supply-chain",
+      "text": "Thêm cây phụ thuộc npm và crate tauri lớn; khóa bằng package-lock.json và Cargo.lock, cần rà soát khi nâng cấp",
+      "severity": "medium"
+    },
+    {
+      "id": "r-disk",
+      "text": "Build Tauri debug tốn vài GB trong target/ trên ổ D: (còn ~7 GB); có thể cần dọn spikes/*/target",
+      "severity": "low"
+    },
+    {
+      "id": "r-smoke-window",
+      "text": "Smoke test mở cửa sổ thật trong vài giây trên máy dev, cần session desktop và WebView2",
+      "severity": "low"
+    },
+    {
+      "id": "r-ui-not-visually-reviewed",
+      "text": "Test tự động không thay thế việc người dùng xem giao diện thật; bố cục và UX cần được duyệt bằng mắt",
+      "severity": "medium"
+    },
+    {
+      "id": "r-stale-after-apply",
+      "text": "Sau Apply/Hoàn tác, bảng files vẫn giữ dòng cũ đến lần quét kế tiếp nên danh sách nhóm có thể cũ; UI chỉ cảnh báo quét lại. Nên cập nhật files trong executor ở task sau.",
+      "severity": "low"
+    },
+    {
+      "id": "r-env-flaky-build",
+      "text": "Máy dev thiếu bộ nhớ commit làm rustc crash ngẫu nhiên (0xc0000409) khi build crate windows/tauri; đã giảm debuginfo cho dependency, cần chạy lại khi gặp.",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-13T23:40:48.586+07:00"
+}

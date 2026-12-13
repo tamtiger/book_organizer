@@ -1,0 +1,194 @@
+//! The command layer without a window: Core is what every Tauri command calls.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex};
+
+use bo_app::core::{Core, ScanEvent};
+use bo_core::service::{SelectionDto, Service};
+use bo_core::testing::DirRecycler;
+
+struct Env {
+    tmp: tempfile::TempDir,
+    root: PathBuf,
+    core: Arc<Core>,
+}
+
+fn w(root: &Path, name: &str, data: &[u8]) {
+    let p = root.join(name);
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    fs::write(p, data).unwrap();
+}
+
+fn env() -> Env {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("lib");
+    for n in ["a.bin", "b.bin", "c.bin"] {
+        w(&root, n, &vec![1u8; 50_000]);
+    }
+    w(&root, "u.bin", b"unique");
+    let rec = DirRecycler::new(tmp.path().join("bin")).unwrap();
+    let svc = Service::new(tmp.path().join("bo.db"), Arc::new(rec));
+    Env {
+        tmp,
+        root,
+        core: Arc::new(Core::new(Arc::new(svc))),
+    }
+}
+
+type Emit = Arc<dyn Fn(ScanEvent) + Send + Sync>;
+type Log = Arc<Mutex<Vec<ScanEvent>>>;
+
+fn collector() -> (Emit, Log) {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let l2 = log.clone();
+    (Arc::new(move |e| l2.lock().unwrap().push(e)), log)
+}
+
+fn roots(e: &Env) -> Vec<String> {
+    vec![e.root.to_string_lossy().into_owned()]
+}
+
+#[test]
+fn scan_runs_in_the_background_and_emits_progress_then_finished() {
+    let e = env();
+    let (emit, log) = collector();
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    let events = log.lock().unwrap();
+    assert!(events.iter().any(|x| matches!(x, ScanEvent::Progress(_))));
+    match events.last().unwrap() {
+        ScanEvent::Finished(r) => assert_eq!((r.status.as_str(), r.files_seen), ("completed", 4)),
+        other => panic!("sự kiện cuối phải là Finished: {other:?}"),
+    }
+    assert!(!e.core.is_scanning());
+    assert_eq!(e.core.groups().unwrap().len(), 1);
+}
+
+/// Emit callback that parks the scan thread on its first progress event until released.
+type Parked = (Emit, Log, Sender<()>, std::sync::mpsc::Receiver<()>);
+
+fn parked() -> Parked {
+    let (release_tx, release_rx) = channel::<()>();
+    let (started_tx, started_rx) = channel::<()>();
+    let release_rx = Mutex::new(release_rx);
+    let first = Mutex::new(true);
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let l2 = log.clone();
+    let emit: Arc<dyn Fn(ScanEvent) + Send + Sync> = Arc::new(move |ev| {
+        l2.lock().unwrap().push(ev);
+        let mut f = first.lock().unwrap();
+        if *f {
+            *f = false;
+            let _ = started_tx.send(());
+            let _ = release_rx.lock().unwrap().recv();
+        }
+    });
+    (emit, log, release_tx, started_rx)
+}
+
+#[test]
+fn second_scan_is_refused_while_one_is_running() {
+    let e = env();
+    let (emit, _log, release, started) = parked();
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    started.recv().unwrap();
+    assert!(e.core.is_scanning());
+    let (emit2, _) = collector();
+    let err = e.core.scan_start(roots(&e), vec![], emit2).unwrap_err();
+    assert_eq!(err.code, "scan_running");
+    release.send(()).unwrap();
+    e.core.wait_scan();
+    assert!(!e.core.is_scanning());
+    // and a new one is accepted afterwards
+    let (emit3, _) = collector();
+    e.core.scan_start(roots(&e), vec![], emit3).unwrap();
+    e.core.wait_scan();
+}
+
+#[test]
+fn cancel_stops_the_scan_and_reports_cancelled() {
+    let e = env();
+    let (emit, log, release, started) = parked();
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    started.recv().unwrap();
+    assert!(e.core.scan_cancel());
+    release.send(()).unwrap();
+    e.core.wait_scan();
+    match log.lock().unwrap().last().unwrap() {
+        ScanEvent::Finished(r) => assert_eq!(r.status, "cancelled"),
+        other => panic!("{other:?}"),
+    }
+    assert!(!e.core.scan_cancel(), "không còn gì để hủy");
+}
+
+#[test]
+fn bad_roots_are_rejected_immediately_and_do_not_mark_a_scan_as_running() {
+    let e = env();
+    let (emit, _) = collector();
+    assert_eq!(
+        e.core.scan_start(vec![], vec![], emit.clone()).unwrap_err().code,
+        "no_roots"
+    );
+    let err = e
+        .core
+        .scan_start(
+            vec![e.tmp.path().join("nope").to_string_lossy().into_owned()],
+            vec![],
+            emit,
+        )
+        .unwrap_err();
+    assert_eq!(err.code, "root_not_found");
+    assert!(!e.core.is_scanning());
+}
+
+#[test]
+fn preview_apply_history_undo_go_through_the_same_core() {
+    let e = env();
+    let (emit, _) = collector();
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    let g = &e.core.groups().unwrap()[0];
+    let sel = vec![SelectionDto {
+        group_id: g.id.clone(),
+        delete_ids: g.members.iter().skip(1).map(|m| m.id).collect(),
+    }];
+    assert_eq!(e.core.preview(&sel).unwrap().planned_count, 2);
+    let r = e.core.apply(&sel).unwrap();
+    assert_eq!((r.done, r.failed), (2, 0));
+    assert_eq!(e.core.history().unwrap().batches.len(), 1);
+    assert_eq!(e.core.undo(r.batch_id).unwrap().restored, 2);
+    assert_eq!(e.core.undo(9999).unwrap_err().code, "unknown_batch");
+}
+
+#[test]
+fn startup_runs_recovery_and_is_harmless_on_a_fresh_database() {
+    let e = env();
+    let r = e.core.startup().unwrap();
+    assert_eq!((r.done, r.failed), (0, 0));
+}
+
+#[test]
+fn apply_and_undo_are_refused_while_a_scan_runs() {
+    let e = env();
+    let (emit, _log, release, started) = parked();
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    started.recv().unwrap();
+    assert_eq!(e.core.apply(&[]).unwrap_err().code, "scan_running");
+    assert_eq!(e.core.undo(1).unwrap_err().code, "scan_running");
+    release.send(()).unwrap();
+    e.core.wait_scan();
+}
+
+#[test]
+fn a_panicking_scan_thread_does_not_leave_the_core_stuck_busy() {
+    let e = env();
+    let emit: Emit = Arc::new(|_| panic!("emit panics"));
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    assert!(!e.core.is_scanning());
+    let (emit2, _) = collector();
+    e.core.scan_start(roots(&e), vec![], emit2).unwrap();
+    e.core.wait_scan();
+}

@@ -1,0 +1,366 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { App } from "../src/App";
+import type { Api, ScanHandlers } from "../src/api";
+import type { BatchDto, GroupDto, PlanDto, SelectionDto } from "../src/types";
+
+const mkGroup = (id: string, name: string, size: number, ids: number[]): GroupDto => ({
+  id,
+  size,
+  members: ids.map((i) => ({ id: i, path: `D:\\Sach\\${i}\\${name}`, size, mtimeSecs: 1_600_000_000, volumeId: "V" })),
+  keepIndex: 0,
+  keepReason: "giữ bản có ngày sửa cũ nhất",
+  reclaimableByVolume: { V: size * (ids.length - 1) },
+  reclaimableBytes: size * (ids.length - 1),
+});
+
+const GROUPS = [mkGroup("g1", "a.pdf", 2048, [1, 2, 3]), mkGroup("g2", "b.pdf", 1024, [4, 5])];
+
+function planFor(sels: SelectionDto[], groups = GROUPS, blockedIds: number[] = []): PlanDto {
+  const ops = sels.flatMap((s) =>
+    s.deleteIds.map((id) => {
+      const m = groups.flatMap((g) => g.members).find((x) => x.id === id)!;
+      const blocked = blockedIds.includes(id);
+      return {
+        id,
+        path: m.path,
+        size: m.size,
+        groupId: s.groupId,
+        status: blocked ? ("blocked" as const) : ("planned" as const),
+        blockReason: blocked ? "no_recycle_bin" : null,
+      };
+    }),
+  );
+  const planned = ops.filter((o) => o.status === "planned");
+  return { ops, plannedCount: planned.length, blockedCount: ops.length - planned.length, reclaimableBytes: planned.reduce((n, o) => n + o.size, 0) };
+}
+
+interface Fake extends Api {
+  handlers: ScanHandlers | null;
+  calls: Record<string, unknown[][]>;
+}
+
+function fakeApi(
+  data: { groups?: GroupDto[]; history?: BatchDto[]; blockedIds?: number[] } = {},
+  over: Partial<Api> = {},
+): Fake {
+  const calls: Record<string, unknown[][]> = {};
+  const rec = (name: string, ...args: unknown[]) => {
+    (calls[name] ??= []).push(args);
+  };
+  const groups = data.groups ?? GROUPS;
+  const api: Fake = {
+    handlers: null,
+    calls,
+    scanStart: async (...a) => void rec("scanStart", ...a),
+    scanCancel: async () => (rec("scanCancel"), true),
+    onScan: async (h) => {
+      api.handlers = h;
+      return () => {};
+    },
+    groups: async () => groups,
+    preview: async (s) => (rec("preview", s), planFor(s, groups, data.blockedIds)),
+    apply: async (s) => (rec("apply", s), { batchId: 7, done: s.reduce((n, x) => n + x.deleteIds.length, 0), skipped: 0, failed: 0, blocked: 0, cancelled: false }),
+    history: async () => ({ batches: data.history ?? [] }),
+    undo: async (id) => (rec("undo", id), { batchId: id, restored: 3, skipped: 0 }),
+    pickFolder: async () => "E:\\Kho sach",
+    ...over,
+  };
+  return api;
+}
+
+async function startScan(user: ReturnType<typeof userEvent.setup>, api: Fake) {
+  await user.type(screen.getByPlaceholderText(/Dán đường dẫn/), "D:\\Sach{Enter}");
+  await user.click(screen.getByRole("button", { name: "Bắt đầu quét" }));
+  await waitFor(() => expect(api.handlers).not.toBeNull());
+}
+
+async function finishScan(api: Fake) {
+  api.handlers!.onFinished({ status: "completed", filesSeen: 10, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 1, fullHashed: 1 });
+}
+
+const goto = (user: ReturnType<typeof userEvent.setup>, name: string) => user.click(screen.getByRole("button", { name }));
+
+describe("scan screen", () => {
+  it("adds roots, starts a scan, shows progress and can cancel", async () => {
+    const api = fakeApi();
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    expect(screen.getByRole("button", { name: "Bắt đầu quét" })).toBeDisabled(); // no root yet
+    await startScan(user, api);
+    expect(api.calls.scanStart?.[0]?.[0]).toEqual(["D:\\Sach"]);
+    api.handlers!.onProgress({ phase: "hashing", filesSeen: 1234, filesHashed: 56, errors: 2 });
+    expect(await screen.findByText("Đang tính hash")).toBeInTheDocument();
+    expect(screen.getByText("1.234")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hủy quét" }));
+    expect(api.calls.scanCancel).toHaveLength(1);
+    api.handlers!.onFinished({ status: "cancelled", filesSeen: 5, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0 });
+    expect(await screen.findByText(/Quét đã bị hủy/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Xem nhóm trùng" })).toBeNull();
+  });
+
+  it("lets the user pick a folder with the system dialog", async () => {
+    const api = fakeApi();
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await user.click(screen.getByRole("button", { name: "Chọn thư mục…" }));
+    expect(await screen.findByText("E:\\Kho sach")).toBeInTheDocument();
+  });
+
+  it("shows a friendly alert when the backend refuses and keeps working", async () => {
+    const api = fakeApi({}, { scanStart: async () => Promise.reject({ code: "scan_running", message: "Đang có một lần quét chạy, hãy đợi hoặc hủy nó." }) });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await user.type(screen.getByPlaceholderText(/Dán đường dẫn/), "D:\\Sach{Enter}");
+    await user.click(screen.getByRole("button", { name: "Bắt đầu quét" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Đang có một lần quét chạy");
+    expect(screen.getByRole("button", { name: "Bắt đầu quét" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Đóng" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("unknown errors get a generic Vietnamese message, never a crash", async () => {
+    const api = fakeApi({}, { scanStart: async () => Promise.reject(new Error("boom with C:\\secret")) });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await user.type(screen.getByPlaceholderText(/Dán đường dẫn/), "D:\\Sach{Enter}");
+    await user.click(screen.getByRole("button", { name: "Bắt đầu quét" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Đã xảy ra lỗi");
+    expect(alert).not.toHaveTextContent("secret");
+  });
+});
+
+describe("groups screen", () => {
+  async function toGroups(api: Fake) {
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await startScan(user, api);
+    await finishScan(api);
+    await user.click(await screen.findByRole("button", { name: "Xem nhóm trùng" }));
+    return user;
+  }
+
+  it("lists groups with the suggested keeper and has no delete or move button", async () => {
+    const api = fakeApi();
+    await toGroups(api);
+    expect(await screen.findByText("3 bản")).toBeInTheDocument();
+    expect(screen.getAllByText("Giữ")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /xóa|di chuyển|delete|move/i })).toBeNull();
+    expect(screen.getByText(/Chưa có gì bị thay đổi/)).toBeInTheDocument();
+  });
+
+  it("marks all but the keeper by default and blocks marking the last remaining copy", async () => {
+    const api = fakeApi();
+    const user = await toGroups(api);
+    const boxes = await screen.findAllByRole("checkbox");
+    // group g1: keeper unchecked + disabled; others checked
+    expect(boxes[0]).not.toBeChecked();
+    expect(boxes[0]).toBeDisabled();
+    expect(boxes[1]).toBeChecked();
+    expect(boxes[2]).toBeChecked();
+    await user.click(boxes[2]!); // unmark one copy
+    expect(boxes[2]).not.toBeChecked();
+    expect(boxes[0]).toBeEnabled(); // now another copy remains, so the keeper may be marked
+    await user.click(boxes[0]!);
+    expect(boxes[0]).toBeChecked();
+    expect(boxes[2]).toBeDisabled(); // it is the last copy of g1 now
+    expect(screen.getAllByText("Phải giữ lại ít nhất một bản").length).toBeGreaterThan(0);
+  });
+
+  it("shows a positive message when nothing is duplicated", async () => {
+    const api = fakeApi({ groups: [] });
+    await toGroups(api);
+    expect(await screen.findByText(/Không tìm thấy file trùng/)).toBeInTheDocument();
+  });
+
+  it("asks to scan first when there are no results yet", async () => {
+    const api = fakeApi();
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await goto(user, "Nhóm trùng");
+    expect(screen.getByText(/Hãy quét thư mục trước/)).toBeInTheDocument();
+  });
+});
+
+describe("plan screen", () => {
+  async function toPlan(api: Fake) {
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await startScan(user, api);
+    await finishScan(api);
+    await user.click(await screen.findByRole("button", { name: "Xem nhóm trùng" }));
+    await screen.findByText("3 bản");
+    await user.click(screen.getByRole("button", { name: "Xem kế hoạch" }));
+    return user;
+  }
+
+  it("previews the plan with totals and says delete means Windows Recycle Bin", async () => {
+    const api = fakeApi();
+    await toPlan(api);
+    expect(await screen.findByText(/3 thao tác, thu hồi khoảng/)).toBeInTheDocument();
+    expect(screen.getByText(/Thùng rác Windows, không xóa vĩnh viễn/)).toBeInTheDocument();
+    expect(api.calls.preview?.at(-1)?.[0]).toEqual([
+      { groupId: "g1", deleteIds: [2, 3] },
+      { groupId: "g2", deleteIds: [5] },
+    ]);
+  });
+
+  it("keeps Apply disabled until the preview arrives", async () => {
+    let release!: (p: PlanDto) => void;
+    const api = fakeApi({}, { preview: () => new Promise<PlanDto>((r) => (release = r)) });
+    await toPlan(api);
+    const apply = screen.getByRole("button", { name: "Áp dụng" });
+    expect(apply).toBeDisabled();
+    release(planFor([{ groupId: "g1", deleteIds: [2] }]));
+    await waitFor(() => expect(apply).toBeEnabled());
+  });
+
+  it("asks for confirmation with the exact count, and cancelling applies nothing", async () => {
+    const api = fakeApi();
+    const user = await toPlan(api);
+    await screen.findByText(/3 thao tác/);
+    await user.click(screen.getByRole("button", { name: "Áp dụng" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Chuyển 3 file vào Thùng rác?")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.calls.apply).toBeUndefined();
+  });
+
+  it("applies once after confirmation, shows the result and offers undo", async () => {
+    const api = fakeApi();
+    const user = await toPlan(api);
+    await screen.findByText(/3 thao tác/);
+    await user.click(screen.getByRole("button", { name: "Áp dụng" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xác nhận" }));
+    expect(await screen.findByText("Đã chuyển 3, bỏ qua 0, lỗi 0, bị chặn 0.")).toBeInTheDocument();
+    expect(api.calls.apply).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Hoàn tác lô này" }));
+    expect(api.calls.undo?.[0]?.[0]).toBe(7);
+    expect(await screen.findByText("Đã khôi phục 3, bỏ qua 0.")).toBeInTheDocument();
+    expect(screen.getByText(/chỉ thực hiện được khi Thùng rác chưa bị dọn/)).toBeInTheDocument();
+  });
+
+  it("lists blocked operations with a reason and does not count them", async () => {
+    const api = fakeApi({ blockedIds: [3] });
+    await toPlan(api);
+    expect(await screen.findByText(/2 thao tác, thu hồi khoảng/)).toBeInTheDocument();
+    expect(screen.getByText("Bị chặn (sẽ không được thực hiện)")).toBeInTheDocument();
+    expect(screen.getByText(/Ổ này không có Thùng rác/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Áp dụng" }));
+    expect(screen.getByText("Chuyển 2 file vào Thùng rác?")).toBeInTheDocument();
+  });
+
+  it("shows an alert when the plan is rejected", async () => {
+    const api = fakeApi({}, { preview: async () => Promise.reject({ code: "would_delete_all_copies", message: "Không được xóa mọi bản của một nhóm: phải giữ lại ít nhất một bản." }) });
+    await toPlan(api);
+    expect(await screen.findByRole("alert")).toHaveTextContent("phải giữ lại ít nhất một bản");
+    expect(screen.getByRole("button", { name: "Áp dụng" })).toBeDisabled();
+  });
+
+  it("has nothing to apply when no file is marked", async () => {
+    const api = fakeApi({ groups: [] });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await goto(user, "Kế hoạch");
+    expect(screen.getByText(/Chưa chọn file nào để bỏ/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Áp dụng" })).toBeDisabled();
+  });
+});
+
+describe("history screen", () => {
+  const batches: BatchDto[] = [
+    { id: 3, createdAtSecs: 1_700_000_000, status: "interrupted", total: 4, counts: { done: 2, pending: 2 } },
+    { id: 2, createdAtSecs: 1_699_000_000, status: "done", total: 2, counts: { done: 2 } },
+    { id: 1, createdAtSecs: 1_698_000_000, status: "undone", total: 2, counts: { undone: 2 } },
+  ];
+
+  it("lists batches, flags an unfinished one and warns about an emptied bin", async () => {
+    const api = fakeApi({ history: batches });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await goto(user, "Lịch sử");
+    expect(await screen.findByText("Lô #3")).toBeInTheDocument();
+    expect(screen.getByText(/Lô dở dang/)).toBeInTheDocument();
+    expect(screen.getByText(/chỉ thực hiện được khi Thùng rác chưa bị dọn/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hoàn tác Lô #2" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hoàn tác Lô #1" })).toBeNull(); // already undone
+  });
+
+  it("undoes a batch and reports the result", async () => {
+    const api = fakeApi({ history: batches });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await goto(user, "Lịch sử");
+    await user.click(await screen.findByRole("button", { name: "Hoàn tác Lô #2" }));
+    expect(api.calls.undo?.[0]?.[0]).toBe(2);
+    expect(await screen.findByText("Đã khôi phục 3, bỏ qua 0.")).toBeInTheDocument();
+  });
+
+  it("shows the empty state", async () => {
+    const api = fakeApi({ history: [] });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await goto(user, "Lịch sử");
+    expect(await screen.findByText("Chưa có lô nào được áp dụng.")).toBeInTheDocument();
+  });
+
+  it("surfaces a backend error instead of breaking the screen", async () => {
+    const api = fakeApi({}, { history: async () => Promise.reject({ code: "store_error", message: "Không đọc hoặc ghi được cơ sở dữ liệu." }) });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await goto(user, "Lịch sử");
+    expect(await screen.findByRole("alert")).toHaveTextContent("cơ sở dữ liệu");
+  });
+});
+
+vi.setConfig({ testTimeout: 15000 });
+
+describe("robustness", () => {
+  it("keeps receiving scan events while another screen is open", async () => {
+    const api = fakeApi();
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await startScan(user, api);
+    await goto(user, "Lịch sử");
+    await finishScan(api); // scan ends while the user is elsewhere
+    await goto(user, "Nhóm trùng");
+    expect(await screen.findByText("3 bản")).toBeInTheDocument(); // groups were loaded
+  });
+
+  it("does not undo twice when the button is clicked twice", async () => {
+    let release!: () => void;
+    const api = fakeApi(
+      { history: [{ id: 2, createdAtSecs: 1_699_000_000, status: "done", total: 2, counts: { done: 2 } }] },
+      { undo: () => new Promise((r) => (release = () => r({ batchId: 2, restored: 2, skipped: 0 }))) },
+    );
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await goto(user, "Lịch sử");
+    const btn = await screen.findByRole("button", { name: "Hoàn tác Lô #2" });
+    await user.click(btn);
+    await user.click(btn);
+    expect(btn).toBeDisabled();
+    release();
+    await waitFor(() => expect(btn).toBeEnabled());
+  });
+
+  it("marks the list stale when apply fails, since files may already have moved", async () => {
+    const api = fakeApi({}, { apply: async () => Promise.reject({ code: "store_error", message: "Không đọc hoặc ghi được cơ sở dữ liệu." }) });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await startScan(user, api);
+    await finishScan(api);
+    await user.click(await screen.findByRole("button", { name: "Xem nhóm trùng" }));
+    await screen.findByText("3 bản");
+    await user.click(screen.getByRole("button", { name: "Xem kế hoạch" }));
+    await screen.findByText(/3 thao tác/);
+    await user.click(screen.getByRole("button", { name: "Áp dụng" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xác nhận" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("cơ sở dữ liệu");
+    await goto(user, "Nhóm trùng");
+    expect(screen.getByText(/Hãy quét lại để cập nhật/)).toBeInTheDocument();
+  });
+});

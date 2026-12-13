@@ -1,0 +1,325 @@
+//! Executor: applies a plan with a write-ahead journal, and can reconcile after a crash or undo.
+//!
+//! Every delete goes through a [`Recycler`] (the Windows Recycle Bin in production); nothing
+//! here deletes permanently. The journal (`batches`/`ops`) is committed before the first file is
+//! touched, and each operation is `in_progress` (committed) before the Recycler is called, so
+//! after a crash [`recover`] can tell what happened by looking at the disk and the bin.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
+use crate::control::ScanControl;
+use crate::planner::{OpStatus, Plan};
+use crate::scanner::{file_identity, long_path, mtime_nanos};
+use crate::store::{Result, Store};
+
+/// One item found in the Recycle Bin.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BinEntry {
+    pub original_path: String,
+    pub size: u64,
+    /// The stored data (`$R...` file).
+    pub data_path: PathBuf,
+    /// The metadata file (`$I...`), if the bin has one.
+    pub info_path: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RestoreError {
+    Occupied,
+    NotInBin,
+    Io(String),
+}
+
+/// Sends files to the Recycle Bin, finds them there and restores them. Implemented by
+/// `recycle::WinRecycler`; tests use a fake.
+pub trait Recycler {
+    fn recycle(&self, path: &Path) -> io::Result<()>;
+    /// Newest bin entry with this original path and size.
+    fn locate(&self, original_path: &str, size: u64) -> Option<BinEntry>;
+    /// Move the entry back to `to`. Must never overwrite an existing file.
+    fn restore(&self, entry: &BinEntry, to: &Path) -> std::result::Result<(), RestoreError>;
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct ApplySummary {
+    pub batch_id: i64,
+    pub done: u64,
+    pub skipped: u64,
+    pub failed: u64,
+    pub blocked: u64,
+    pub cancelled: bool,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct RecoverSummary {
+    pub done: u64,
+    pub failed: u64,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct UndoSummary {
+    pub restored: u64,
+    pub skipped: u64,
+}
+
+fn now_secs() -> String {
+    std::time::SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+        .to_string()
+}
+
+fn set_state(store: &Store, op_id: i64, state: &str, reason: Option<&str>) -> Result<()> {
+    store.conn().execute(
+        "UPDATE ops SET state = ?1, reason = ?2 WHERE id = ?3",
+        rusqlite::params![state, reason, op_id],
+    )?;
+    Ok(())
+}
+
+struct OpRow {
+    id: i64,
+    path: String,
+    group_hash: Option<Vec<u8>>,
+    pre_size: i64,
+    pre_mtime: i64,
+}
+
+fn ops_in_state(store: &Store, batch: Option<i64>, states: &[&str]) -> Result<Vec<OpRow>> {
+    let list = states.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
+    let mut stmt = store.conn().prepare(&format!(
+        "SELECT id, path, group_hash, pre_size, pre_mtime FROM ops WHERE state IN ({list}) AND (?1 IS NULL OR batch_id = ?1) ORDER BY batch_id, seq"
+    ))?;
+    let rows = stmt.query_map([batch], |r| {
+        Ok(OpRow {
+            id: r.get(0)?,
+            path: r.get(1)?,
+            group_hash: r.get(2)?,
+            pre_size: r.get(3)?,
+            pre_mtime: r.get(4)?,
+        })
+    })?;
+    Ok(rows.collect::<std::result::Result<_, _>>()?)
+}
+
+fn exists(path: &str) -> bool {
+    fs::symlink_metadata(long_path(Path::new(path))).is_ok()
+}
+
+/// Decide the final state of an operation whose recycle call may have happened.
+fn settle(store: &Store, op: &OpRow, rec: &dyn Recycler, call_failed: bool) -> Result<bool> {
+    if exists(&op.path) {
+        let reason = if call_failed { "recycle_failed" } else { "still_exists" };
+        set_state(store, op.id, "failed", Some(reason))?;
+        return Ok(false);
+    }
+    if rec.locate(&op.path, op.pre_size as u64).is_some() {
+        set_state(store, op.id, "done", None)?;
+        Ok(true)
+    } else {
+        // Gone from disk but not in the bin: possibly deleted permanently. Never report done.
+        set_state(store, op.id, "failed", Some("not_recycled"))?;
+        Ok(false)
+    }
+}
+
+fn refresh_batch_status(store: &Store, batch: i64) -> Result<()> {
+    let open: i64 = store.conn().query_row(
+        "SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state IN ('pending','in_progress')",
+        [batch],
+        |r| r.get(0),
+    )?;
+    store.conn().execute(
+        "UPDATE batches SET status = ?1 WHERE id = ?2",
+        rusqlite::params![if open > 0 { "interrupted" } else { "done" }, batch],
+    )?;
+    Ok(())
+}
+
+/// True when another file with the same full hash is still on disk, unchanged since the scan,
+/// a plain local file, a *different physical file* (or a hardlink with link count >= 2), and not
+/// itself going to be deleted by any batch. Fails closed: no group hash, no copy.
+fn has_surviving_copy(store: &Store, op: &OpRow) -> Result<bool> {
+    let Some(hash) = &op.group_hash else { return Ok(false) };
+    let Ok(victim) = file_identity(Path::new(&op.path)) else {
+        return Ok(false);
+    };
+    let mut stmt = store.conn().prepare(
+        "SELECT f.path, f.size, f.mtime FROM files f
+         WHERE f.hash_full = ?1 AND f.path != ?2 AND f.status = 'ok' AND (f.flags & 3) = 0
+           AND NOT EXISTS (SELECT 1 FROM ops o WHERE o.path = f.path
+                           AND o.state IN ('pending', 'in_progress', 'done'))",
+    )?;
+    let rows = stmt.query_map(rusqlite::params![hash, op.path], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?))
+    })?;
+    for row in rows {
+        let (path, size, mtime) = row?;
+        let Ok(m) = fs::metadata(long_path(Path::new(&path))) else {
+            continue;
+        };
+        if m.len() as i64 != size || mtime_nanos(&m) != mtime {
+            continue;
+        }
+        let Ok(cand) = file_identity(Path::new(&path)) else {
+            continue;
+        };
+        let same_file = cand.volume == victim.volume && cand.index == victim.index;
+        if !same_file || cand.links >= 2 {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+pub fn apply(store: &mut Store, plan: &Plan, rec: &dyn Recycler, ctl: &ScanControl) -> Result<ApplySummary> {
+    let mut sum = ApplySummary::default();
+    // Write-ahead: the whole batch is committed before any file is touched.
+    let batch_id =
+        {
+            let tx = store.conn().unchecked_transaction()?;
+            tx.execute(
+                "INSERT INTO batches (created_at, status) VALUES (?1, 'applying')",
+                [now_secs()],
+            )?;
+            let batch_id = tx.last_insert_rowid();
+            for (seq, op) in plan.ops.iter().enumerate() {
+                let (state, reason) = match &op.status {
+                    OpStatus::Planned => ("pending", None),
+                    OpStatus::Blocked(r) => ("blocked", Some(r.code())),
+                };
+                tx.execute(
+                "INSERT INTO ops (batch_id, seq, kind, path, group_hash, volume_id, pre_size, pre_mtime, state, reason)
+                 VALUES (?1, ?2, 'delete', ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                rusqlite::params![
+                    batch_id, seq as i64, op.path, op.group_hash, op.volume_id, op.pre_size, op.pre_mtime, state, reason
+                ],
+            )?;
+                if state == "blocked" {
+                    sum.blocked += 1;
+                }
+            }
+            tx.commit()?;
+            batch_id
+        };
+    sum.batch_id = batch_id;
+
+    for op in ops_in_state(store, Some(batch_id), &["pending"])? {
+        if !ctl.checkpoint() {
+            sum.cancelled = true;
+            break;
+        }
+        match fs::metadata(long_path(Path::new(&op.path))) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                set_state(store, op.id, "skipped", Some("missing"))?;
+                sum.skipped += 1;
+                continue;
+            }
+            Err(_) => {
+                set_state(store, op.id, "failed", Some("unreadable"))?;
+                sum.failed += 1;
+                continue;
+            }
+            Ok(m) if m.len() as i64 != op.pre_size || mtime_nanos(&m) != op.pre_mtime => {
+                set_state(store, op.id, "skipped", Some("changed"))?;
+                sum.skipped += 1;
+                continue;
+            }
+            Ok(_) => {}
+        }
+        if !has_surviving_copy(store, &op)? {
+            // Another copy vanished or changed since planning: this file may now be the last one.
+            set_state(store, op.id, "skipped", Some("no_surviving_copy"))?;
+            sum.skipped += 1;
+            continue;
+        }
+        set_state(store, op.id, "in_progress", None)?;
+        let call_failed = rec.recycle(Path::new(&op.path)).is_err();
+        if settle(store, &op, rec, call_failed)? {
+            sum.done += 1;
+        } else {
+            sum.failed += 1;
+        }
+    }
+    refresh_batch_status(store, batch_id)?;
+    Ok(sum)
+}
+
+/// Reconcile operations left `in_progress` by a crash. Never deletes anything; safe to repeat.
+pub fn recover(store: &mut Store, rec: &dyn Recycler) -> Result<RecoverSummary> {
+    let mut sum = RecoverSummary::default();
+    for op in ops_in_state(store, None, &["in_progress"])? {
+        if exists(&op.path) {
+            set_state(store, op.id, "failed", Some("interrupted"))?;
+            sum.failed += 1;
+        } else if rec.locate(&op.path, op.pre_size as u64).is_some() {
+            set_state(store, op.id, "done", None)?;
+            sum.done += 1;
+        } else {
+            set_state(store, op.id, "failed", Some("unverified"))?;
+            sum.failed += 1;
+        }
+    }
+    let batches: Vec<i64> = {
+        let mut st = store
+            .conn()
+            .prepare("SELECT id FROM batches WHERE status IN ('applying','interrupted')")?;
+        let rows = st.query_map([], |r| r.get(0))?;
+        rows.collect::<std::result::Result<_, _>>()?
+    };
+    for b in batches {
+        refresh_batch_status(store, b)?;
+    }
+    Ok(sum)
+}
+
+/// Restore what a batch moved to the bin. Never overwrites; items that cannot be restored are
+/// recorded as `undo_skipped` with a reason and can be retried.
+pub fn undo(store: &mut Store, batch_id: i64, rec: &dyn Recycler) -> Result<UndoSummary> {
+    let mut sum = UndoSummary::default();
+    for op in ops_in_state(store, Some(batch_id), &["done", "undo_skipped"])? {
+        let path = Path::new(&op.path);
+        let skip = |reason: &str| set_state(store, op.id, "undo_skipped", Some(reason));
+        if exists(&op.path) {
+            skip("occupied")?;
+            sum.skipped += 1;
+            continue;
+        }
+        let Some(entry) = rec.locate(&op.path, op.pre_size as u64) else {
+            skip("not_in_bin")?;
+            sum.skipped += 1;
+            continue;
+        };
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(long_path(parent));
+        }
+        match rec.restore(&entry, path) {
+            Ok(()) => {
+                set_state(store, op.id, "undone", None)?;
+                sum.restored += 1;
+            }
+            Err(e) => {
+                skip(match e {
+                    RestoreError::Occupied => "occupied",
+                    RestoreError::NotInBin => "not_in_bin",
+                    RestoreError::Io(_) => "restore_failed",
+                })?;
+                sum.skipped += 1;
+            }
+        }
+    }
+    let left: i64 = store.conn().query_row(
+        "SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state IN ('done','undo_skipped')",
+        [batch_id],
+        |r| r.get(0),
+    )?;
+    store.conn().execute(
+        "UPDATE batches SET status = ?1 WHERE id = ?2",
+        rusqlite::params![if left == 0 { "undone" } else { "partially_undone" }, batch_id],
+    )?;
+    Ok(sum)
+}

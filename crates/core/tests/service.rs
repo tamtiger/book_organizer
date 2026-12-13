@@ -1,0 +1,277 @@
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use bo_core::control::ScanControl;
+use bo_core::executor::{BinEntry, Recycler, RestoreError};
+use bo_core::service::{SelectionDto, Service};
+
+/// Moves files into a private folder instead of the real Recycle Bin.
+#[derive(Default)]
+struct FakeBin {
+    dir: PathBuf,
+    entries: Mutex<Vec<(String, u64, PathBuf)>>,
+}
+
+impl Recycler for FakeBin {
+    fn recycle(&self, path: &Path) -> io::Result<()> {
+        let size = fs::metadata(path)?.len();
+        let mut e = self.entries.lock().unwrap();
+        let dest = self.dir.join(format!("R{}", e.len()));
+        fs::rename(path, &dest)?;
+        e.push((path.to_string_lossy().into_owned(), size, dest));
+        Ok(())
+    }
+    fn locate(&self, p: &str, size: u64) -> Option<BinEntry> {
+        self.entries
+            .lock()
+            .unwrap()
+            .iter()
+            .rev()
+            .find(|(o, s, d)| o == p && *s == size && d.exists())
+            .map(|(o, s, d)| BinEntry {
+                original_path: o.clone(),
+                size: *s,
+                data_path: d.clone(),
+                info_path: None,
+            })
+    }
+    fn restore(&self, e: &BinEntry, to: &Path) -> Result<(), RestoreError> {
+        if to.exists() {
+            return Err(RestoreError::Occupied);
+        }
+        fs::rename(&e.data_path, to).map_err(|x| RestoreError::Io(x.to_string()))
+    }
+}
+
+struct Env {
+    _tmp: tempfile::TempDir,
+    root: PathBuf,
+    svc: Service,
+}
+
+fn w(root: &Path, name: &str, data: &[u8]) {
+    let p = root.join(name);
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    fs::write(p, data).unwrap();
+}
+
+fn env() -> Env {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("lib");
+    for n in ["a.bin", "sub/b.bin", "sub/c.bin"] {
+        w(&root, n, &vec![1u8; 70_000]);
+    }
+    for n in ["d.bin", "e.bin"] {
+        w(&root, n, &vec![2u8; 9_000]);
+    }
+    w(&root, "unique.bin", b"alone");
+    let bin = tmp.path().join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let svc = Service::new(
+        tmp.path().join("bo.db"),
+        Arc::new(FakeBin {
+            dir: bin,
+            ..Default::default()
+        }),
+    );
+    Env { _tmp: tmp, root, svc }
+}
+
+fn scan(e: &Env) -> bo_core::service::ScanResultDto {
+    e.svc
+        .scan(std::slice::from_ref(&e.root), &[], &ScanControl::new(), &mut |_| {})
+        .unwrap()
+}
+
+fn suggested(e: &Env) -> Vec<SelectionDto> {
+    e.svc
+        .groups()
+        .unwrap()
+        .iter()
+        .map(|g| SelectionDto {
+            group_id: g.id.clone(),
+            delete_ids: g
+                .members
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| *i != g.keep_index)
+                .map(|(_, m)| m.id)
+                .collect(),
+        })
+        .collect()
+}
+
+#[test]
+fn scan_reports_progress_and_groups_list_the_duplicates() {
+    let e = env();
+    let mut seen = vec![];
+    let r = e
+        .svc
+        .scan(std::slice::from_ref(&e.root), &[], &ScanControl::new(), &mut |p| {
+            seen.push((p.phase.clone(), p.files_seen))
+        })
+        .unwrap();
+    assert_eq!((r.status.as_str(), r.files_seen, r.errors), ("completed", 6, 0));
+    assert!(seen.iter().any(|(ph, _)| ph == "scanning") && seen.iter().any(|(ph, _)| ph == "hashing"));
+    assert!(seen.windows(2).all(|w| w[0].1 <= w[1].1), "{seen:?}");
+    let gs = e.svc.groups().unwrap();
+    assert_eq!(gs.len(), 2);
+    let big = gs.iter().find(|g| g.size == 70_000).unwrap();
+    assert_eq!(big.id.len(), 64);
+    assert!(big.id.chars().all(|c| c.is_ascii_hexdigit()));
+    assert_eq!(
+        (big.members.len(), big.keep_index, big.reclaimable_bytes),
+        (3, 0, 140_000)
+    );
+    assert!(!big.keep_reason.is_empty());
+}
+
+#[test]
+fn groups_are_stable_across_calls_and_biggest_reclaim_first() {
+    let e = env();
+    scan(&e);
+    let (a, b) = (e.svc.groups().unwrap(), e.svc.groups().unwrap());
+    assert_eq!(
+        a.iter().map(|g| g.id.clone()).collect::<Vec<_>>(),
+        b.iter().map(|g| g.id.clone()).collect::<Vec<_>>()
+    );
+    assert!(a[0].reclaimable_bytes >= a[1].reclaimable_bytes);
+}
+
+#[test]
+fn preview_counts_planned_ops_and_reclaimable_bytes() {
+    let e = env();
+    scan(&e);
+    let sels = suggested(&e);
+    let p = e.svc.preview(&sels).unwrap();
+    assert_eq!(
+        (p.planned_count, p.blocked_count, p.reclaimable_bytes),
+        (3, 0, 2 * 70_000 + 9_000)
+    );
+}
+
+#[test]
+fn preview_error_codes() {
+    let e = env();
+    scan(&e);
+    let gs = e.svc.groups().unwrap();
+    let all: Vec<i64> = gs[0].members.iter().map(|m| m.id).collect();
+    let err = e
+        .svc
+        .preview(&[SelectionDto {
+            group_id: gs[0].id.clone(),
+            delete_ids: all,
+        }])
+        .unwrap_err();
+    assert_eq!(err.code, "would_delete_all_copies");
+    let err = e
+        .svc
+        .preview(&[SelectionDto {
+            group_id: "00".repeat(32),
+            delete_ids: vec![1],
+        }])
+        .unwrap_err();
+    assert_eq!(err.code, "unknown_group");
+    let err = e
+        .svc
+        .preview(&[SelectionDto {
+            group_id: gs[0].id.clone(),
+            delete_ids: vec![gs[1].members[0].id],
+        }])
+        .unwrap_err();
+    assert_eq!(err.code, "not_in_group");
+    assert!(!err.message.contains('\\'), "{}", err.message);
+}
+
+#[test]
+fn apply_removes_only_the_unkept_copies_then_history_and_undo_reflect_it() {
+    let e = env();
+    scan(&e);
+    let sels = suggested(&e);
+    let r = e.svc.apply(&sels, &ScanControl::new()).unwrap();
+    assert_eq!(
+        (r.done, r.skipped, r.failed, r.blocked, r.cancelled),
+        (3, 0, 0, 0, false)
+    );
+    assert!(e.root.join("a.bin").exists() && !e.root.join("sub/b.bin").exists() && !e.root.join("sub/c.bin").exists());
+    assert!(e.root.join("unique.bin").exists());
+
+    let h = e.svc.history().unwrap();
+    assert_eq!(h.batches.len(), 1);
+    assert_eq!(
+        (h.batches[0].id, h.batches[0].status.as_str(), h.batches[0].total),
+        (r.batch_id, "done", 3)
+    );
+    assert_eq!(h.batches[0].counts["done"], 3);
+
+    let u = e.svc.undo(r.batch_id).unwrap();
+    assert_eq!((u.restored, u.skipped), (3, 0));
+    assert_eq!(fs::read(e.root.join("sub/b.bin")).unwrap().len(), 70_000);
+    assert_eq!(e.svc.history().unwrap().batches[0].status, "undone");
+}
+
+#[test]
+fn apply_is_stateless_and_rechecks_the_selection() {
+    let e = env();
+    scan(&e);
+    let gs = e.svc.groups().unwrap();
+    let all: Vec<i64> = gs[0].members.iter().map(|m| m.id).collect();
+    let err = e
+        .svc
+        .apply(
+            &[SelectionDto {
+                group_id: gs[0].id.clone(),
+                delete_ids: all,
+            }],
+            &ScanControl::new(),
+        )
+        .unwrap_err();
+    assert_eq!(err.code, "would_delete_all_copies");
+    assert!(
+        e.svc.history().unwrap().batches.is_empty(),
+        "lựa chọn không hợp lệ thì không tạo lô"
+    );
+}
+
+#[test]
+fn cancelled_scan_reports_cancelled() {
+    let e = env();
+    let ctl = ScanControl::new();
+    ctl.cancel();
+    let r = e
+        .svc
+        .scan(std::slice::from_ref(&e.root), &[], &ctl, &mut |_| {})
+        .unwrap();
+    assert_eq!(r.status, "cancelled");
+}
+
+#[test]
+fn scan_rejects_a_missing_root_without_leaking_the_path() {
+    let e = env();
+    let missing = e.root.join("no_such_secret_folder");
+    let err = e
+        .svc
+        .scan(&[missing], &[], &ScanControl::new(), &mut |_| {})
+        .unwrap_err();
+    assert_eq!(err.code, "root_not_found");
+    assert!(!err.message.contains("no_such_secret_folder"), "{}", err.message);
+    let err = e.svc.scan(&[], &[], &ScanControl::new(), &mut |_| {}).unwrap_err();
+    assert_eq!(err.code, "no_roots");
+}
+
+#[test]
+fn recover_reconciles_a_batch_left_in_progress() {
+    let e = env();
+    scan(&e);
+    let r = e.svc.apply(&suggested(&e), &ScanControl::new()).unwrap();
+    // pretend the process died after the files were moved but before `done` was written
+    let c = rusqlite::Connection::open(e._tmp.path().join("bo.db")).unwrap();
+    c.execute("UPDATE ops SET state = 'in_progress' WHERE batch_id = ?1", [r.batch_id])
+        .unwrap();
+    drop(c);
+    let rec = e.svc.recover().unwrap();
+    assert_eq!((rec.done, rec.failed), (3, 0));
+    assert_eq!(e.svc.history().unwrap().batches[0].status, "done");
+}

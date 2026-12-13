@@ -1,0 +1,73 @@
+import { useCallback, useEffect, useState } from "react";
+import type { Api } from "../api";
+import { formatDate } from "../format";
+import { S } from "../strings";
+import type { BatchDto } from "../types";
+
+const UNDOABLE = new Set(["done", "partially_undone", "interrupted"]);
+
+export function HistoryScreen({ api, onError }: { api: Api; onError: (e: unknown) => void }) {
+  const [batches, setBatches] = useState<BatchDto[] | null>(null);
+  const [notes, setNotes] = useState<Record<number, string>>({});
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setBatches((await api.history()).batches);
+    } catch (e) {
+      onError(e);
+    }
+  }, [api, onError]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const undo = async (id: number) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await api.undo(id);
+      setNotes((n) => ({ ...n, [id]: S.history.undone(r.restored, r.skipped) }));
+      await load();
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby="history-title">
+      <h2 id="history-title">{S.history.title}</h2>
+      <p className="note">{S.history.undoWarning}</p>
+      {batches === null ? null : batches.length === 0 ? (
+        <p className="note">{S.history.empty}</p>
+      ) : (
+        <ul className="batches">
+          {batches.map((b) => (
+            <li key={b.id}>
+              <header>
+                <strong>{S.history.batch(b.id)}</strong>
+                <span>{formatDate(b.createdAtSecs)}</span>
+                <span className="badge">{S.history.status[b.status] ?? b.status}</span>
+              </header>
+              <p className="note">
+                {Object.entries(b.counts)
+                  .map(([k, v]) => `${k}: ${v}`)
+                  .join(" · ")}
+              </p>
+              {b.status === "interrupted" && <p className="warn">{S.history.unfinished}</p>}
+              {notes[b.id] && <p className="positive">{notes[b.id]}</p>}
+              {UNDOABLE.has(b.status) && (
+                <button aria-label={`${S.history.undo} ${S.history.batch(b.id)}`} disabled={busy} onClick={() => undo(b.id)}>
+                  {S.history.undo}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

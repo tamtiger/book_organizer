@@ -1,0 +1,317 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261213-223645-core-dedupe-executor",
+  "title": "Lõi Rust: nhóm trùng, planner, journal, Thùng rác và hoàn tác",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Lõi Rust: nhóm trùng, planner, journal, Thùng rác và hoàn tác",
+  "nonGoals": [],
+  "epicId": "20261213-223643-v01-core",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Migration: DB schema v1 do task trước tạo được `Store::open` nâng lên v2 (`PRAGMA user_version = 2`) giữ nguyên dữ liệu `files`, thêm các bảng `batches` và `ops` cho nhật ký thao tác; DB v2 mở lại không đổi; DB mới hơn v2 vẫn bị từ chối bằng `NewerSchema` và không bị sửa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-3",
+        "ev-check-3-3"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Nhóm trùng chắc chắn: `dedupe::exact_groups` nhóm các file có cùng `hash_full` và ít nhất 2 file vật lý khác nhau (khác volume_id+file_id); không bao giờ nhóm file rỗng, file `error`, `cloud_only` hay `reparse`; hai đường dẫn hardlink của một file không tạo nhóm; hai tên khác nhau theo byte nhưng bằng nhau sau NFC với nội dung giống nhau vẫn vào cùng nhóm; mỗi nhóm báo dung lượng thu hồi được theo từng ổ (không tính file vật lý của bản giữ lại, và mỗi file vật lý chỉ tính một lần).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-3"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Gợi ý giữ lại: mỗi nhóm có đúng một bản giữ lại được đề xuất, chọn xác định theo thứ tự mtime cũ nhất, rồi đường dẫn ngắn nhất, rồi thứ tự chữ cái, kèm lý do bằng chữ; chạy lại cho cùng dữ liệu cho cùng kết quả.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-3"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Planner thuần (không I/O): `planner::plan(groups, chọn_xóa, năng_lực_ổ)` trả về kế hoạch gồm các thao tác `delete` ghi `pre_size` và `pre_mtime`; từ chối kế hoạch xóa mọi bản của một nhóm (lỗi `WouldDeleteAllCopies`); chỉ cho xóa file thuộc nhóm đã chọn; thao tác trên ổ không có Thùng rác (mạng, `recycle_ok = false`), file lớn hơn giới hạn Thùng rác hoặc file `cloud_only` được đánh `blocked` kèm lý do và không bao giờ thành thao tác thực thi; cùng đầu vào cho cùng kế hoạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-3"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Executor ghi trước: `executor::apply` lưu toàn bộ lô vào nhật ký với trạng thái `pending` trước khi xóa file đầu tiên; mỗi thao tác chuyển `in_progress` trước khi gọi Thùng rác và `done` sau khi xác nhận; test với recycler giả xác nhận trạng thái nhật ký trong DB tại thời điểm gọi là `in_progress`; kết quả cuối ghi số thao tác done/skipped/failed.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-3"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "An toàn trước khi xóa: nếu file đã đổi size hoặc mtime so với `pre_size/pre_mtime`, hoặc không còn tồn tại, thao tác chuyển `skipped` với lý do `changed` hoặc `missing` và recycler không được gọi; thao tác `blocked` không bao giờ được gọi; một thao tác lỗi không dừng cả lô.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-3"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "Phục hồi sau sự cố (fault injection): mô phỏng tiến trình chết giữa lô (recycler giả đã xóa file nhưng chưa kịp ghi `done`) rồi `executor::recover` đối chiếu: thao tác `in_progress` mà file gốc đã mất và có trong Thùng rác thành `done`; file gốc còn nguyên thì thành `failed` với lý do `interrupted` và không bị xóa; file mất mà không thấy trong Thùng rác thành `failed` với lý do `unverified` (để báo người dùng); recover chạy lại nhiều lần cho cùng kết quả.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-3"
+      ]
+    },
+    {
+      "id": "ac-8",
+      "text": "Thùng rác thật và hoàn tác: `WinRecycler` xóa một file tạm bằng `IFileOperation` với `FOFX_RECYCLEONDELETE`, file gốc biến mất và tìm thấy mục tương ứng (đường dẫn gốc + size) trong `$Recycle.Bin`; `undo` khôi phục đúng nội dung (hash bằng nhau) về đường dẫn gốc rồi dọn mục Thùng rác, không bao giờ ghi đè: đường dẫn gốc đã bị chiếm thì `skipped` với lý do `occupied`, không thấy trong Thùng rác thì `skipped` với lý do `not_in_bin`; `volume_caps` trả `recycle_ok = false` cho đường dẫn mạng (UNC) và `true` cho ổ cố định cục bộ; sau khi xóa mà file không có trong Thùng rác thì ghi `failed` lý do `not_recycled` (không báo done).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-3"
+      ]
+    },
+    {
+      "id": "ac-9",
+      "text": "E2E trên fixture: sinh bằng `tools/fixtures/generate.py`, quét, hash, tìm nhóm trùng khớp `expected.json` (nhóm `exact_dup` đủ 3 file với bản giữ lại là `keep_oldest`, nhóm `unicode_names` là một nhóm trùng, không có nhóm cho `same_size_diff_content`, `empty_files` và `hardlink`); áp dụng kế hoạch xóa theo gợi ý trên bản sao tạm bằng Thùng rác thật: chỉ các bản không được giữ biến mất khỏi đĩa; sau `undo` toàn bộ lô, mọi file có lại với SHA-256 đúng như `expected.json`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-3"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Logic thuần và nhật ký với recycler giả: migration, nhóm trùng, gợi ý, planner, executor, phục hồi (ac-1..ac-7)",
+      "scope": "focused",
+      "required": true,
+      "command": "cargo test --test migration --test dedupe --test planner --test executor",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6",
+        "ac-7"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ]
+    },
+    {
+      "id": "check-2",
+      "description": "Thùng rác thật và e2e fixture trên thư mục tạm (ac-8, ac-9)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-8",
+        "ac-9"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "tools/fixtures/generate.py"
+      ],
+      "command": "cargo test --test recycle --test e2e_fixture"
+    },
+    {
+      "id": "check-3",
+      "description": "Toàn bộ bộ test của package bo_core",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "tools/fixtures/generate.py"
+      ],
+      "command": "cargo test"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-13T22:58:58.913+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test --test migration --test dedupe --test planner --test executor — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9239a3fc1dc3cb19cf2e0288a8caffb87b74452c1277aefe7083e7bf326da2b5",
+      "durationMs": 7591
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-13T22:59:07.617+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test --test recycle --test e2e_fixture — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "80781b7262cac6099abf0834eef61db77ea37b5e44be5df97e4fefc5f6dd682b",
+      "durationMs": 6083
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-13T22:59:19.537+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "eeec611092a26d6ad949afdf27179b12b2179aca3ca15ca9f712ba80d7410f7e",
+      "durationMs": 8603
+    },
+    {
+      "id": "ev-check-2-2",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-13T23:01:02.397+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test --test recycle --test e2e_fixture — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "5aabccab3eaf30472f0cb1257055b826660971cf51d0cccd608aa33ca2ee5f5d",
+      "durationMs": 2056
+    },
+    {
+      "id": "ev-check-1-2",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-13T23:01:05.811+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test --test migration --test dedupe --test planner --test executor — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "aa3a1e9c8c451072c93e8ad36b12a049d2eeb62235e285d7970e3d76ee6ce51a",
+      "durationMs": 891
+    },
+    {
+      "id": "ev-check-3-2",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-13T23:01:10.738+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "fc2def4fb0b09f3137d2fb1611ca22f5fbaf9d5a9141b9248ff8b554803ab55b",
+      "durationMs": 2584
+    },
+    {
+      "id": "ev-check-1-3",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-13T23:01:34.803+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test --test migration --test dedupe --test planner --test executor — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c9bf4baa1d8461e5ae595b9b5a76a11a88f6cf143b99a15e87750ecaa25270bb",
+      "durationMs": 7931
+    },
+    {
+      "id": "ev-check-2-3",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-13T23:01:43.094+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test --test recycle --test e2e_fixture — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "b13a9f8bcada11a5acf8aa25e670a07778a361c8866df804dce2ff2a537093df",
+      "durationMs": 5843
+    },
+    {
+      "id": "ev-check-3-3",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-13T23:01:52.944+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9d1e6c08c67820d5f65d4d157d07d3b982aee5540b6865a17703f0f20e844da7",
+      "durationMs": 7172
+    }
+  ],
+  "relevantPaths": [
+    "Cargo.toml",
+    "crates/core/**"
+  ],
+  "relevantSpecs": [
+    "docs/02-requirements.md",
+    "docs/03-architecture.md",
+    "docs/04-duplicate-detection.md",
+    "docs/10-multi-drive-and-pcloud.md"
+  ],
+  "createdAt": "2026-12-13T22:36:45.568+07:00",
+  "updatedAt": "2026-12-13T23:02:14.033+07:00",
+  "decisions": [
+    {
+      "id": "d-recycler-trait",
+      "text": "Executor gọi Thùng rác qua trait `Recycler` (recycle, locate trong Thùng rác, restore); `WinRecycler` dùng IFileOperation + FOFX_RECYCLEONDELETE, test logic dùng recycler giả",
+      "rationale": "Cho phép fault injection xác định được và không phụ thuộc Thùng rác thật; chỉ recycle.rs và e2e chạm Thùng rác thật trên thư mục tạm"
+    },
+    {
+      "id": "d-bin-restore",
+      "text": "Hoàn tác đọc các mục `$I` trong `$Recycle.Bin\\\\<SID>` rồi đổi tên file `$R` về đường dẫn gốc, không ghi đè",
+      "rationale": "Khớp theo đường dẫn gốc + size + thời gian như tài liệu 03; không cần Shell COM phức tạp"
+    },
+    {
+      "id": "d-no-nuke-registry",
+      "text": "Không đọc registry NukeOnDelete ở v0.1; cổng an toàn thật là xác minh sau khi xóa (mục có trong Thùng rác) và kiểm tra ổ cục bộ + SHQueryRecycleBin",
+      "rationale": "Registry theo volume GUID thêm độ phức tạp; xác minh sau xóa bắt được mọi trường hợp xóa vĩnh viễn, ghi `not_recycled`"
+    },
+    {
+      "id": "d-schema-v2",
+      "text": "Schema v2 thêm `batches` và `ops`; các test schema v1 của task trước được cập nhật lên v2",
+      "rationale": "Migration theo PRAGMA user_version, nâng cấp tại chỗ, không mất dữ liệu"
+    },
+    {
+      "id": "d-surviving-copy",
+      "text": "Executor kiểm lại ngay trước mỗi lần xóa rằng còn một bản khác cùng hash_full, chưa đổi (size+mtime) và không nằm trong số sắp bị xóa của lô; không thì bỏ qua với lý do no_surviving_copy",
+      "rationale": "Quy tắc không xóa hết bản của planner chỉ đúng lúc lập kế hoạch; bản giữ lại có thể biến mất hoặc đổi trước khi Apply"
+    },
+    {
+      "id": "d-no-confirm-flag",
+      "text": "WinRecycler không đặt FOF_NOCONFIRMATION",
+      "rationale": "Tránh Windows tự trả lời Yes cho hộp thoại xóa vĩnh viễn khi file quá lớn so với Thùng rác"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-real-bin-tests",
+      "text": "Test Thùng rác thật chạy trên Thùng rác của người dùng: nếu test hỏng giữa chừng có thể để lại một mục nhỏ trong Thùng rác (file tạm vài byte)",
+      "severity": "low"
+    },
+    {
+      "id": "r-bin-permanent-delete",
+      "text": "Nếu IFileOperation xóa vĩnh viễn thay vì vào Thùng rác (ổ không có Thùng rác, NukeOnDelete=1) thì chỉ phát hiện được sau khi xóa; planner chặn ổ mạng và giới hạn dung lượng, e2e xác minh trên ổ C:, chưa kiểm ổ ngoài E: vì spike không ghi lên ổ người dùng",
+      "severity": "medium"
+    },
+    {
+      "id": "r-bin-dialog",
+      "text": "Vì không đặt FOF_NOCONFIRMATION, file quá lớn so với dung lượng Thùng rác có thể làm hiện hộp thoại Windows trong lúc Apply; UI task sau cần xử lý (chặn trước bằng max_bin_bytes, hiện chưa đọc được từ registry).",
+      "severity": "low"
+    },
+    {
+      "id": "r-long-path-recycle",
+      "text": "IFileOperation nhận đường dẫn thường: file có đường dẫn > 260 ký tự có thể thất bại (ghi failed recycle_failed, không mất dữ liệu); chưa có test.",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-13T23:02:14.033+07:00"
+}

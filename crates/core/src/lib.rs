@@ -1,0 +1,13 @@
+//! Book Organizer core: SQLite store, read-only scanner and funnel hasher.
+//! Scanner and hasher never write to the scanned folders; only the DB file is written.
+
+pub mod control;
+pub mod dedupe;
+pub mod executor;
+pub mod hasher;
+pub mod planner;
+pub mod recycle;
+pub mod scanner;
+pub mod service;
+pub mod store;
+pub mod testing;

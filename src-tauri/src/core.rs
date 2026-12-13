@@ -1,0 +1,158 @@
+//! Window-free command layer: everything a Tauri command does lives here so it can be tested.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+
+use bo_core::control::ScanControl;
+use bo_core::service::{
+    ApplyResultDto, ErrorDto, GroupDto, HistoryDto, PlanDto, ProgressDto, RecoverResultDto, ScanResultDto,
+    SelectionDto, Service, UndoResultDto,
+};
+
+#[derive(Debug, Clone)]
+pub enum ScanEvent {
+    Progress(ProgressDto),
+    Finished(ScanResultDto),
+    Failed(ErrorDto),
+}
+
+struct Running {
+    ctl: ScanControl,
+    handle: JoinHandle<()>,
+}
+
+/// Resets the busy flag when the scan thread ends, even if it panics.
+struct BusyGuard(Arc<AtomicBool>);
+
+impl Drop for BusyGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+pub struct Core {
+    service: Arc<Service>,
+    /// Serialises apply/undo so two batches can never race on the same group.
+    writer: Mutex<()>,
+    busy: Arc<AtomicBool>,
+    running: Mutex<Option<Running>>,
+}
+
+fn busy_err() -> ErrorDto {
+    ErrorDto::new(
+        "busy",
+        "Đang có một thao tác áp dụng hoặc hoàn tác khác chạy, hãy đợi nó xong.",
+    )
+}
+
+impl Core {
+    pub fn new(service: Arc<Service>) -> Self {
+        Core {
+            service,
+            writer: Mutex::new(()),
+            busy: Arc::new(AtomicBool::new(false)),
+            running: Mutex::new(None),
+        }
+    }
+
+    /// Call once at startup: reconcile a batch left half-applied by a crash.
+    pub fn startup(&self) -> Result<RecoverResultDto, ErrorDto> {
+        self.service.recover()
+    }
+
+    /// Start a scan on a background thread. Refused while another scan runs.
+    pub fn scan_start(
+        &self,
+        roots: Vec<String>,
+        excludes: Vec<String>,
+        emit: Arc<dyn Fn(ScanEvent) + Send + Sync>,
+    ) -> Result<(), ErrorDto> {
+        let roots: Vec<PathBuf> = roots.into_iter().map(PathBuf::from).collect();
+        Service::check_roots(&roots)?;
+        if self
+            .busy
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return Err(ErrorDto::new(
+                "scan_running",
+                "Đang có một lần quét chạy, hãy đợi hoặc hủy nó.",
+            ));
+        }
+        let ctl = ScanControl::new();
+        let (svc, busy, ctl2) = (self.service.clone(), self.busy.clone(), ctl.clone());
+        let handle = std::thread::spawn(move || {
+            let _guard = BusyGuard(busy);
+            let result = svc.scan(&roots, &excludes, &ctl2, &mut |p| emit(ScanEvent::Progress(p.clone())));
+            emit(match result {
+                Ok(r) => ScanEvent::Finished(r),
+                Err(e) => ScanEvent::Failed(e),
+            });
+        });
+        let mut slot = self.running.lock().unwrap();
+        *slot = Some(Running { ctl, handle });
+        Ok(())
+    }
+
+    /// Ask the running scan to stop. Returns `false` when nothing is running.
+    pub fn scan_cancel(&self) -> bool {
+        if !self.busy.load(Ordering::SeqCst) {
+            return false;
+        }
+        match self.running.lock().unwrap().as_ref() {
+            Some(r) => {
+                r.ctl.cancel();
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn is_scanning(&self) -> bool {
+        self.busy.load(Ordering::SeqCst)
+    }
+
+    /// Block until the current scan thread ends (used by tests and on shutdown).
+    pub fn wait_scan(&self) {
+        let r = self.running.lock().unwrap().take();
+        if let Some(r) = r {
+            let _ = r.handle.join();
+        }
+    }
+
+    pub fn groups(&self) -> Result<Vec<GroupDto>, ErrorDto> {
+        self.service.groups()
+    }
+
+    pub fn preview(&self, sels: &[SelectionDto]) -> Result<PlanDto, ErrorDto> {
+        self.service.preview(sels)
+    }
+
+    pub fn apply(&self, sels: &[SelectionDto]) -> Result<ApplyResultDto, ErrorDto> {
+        if self.is_scanning() {
+            return Err(ErrorDto::new(
+                "scan_running",
+                "Đang quét: hãy đợi quét xong hoặc hủy trước khi áp dụng.",
+            ));
+        }
+        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
+        self.service.apply(sels, &ScanControl::new())
+    }
+
+    pub fn history(&self) -> Result<HistoryDto, ErrorDto> {
+        self.service.history()
+    }
+
+    pub fn undo(&self, batch_id: i64) -> Result<UndoResultDto, ErrorDto> {
+        if self.is_scanning() {
+            return Err(ErrorDto::new(
+                "scan_running",
+                "Đang quét: hãy đợi quét xong hoặc hủy trước khi hoàn tác.",
+            ));
+        }
+        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
+        self.service.undo(batch_id)
+    }
+}
