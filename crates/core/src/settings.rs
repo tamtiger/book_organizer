@@ -38,6 +38,22 @@ impl Default for Settings {
     }
 }
 
+/// Small named values kept beside the settings (reviewed scan run, last scanned folders...).
+pub fn kv_get(store: &Store, key: &str) -> Option<String> {
+    store
+        .conn()
+        .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0))
+        .ok()
+}
+
+pub fn kv_set(store: &Store, key: &str, value: &str) -> Result<()> {
+    store.conn().execute(
+        "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [key, value],
+    )?;
+    Ok(())
+}
+
 impl Settings {
     pub fn keep_rules(&self) -> KeepRules {
         KeepRules {

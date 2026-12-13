@@ -6,7 +6,7 @@ use std::path::Path;
 use rusqlite::Connection;
 
 /// Schema version this build understands.
-pub const SCHEMA_VERSION: u32 = 7;
+pub const SCHEMA_VERSION: u32 = 8;
 
 #[derive(Debug)]
 pub enum StoreError {
@@ -172,6 +172,11 @@ CREATE TABLE rename_rulesets (
 );
 ";
 
+/// The scan run that first saw each file (NULL for files from before this version).
+pub const MIGRATION_V8: &str = "
+ALTER TABLE files ADD COLUMN first_run INTEGER;
+";
+
 pub struct Store {
     conn: Connection,
 }
@@ -208,6 +213,7 @@ impl Store {
             (5, MIGRATION_V5),
             (6, MIGRATION_V6),
             (7, MIGRATION_V7),
+            (8, MIGRATION_V8),
         ] {
             if found < version {
                 conn.execute_batch(&format!("BEGIN; {sql} PRAGMA user_version = {version}; COMMIT;"))?;

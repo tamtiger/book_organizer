@@ -1,0 +1,276 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261214-024127-core-new-books",
+  "title": "Sách mới: đánh dấu lần đầu thấy, nhớ thư mục quét, bộ lọc sách mới",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Sách mới: đánh dấu lần đầu thấy, nhớ thư mục quét, bộ lọc sách mới",
+  "nonGoals": [],
+  "epicId": "20261214-024126-v05-watch",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Schema v8 thêm `files.first_run` (lần quét đầu tiên thấy file); migration từ phiên bản cũ không mất dữ liệu; quét ghi `first_run` khi thêm file mới và không đổi khi quét lại hay khi file bị sửa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-2",
+        "ev-check-2-2"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Lần quét hoàn tất đầu tiên là mốc: cả thư viện sẵn có không bị coi là mới; quét bị hủy không ghi mốc hay thư mục; các sách thêm sau đó là mới cho tới khi `mark_new_reviewed` xóa danh sách.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-2"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "`suggestions` trả `isNew` cho từng sách và `newCount`, có bộ lọc `onlyNew` kết hợp được với bộ lọc chữ (newCount theo bộ lọc chữ và quét, không theo mức hay chủ đề).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-2"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Thư mục của lần quét hoàn tất gần nhất được nhớ (`last_scan_roots`) để theo dõi tự động lặp lại.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-2"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Toàn bộ test Rust, rustfmt và clippy đều sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-2",
+        "ev-check-4-2",
+        "ev-check-5-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Test sách mới (ac-1..ac-4)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test new_books"
+    },
+    {
+      "id": "check-2",
+      "description": "Test migration (ac-1)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test migration"
+    },
+    {
+      "id": "check-3",
+      "description": "rustfmt (ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-4",
+      "description": "clippy (ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo clippy --workspace --all-targets -j 2 -- -D warnings"
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test workspace (ac-5)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T02:42:43.942+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test new_books — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "55940ae6d0654cb35645ee35fa9ab9a7c7c1c5ab8b9ba94195ddeb89bffbcb59",
+      "durationMs": 514
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T02:42:47.611+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test migration — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c94c627a8ab47f8273e17f7ee8020dc24844bd69ea81752a6ab9fcb0d0f6f98a",
+      "durationMs": 1612
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T02:42:49.952+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "8f3a6686965e557b2a4ea38c2dd64543a6eb431a73ac86efb2ceb94820fba1c9",
+      "durationMs": 363
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T02:42:57.994+07:00",
+      "result": "fail",
+      "exitCode": 101,
+      "summary": "cargo clippy --workspace --all-targets -j 2 -- -D warnings — exit 101",
+      "artifactPaths": [],
+      "inputDigest": "dc4aae02787d4af2b26dc2f749a009dec9c19fbd22164461d6964258d88defeb",
+      "durationMs": 5954
+    },
+    {
+      "id": "ev-check-1-2",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T02:44:06.948+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test new_books — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "99e0e2e499d452f1dabec7cc6419b8107de262be5da63b62cc02f66cd3b7d7de",
+      "durationMs": 632
+    },
+    {
+      "id": "ev-check-2-2",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T02:44:09.548+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test migration — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a553e84098451554cf351c9f745e7c30fd373076a480522a7007b3f982ae22e6",
+      "durationMs": 462
+    },
+    {
+      "id": "ev-check-3-2",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T02:44:12.041+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "385ef353a40b316ad69befa0f6f36361a4cd4e8fc18d2a40b46d52e3b3f61c7b",
+      "durationMs": 351
+    },
+    {
+      "id": "ev-check-4-2",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T02:44:15.536+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -j 2 -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d2320160dc09cba898650c77f655864e9d47d566d1c9006df880af6dc9cf1977",
+      "durationMs": 1348
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T02:44:25.174+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9471a03797d8758f6cbbc447a49a0cd3ad29fa2a102a255d3a68d9c1324f481e",
+      "durationMs": 6472
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-14T02:41:27.680+07:00",
+  "updatedAt": "2026-12-14T02:44:44.699+07:00",
+  "decisions": [
+    {
+      "id": "d-baseline-scan",
+      "text": "Lần quét hoàn tất đầu tiên là mốc, không coi cả thư viện là mới",
+      "rationale": "Nếu không, lần đầu mở app sẽ báo hàng nghìn sách mới vô nghĩa"
+    },
+    {
+      "id": "d-first-run-col",
+      "text": "Lưu `first_run` trên bảng files thay vì bảng riêng",
+      "rationale": "Một cột, không cần join; file chuyển do app giữ nguyên hàng nên không thành mới"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Sách người dùng tự chuyển thư mục ngoài app sẽ hiện là sách mới; cột first_run NULL với file cũ nên không bao giờ mới",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T02:44:44.699+07:00"
+}

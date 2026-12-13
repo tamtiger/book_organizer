@@ -202,8 +202,8 @@ struct Row<'a> {
 }
 
 const UPSERT: &str = "
-INSERT INTO files (root_id,path,name_nfc,size,mtime,ext,volume_id,file_id,link_count,flags,status,error_reason,last_seen_run,ctime)
-VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
+INSERT INTO files (root_id,path,name_nfc,size,mtime,ext,volume_id,file_id,link_count,flags,status,error_reason,last_seen_run,ctime,first_run)
+VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?13)
 ON CONFLICT(root_id,path) DO UPDATE SET
   name_nfc=excluded.name_nfc, size=excluded.size, mtime=excluded.mtime, ext=excluded.ext,
   volume_id=excluded.volume_id, file_id=excluded.file_id, link_count=excluded.link_count,

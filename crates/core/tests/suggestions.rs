@@ -202,6 +202,7 @@ fn suggestion_and_topic_dtos_have_stable_json() {
             assigned: 0,
         },
         topic_counts: std::collections::BTreeMap::from([(3, 1)]),
+        new_count: 1,
         items: vec![SuggestionDto {
             file_id: 7,
             path: "C:\\a.pdf".into(),
@@ -209,6 +210,7 @@ fn suggestion_and_topic_dtos_have_stable_json() {
             author: None,
             year: Some(2008),
             is_scan: true,
+            is_new: true,
             topic_id: Some(3),
             confidence: 0.9,
             level: "high".into(),
@@ -222,8 +224,8 @@ fn suggestion_and_topic_dtos_have_stable_json() {
     assert_eq!(
         serde_json::to_value(&page).unwrap(),
         serde_json::json!({
-            "total": 1, "counts": {"high": 1, "medium": 0, "low": 0, "assigned": 0}, "topicCounts": {"3": 1},
-            "items": [{"fileId": 7, "path": "C:\\a.pdf", "title": "T", "author": null, "year": 2008, "isScan": true,
+            "total": 1, "counts": {"high": 1, "medium": 0, "low": 0, "assigned": 0}, "topicCounts": {"3": 1}, "newCount": 1,
+            "items": [{"fileId": 7, "path": "C:\\a.pdf", "title": "T", "author": null, "year": 2008, "isScan": true, "isNew": true,
                        "topicId": 3, "confidence": 0.9, "level": "high", "assigned": false,
                        "reasons": [{"signal": "subject", "text": "x"}]}]
         })

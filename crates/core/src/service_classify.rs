@@ -40,6 +40,8 @@ pub struct SuggestionDto {
     pub author: Option<String>,
     pub year: Option<i32>,
     pub is_scan: bool,
+    /// Added to the library since the "new books" list was last cleared.
+    pub is_new: bool,
     pub topic_id: Option<i64>,
     pub confidence: f64,
     /// `assigned` (the user chose it), `high`, `medium` or `low`.
@@ -54,6 +56,8 @@ pub struct SuggestionFilterDto {
     pub level: Option<String>,
     pub topic_id: Option<i64>,
     pub only_scans: bool,
+    /// Only books added since the "new books" list was last cleared.
+    pub only_new: bool,
     /// Case-insensitive text the file path must contain.
     pub query: Option<String>,
     pub limit: usize,
@@ -76,6 +80,8 @@ pub struct SuggestionPageDto {
     pub counts: LevelCountsDto,
     /// Effective topic (assigned or suggested) -> number of files, over the scan filter only.
     pub topic_counts: std::collections::BTreeMap<i64, u64>,
+    /// Books added since the "new books" list was last cleared, over the scan filter and the text only.
+    pub new_count: u64,
     pub items: Vec<SuggestionDto>,
 }
 
@@ -147,6 +153,8 @@ pub(crate) struct FileRow {
     pub folder: Option<String>,
     pub is_scan: bool,
     pub assigned: Option<i64>,
+    /// First seen after the user last cleared the "new" list.
+    pub is_new: bool,
 }
 
 /// Everything classification needs, loaded once per request.
@@ -192,6 +200,7 @@ pub(crate) fn load_ctx(store: &crate::store::Store) -> Result<Ctx, ErrorDto> {
             })
         })
         .collect();
+    let reviewed = crate::service_new::reviewed_run(store);
     let mut st = store.conn().prepare(FACTS_SQL).map_err(sqlite_err)?;
     let files = st
         .query_map([], |r| {
@@ -205,6 +214,7 @@ pub(crate) fn load_ctx(store: &crate::store::Store) -> Result<Ctx, ErrorDto> {
                 folder: r.get(6)?,
                 is_scan: r.get::<_, i64>(7)? != 0,
                 assigned: r.get(8)?,
+                is_new: r.get::<_, Option<i64>>(9)?.is_some_and(|run| run > reviewed),
             })
         })
         .map_err(sqlite_err)?
@@ -259,7 +269,7 @@ pub(crate) fn semantic_for(centroids: &HashMap<i64, Centroid>, v: &SparseVec, sk
 }
 
 const FACTS_SQL: &str = "SELECT f.id, f.path, b.title, b.author, b.year, b.subject, b.folder_hint,
-        COALESCE(b.is_scan, 0), a.topic_id
+        COALESCE(b.is_scan, 0), a.topic_id, f.first_run
     FROM files f LEFT JOIN book_meta b ON b.file_id = f.id LEFT JOIN assignments a ON a.file_id = f.id
     WHERE f.status = 'ok' AND f.size > 0 ORDER BY f.path";
 
@@ -482,6 +492,7 @@ impl Service {
         let mut counts = LevelCountsDto::default();
         let mut topic_counts = std::collections::BTreeMap::new();
         let mut total = 0u64;
+        let mut new_count = 0u64;
         let mut items = Vec::new();
         for (f, vec) in ctx.rows {
             let dto = match f.assigned {
@@ -492,6 +503,7 @@ impl Service {
                     author: f.author,
                     year: f.year,
                     is_scan: f.is_scan,
+                    is_new: f.is_new,
                     topic_id: Some(t),
                     confidence: 1.0,
                     level: "assigned".into(),
@@ -518,6 +530,7 @@ impl Service {
                         author: f.author,
                         year: f.year,
                         is_scan: f.is_scan,
+                        is_new: f.is_new,
                         topic_id: s.topic_id,
                         confidence: s.confidence,
                         level: s.level.as_str().to_string(),
@@ -537,6 +550,10 @@ impl Service {
                 continue;
             }
             if query.as_ref().is_some_and(|q| !dto.path.to_lowercase().contains(q)) {
+                continue;
+            }
+            new_count += u64::from(dto.is_new);
+            if filter.only_new && !dto.is_new {
                 continue;
             }
             if let Some(t) = dto.topic_id {
@@ -563,6 +580,7 @@ impl Service {
             total,
             counts,
             topic_counts,
+            new_count,
             items,
         })
     }

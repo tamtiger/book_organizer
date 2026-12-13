@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261214-024130-watch-ui",
+  "title": "Giao diện sách mới, theo dõi, xuất CSV và cài đặt",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Giao diện sách mới, theo dõi, xuất CSV và cài đặt",
+  "nonGoals": [],
+  "epicId": "20261214-024126-v05-watch",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Giao diện sách mới, theo dõi, xuất CSV và cài đặt",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-14T02:41:30.680+07:00",
+  "updatedAt": "2026-12-14T02:41:30.680+07:00"
+}

@@ -21,6 +21,7 @@ pub mod scanner;
 pub mod service;
 pub mod service_classify;
 pub mod service_move;
+pub mod service_new;
 pub mod service_rename;
 pub mod service_semantic;
 pub mod settings;

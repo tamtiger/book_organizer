@@ -389,6 +389,9 @@ impl Service {
             });
         })
         .map_err(scan_err)?;
+        if s.status == RunStatus::Completed {
+            crate::service_new::after_scan(&store, roots).map_err(store_err)?;
+        }
         let mut res = ScanResultDto {
             status: s.status.as_str().to_string(),
             files_seen: s.files_seen,
