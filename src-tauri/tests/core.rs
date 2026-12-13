@@ -265,3 +265,89 @@ fn similar_and_settings_commands_pass_through_the_service() {
     assert_eq!(e.core.save_settings(&s).unwrap_err().code, "bad_settings");
     assert_eq!(e.core.dismiss_similar("nope").unwrap_err().code, "unknown_group");
 }
+
+#[test]
+fn classify_and_move_commands_work_and_assignments_survive_a_rescan() {
+    use bo_core::service::{AssignDto, MoveItemDto, SuggestionFilterDto};
+    let e = env();
+    let (emit, _log) = collector();
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    let topics = e.core.apply_template().unwrap();
+    assert_eq!(topics.len(), 10);
+    let t = e.core.add_topic("Của tôi", None).unwrap();
+    assert_eq!(e.core.add_topic("của tôi", None).unwrap_err().code, "topic_exists");
+    e.core.rename_topic(t.id, "Chủ đề riêng").unwrap();
+    let page = e
+        .core
+        .suggestions(&SuggestionFilterDto {
+            limit: 100,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(page.total, 4);
+    let u = page.items.iter().find(|i| i.path.ends_with("u.bin")).unwrap().file_id;
+    let r = e
+        .core
+        .assign(&AssignDto {
+            file_ids: vec![u],
+            topic_id: Some(t.id),
+            remember: None,
+        })
+        .unwrap();
+    assert_eq!(r.assigned, 1);
+    let (emit2, _) = collector();
+    e.core.scan_start(roots(&e), vec![], emit2).unwrap();
+    e.core.wait_scan();
+    let after = e
+        .core
+        .suggestions(&SuggestionFilterDto {
+            limit: 100,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(after.counts.assigned, 1, "phân công còn sau khi quét lại");
+
+    let dest = e.tmp.path().join("Organized").to_string_lossy().into_owned();
+    let items = [MoveItemDto {
+        file_id: u,
+        topic_id: t.id,
+    }];
+    let plan = e.core.preview_move(&dest, &items).unwrap();
+    assert_eq!(plan.planned_count, 1);
+    let done = e.core.apply_move(&dest, &items).unwrap();
+    assert_eq!(done.done, 1);
+    assert!(
+        e.tmp
+            .path()
+            .join("Organized")
+            .join("Chủ đề riêng")
+            .join("u.bin")
+            .exists()
+    );
+    assert_eq!(e.core.history().unwrap().batches[0].kind, "move");
+}
+
+#[test]
+fn apply_move_is_refused_while_scanning_or_busy() {
+    use bo_core::service::MoveItemDto;
+    let e = env();
+    let (emit, _log, release, started) = parked();
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    started.recv().unwrap();
+    let dest = e.tmp.path().join("Organized").to_string_lossy().into_owned();
+    let err = e
+        .core
+        .apply_move(
+            &dest,
+            &[MoveItemDto {
+                file_id: 1,
+                topic_id: 1,
+            }],
+        )
+        .unwrap_err();
+    assert_eq!(err.code, "scan_running");
+    release.send(()).unwrap();
+    e.core.wait_scan();
+    assert!(!e.tmp.path().join("Organized").exists());
+}

@@ -125,7 +125,8 @@ impl Service {
         dest_root: &str,
         items: &[MoveItemDto],
     ) -> Result<Vec<MoveRequest>, ErrorDto> {
-        let root = dest_root.trim().trim_end_matches(['\\', '/']);
+        let root = crate::mover::normalize_dir(dest_root);
+        let root = root.as_str();
         if root.is_empty() || !Path::new(root).is_absolute() || root.starts_with(r"\\?\") {
             return Err(bad_dest());
         }
@@ -177,7 +178,7 @@ impl Service {
         let mut store = self.store()?;
         let reqs = self.requests_for_topics(&store, dest_root, items)?;
         let opts = MoveOptions {
-            dest_root: Some(dest_root.trim().into()),
+            dest_root: Some(crate::mover::normalize_dir(dest_root).into()),
             ..Default::default()
         };
         let plan = plan_moves(&store, &reqs, &opts).map_err(store_err)?;

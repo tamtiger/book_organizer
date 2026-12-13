@@ -68,6 +68,17 @@ export function makeApi(over: Partial<Api> = {}): Api & { calls: Record<string, 
     settings: rec("settings", async () => DEFAULT_SETTINGS),
     saveSettings: rec("saveSettings", async (s: SettingsDto) => s),
     reveal: rec("reveal", async () => {}),
+    topics: rec("topics", async () => []),
+    applyTemplate: rec("applyTemplate", async () => []),
+    addTopic: rec("addTopic", async (name: string, parentId: number | null) => ({ id: 99, name, parentId, keywords: [], position: 0 })),
+    renameTopic: rec("renameTopic", async () => {}),
+    deleteTopic: rec("deleteTopic", async () => {}),
+    assign: rec("assign", async (r: { fileIds: number[] }) => ({ assigned: r.fileIds.length, rulesAdded: 0 })),
+    assignFolder: rec("assignFolder", async () => ({ assigned: 0, rulesAdded: 0 })),
+    suggestions: rec("suggestions", async () => ({ total: 0, counts: { high: 0, medium: 0, low: 0, assigned: 0 }, topicCounts: {}, items: [] })),
+    thumbnail: rec("thumbnail", async () => "data:image/png;base64,AA=="),
+    previewMove: rec("previewMove", async () => ({ ops: [], plannedCount: 0, blockedCount: 0, renamedCount: 0, crossVolumeCount: 0, totalBytes: 0 })),
+    applyMove: rec("applyMove", async () => ({ batchId: 1, done: 0, skipped: 0, failed: 0, blocked: 0, cancelled: false })),
   };
   return Object.assign(base, over, { calls });
 }

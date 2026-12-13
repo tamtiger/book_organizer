@@ -41,6 +41,7 @@ export function HistoryScreen({ api, onError }: { api: Api; onError: (e: unknown
     <section aria-labelledby="history-title">
       <h2 id="history-title">{S.history.title}</h2>
       <p className="note">{S.history.undoWarning}</p>
+      <p className="note">{S.history.moveWarning}</p>
       {batches === null ? null : batches.length === 0 ? (
         <p className="note">{S.history.empty}</p>
       ) : (
@@ -50,6 +51,7 @@ export function HistoryScreen({ api, onError }: { api: Api; onError: (e: unknown
               <header>
                 <strong>{S.history.batch(b.id)}</strong>
                 <span>{formatDate(b.createdAtSecs)}</span>
+                <span className="badge ext">{S.history.kind[b.kind] ?? b.kind}</span>
                 <span className="badge">{S.history.status[b.status] ?? b.status}</span>
               </header>
               <p className="note">

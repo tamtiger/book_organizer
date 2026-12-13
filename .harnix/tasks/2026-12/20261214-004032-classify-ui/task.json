@@ -4,37 +4,321 @@
   "id": "20261214-004032-classify-ui",
   "title": "Giao diện phân loại và kế hoạch di chuyển",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Giao diện phân loại và kế hoạch di chuyển",
   "nonGoals": [],
   "epicId": "20261214-004028-v03-classify-move",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Giao diện phân loại và kế hoạch di chuyển",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Lệnh Tauri: `get_topics`, `apply_template`, `add_topic`, `rename_topic`, `delete_topic`, `assign`, `assign_folder`, `suggestions`, `thumbnail`, `preview_move`, `apply_move`; `apply_move` bị từ chối khi đang quét (`scan_running`) hoặc có lệnh ghi khác (`busy`), như `apply`; test tầng Core xác nhận các từ chối này và rằng quét lại không làm mất phân công.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-2"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Màn hình Phân loại: cây chủ đề với số lượng file mỗi chủ đề, nút tạo chủ đề mẫu khi chưa có chủ đề nào, thêm, đổi tên và xóa chủ đề (xóa có xác nhận); lỗi `topic_exists` và `bad_topic` hiện thành thông báo tiếng Việt.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Danh sách đề xuất phân trang theo bộ lọc mức (Tất cả, Cao, Trung bình, Cần xem, Đã gán), chủ đề và chỉ PDF scan; mỗi dòng hiện tên, tác giả, năm, chủ đề đề xuất, độ tin cậy dạng phần trăm và các lý do tiếng Việt; PDF scan có nút Xem bìa tải ảnh thumbnail theo yêu cầu; có nút Tải thêm khi còn mục.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Gán chủ đề: chọn dòng rồi gán cho chủ đề được chọn kèm tùy chọn ghi nhớ theo tác giả hoặc thư mục; gán cả thư mục; gỡ gán; nút Chấp nhận các đề xuất mức cao gán mọi đề xuất mức cao trong một thao tác (duyệt hết các trang); chọn tất cả mục trong bộ lọc hiện tại kể cả các trang chưa tải.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Di chuyển: chọn thư mục đích (nhớ trong Settings.destRoot), Xem trước hiện số file, số bị đổi tên do trùng, số khác ổ đĩa, tổng dung lượng, bảng từ nguồn đến đích và lý do bị chặn bằng tiếng Việt; Áp dụng có hộp xác nhận nêu rõ file được chuyển thật; kết quả hiện số liệu và nút Hoàn tác lô; không có lệnh nào chạy khi chưa xác nhận.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Lịch sử hiển thị loại lô (Xóa hoặc Di chuyển); lý do hoàn tác bị bỏ qua của lô di chuyển (`occupied`, `changed`, `missing`) hiện bằng tiếng Việt; cảnh báo hoàn tác của lô di chuyển không nhắc Thùng rác.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "Toàn bộ test Rust, test giao diện, tsc, build UI, rustfmt và clippy đều sạch; test smoke e2e của app vẫn chạy.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-2",
+        "ev-check-4-1",
+        "ev-check-5-1",
+        "ev-check-6-2"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Test giao diện màn hình Phân loại và lịch sử (ac-2..ac-6)",
+      "command": "npx vitest run tests/organize.test.tsx tests/screens.test.tsx",
+      "cwd": "ui",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
+      "criterionIds": [
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-2",
+      "description": "Test tầng Core của Tauri (ac-1)",
+      "scope": "focused",
+      "required": true,
       "criterionIds": [
         "ac-1"
       ],
       "inputs": [
-        "**"
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_app --test core"
+    },
+    {
+      "id": "check-3",
+      "description": "rustfmt (ac-7)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-4",
+      "description": "Build giao diện (ac-7)",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
       ]
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test giao diện (ac-7)",
+      "command": "npm test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-6",
+      "description": "Toàn bộ test workspace (ac-7)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T02:13:19.455+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npx vitest run tests/organize.test.tsx tests/screens.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "af0b2f98955023059e60d0e894aff8250db01bc6d0a0d27090be9db36b17eca8",
+      "durationMs": 9067
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T02:13:36.479+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app --test core — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "aae3904cf8ad589d84f0addaad823a0d9b9f72729474d952a2e2e9e1cb1e2fe4",
+      "durationMs": 15019
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T02:13:38.538+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "2950a8733786688238b320c4587c93caa66ea98264007445ce16260c01b5fbfa",
+      "durationMs": 300
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T02:13:41.702+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "52e2f5e540fc5c0ac7eb6a24550faf2397f0304c0a84fa36c1901984372ada32",
+      "durationMs": 1024
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T02:13:52.982+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9990338ce5d8538e1a825d2a8c0e32b486f840a2869515512d089672b67f1322",
+      "durationMs": 8895
+    },
+    {
+      "id": "ev-check-6-1",
+      "checkId": "check-6",
+      "recordedAt": "2026-12-14T02:14:17.330+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "29a9045b94ffbcabdd64b1390c3668360c365d67c367a11e98ae15c10c5ac29d",
+      "durationMs": 21476
+    },
+    {
+      "id": "ev-check-3-2",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T02:14:38.336+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "aebcafd4eebb3524345bd83a887237ea31076b73e909450315e277b47af0be63",
+      "durationMs": 308
+    },
+    {
+      "id": "ev-check-2-2",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T02:14:46.915+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app --test core — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "b499bff9eb630f590fe0d738df6e25ba82705101883039a864b6805f256a4a34",
+      "durationMs": 6814
+    },
+    {
+      "id": "ev-check-6-2",
+      "checkId": "check-6",
+      "recordedAt": "2026-12-14T02:15:09.372+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "85fca47ec324af35d7c71810ed18c63456490daef63a5f961397585a146aa448",
+      "durationMs": 19803
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-14T00:40:32.121+07:00",
-  "updatedAt": "2026-12-14T00:40:32.121+07:00"
+  "updatedAt": "2026-12-14T02:15:35.583+07:00",
+  "decisions": [
+    {
+      "id": "d-one-screen",
+      "text": "Gộp cây chủ đề, danh sách đề xuất và di chuyển trong một màn hình Phân loại, kế hoạch di chuyển hiện ngay dưới danh sách",
+      "rationale": "Quy trình phân loại -> xem trước -> áp dụng liền mạch; tránh chuyền trạng thái chọn giữa các màn hình"
+    },
+    {
+      "id": "d-select-all-fetch",
+      "text": "Chọn tất cả theo bộ lọc bằng cách duyệt hết các trang (500 mỗi trang) ở phía giao diện",
+      "rationale": "Không cần thêm lệnh backend; tối đa vài chục lần gọi cho 50.000 file"
+    },
+    {
+      "id": "d-thumb-lazy",
+      "text": "Ảnh bìa chỉ tải khi người dùng bấm Xem bìa",
+      "rationale": "Tránh giải mã hàng trăm PDF scan khi mở màn hình"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Giao diện chưa được kiểm tra bằng mắt trong cửa sổ Tauri thật; đổi tên/xóa chủ đề dùng window.prompt/confirm; bản sao khác ổ đĩa vẫn chưa thử trên hai ổ vật lý; chủ đề con chưa có giao diện tạo (core đã hỗ trợ)",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T02:15:35.583+07:00"
 }

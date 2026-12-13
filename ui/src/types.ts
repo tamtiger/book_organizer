@@ -128,3 +128,91 @@ export interface SettingsDto {
   thresholdLow: number;
   destRoot: string;
 }
+
+export interface TopicDto {
+  id: number;
+  name: string;
+  parentId: number | null;
+  keywords: string[];
+  position: number;
+}
+
+export type SuggestionLevel = "assigned" | "high" | "medium" | "low";
+
+export interface ReasonDto {
+  signal: string;
+  text: string;
+}
+
+export interface SuggestionDto {
+  fileId: number;
+  path: string;
+  title: string | null;
+  author: string | null;
+  year: number | null;
+  isScan: boolean;
+  topicId: number | null;
+  confidence: number;
+  level: SuggestionLevel;
+  assigned: boolean;
+  reasons: ReasonDto[];
+}
+
+export interface SuggestionFilterDto {
+  level?: SuggestionLevel | null;
+  topicId?: number | null;
+  onlyScans?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+export interface LevelCountsDto {
+  high: number;
+  medium: number;
+  low: number;
+  assigned: number;
+}
+
+export interface SuggestionPageDto {
+  total: number;
+  counts: LevelCountsDto;
+  topicCounts: Record<string, number>;
+  items: SuggestionDto[];
+}
+
+export interface AssignDto {
+  fileIds: number[];
+  /** `null` clears the assignment. */
+  topicId: number | null;
+  remember?: "author" | "folder" | null;
+}
+
+export interface AssignResultDto {
+  assigned: number;
+  rulesAdded: number;
+}
+
+export interface MoveItemDto {
+  fileId: number;
+  topicId: number;
+}
+
+export interface MoveOpDto {
+  fileId: number;
+  from: string;
+  to: string;
+  size: number;
+  renamed: boolean;
+  crossVolume: boolean;
+  status: "planned" | "blocked";
+  reason: string | null;
+}
+
+export interface MovePlanDto {
+  ops: MoveOpDto[];
+  plannedCount: number;
+  blockedCount: number;
+  renamedCount: number;
+  crossVolumeCount: number;
+  totalBytes: number;
+}

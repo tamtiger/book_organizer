@@ -4,7 +4,7 @@
 //! 1. Never overwrite: a destination that exists is never replaced (a numbered suffix is chosen
 //!    at planning time and the destination is checked again right before the move).
 //! 2. Same volume: one atomic rename (`MoveFileExW` without `REPLACE_EXISTING`).
-//! 3. Different volumes: copy to `<dest>.bo-part`, flush, compare the full BLAKE3 hash with the
+//! 3. Different volumes: copy to `<dest>.bo-<op>.part`, flush, compare the full BLAKE3 hash with the
 //!    source, rename into place, and only then send the source to the Recycle Bin.
 //! 4. The journal is committed before the first file is touched; each op is `in_progress`
 //!    (committed) before its file is touched, so [`recover_moves`] can settle it from the disk.
@@ -30,7 +30,7 @@ use crate::store::{Result, Store};
 /// Longest full path we create. Explorer and many tools still fail beyond this.
 pub const MAX_PATH_CHARS: usize = 259;
 const MAX_COMPONENT_CHARS: usize = 255;
-const TEMP_SUFFIX: &str = ".bo-part";
+const TEMP_SUFFIX: &str = ".part";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MoveRequest {
@@ -146,29 +146,49 @@ pub fn sanitize_component(name: &str) -> String {
     s.chars().take(MAX_COMPONENT_CHARS).collect()
 }
 
-fn check_destination(to: &str) -> std::result::Result<(), MoveBlock> {
+/// Validates `to` and returns it rebuilt from its components (single `\` separators, no `.`),
+/// so what is checked is exactly what is used. Only drive and UNC prefixes are accepted.
+fn check_destination(to: &str) -> std::result::Result<String, MoveBlock> {
+    use std::path::Prefix;
     let p = Path::new(to);
-    if !p.is_absolute() || to.starts_with(r"\\?\") {
+    if !p.is_absolute() {
         return Err(MoveBlock::BadPath);
     }
-    let mut comps = Vec::new();
+    let mut out = String::new();
+    let mut names = 0;
     for c in p.components() {
         match c {
-            Component::Prefix(_) | Component::RootDir => {}
-            Component::Normal(n) => comps.push(n.to_string_lossy().into_owned()),
+            Component::Prefix(pf) => match pf.kind() {
+                Prefix::Disk(_) | Prefix::UNC(..) => out.push_str(&pf.as_os_str().to_string_lossy()),
+                _ => return Err(MoveBlock::BadPath),
+            },
+            Component::RootDir => out.push('\\'),
+            Component::Normal(n) => {
+                let n = n.to_string_lossy();
+                if !valid_component(&n) {
+                    return Err(MoveBlock::BadName);
+                }
+                if !out.ends_with('\\') {
+                    out.push('\\');
+                }
+                out.push_str(&n);
+                names += 1;
+            }
             _ => return Err(MoveBlock::BadPath),
         }
     }
-    if comps.is_empty() {
+    if names == 0 || !p.has_root() {
         return Err(MoveBlock::BadPath);
     }
-    if comps.iter().any(|c| !valid_component(c)) {
-        return Err(MoveBlock::BadName);
-    }
-    if to.chars().count() > MAX_PATH_CHARS {
+    if out.chars().count() > MAX_PATH_CHARS {
         return Err(MoveBlock::PathTooLong);
     }
-    Ok(())
+    Ok(out)
+}
+
+/// Trailing separators removed and `/` turned into `\`; for folders compared or stored as roots.
+pub fn normalize_dir(p: &str) -> String {
+    p.trim().replace('/', "\\").trim_end_matches('\\').to_string()
 }
 
 fn with_suffix(to: &str, n: u32) -> String {
@@ -265,10 +285,16 @@ pub fn plan_moves(store: &Store, reqs: &[MoveRequest], opts: &MoveOptions) -> Re
             plan.ops.push(b(MoveBlock::NotRegular));
             continue;
         }
-        if let Err(e) = check_destination(&r.to) {
-            plan.ops.push(b(e));
-            continue;
-        }
+        let r = &match check_destination(&r.to) {
+            Ok(norm) => MoveRequest {
+                file_id: r.file_id,
+                to: norm,
+            },
+            Err(e) => {
+                plan.ops.push(b(e));
+                continue;
+            }
+        };
         if r.to == src.path {
             plan.ops.push(b(MoveBlock::SameLocation));
             continue;
@@ -281,11 +307,13 @@ pub fn plan_moves(store: &Store, reqs: &[MoveRequest], opts: &MoveOptions) -> Re
             if !exists(cand) {
                 return false;
             }
-            // The destination is the source itself under another spelling (case-only rename).
-            let same = match (&src_id, file_identity(Path::new(cand)).ok()) {
-                (Some(a), Some(c)) => a.volume == c.volume && a.index == c.index,
-                _ => false,
-            };
+            // Only the source itself under another spelling (case-only rename) is not "taken";
+            // a hardlink or symlink to it at the destination is a different directory entry.
+            let same = key(cand) == key(&src.path)
+                && match (&src_id, file_identity(Path::new(cand)).ok()) {
+                    (Some(a), Some(c)) => a.volume == c.volume && a.index == c.index,
+                    _ => false,
+                };
             !same
         };
         let mut to = r.to.clone();
@@ -355,18 +383,26 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-fn temp_path(to: &str) -> PathBuf {
-    PathBuf::from(format!("{to}{TEMP_SUFFIX}"))
+/// The temp file of one operation: named after the op id, so recovery removes exactly ours.
+fn temp_path(to: &str, tag: &str) -> PathBuf {
+    PathBuf::from(format!("{to}.bo-{tag}{TEMP_SUFFIX}"))
 }
 
 /// Moves `from` to `to`. `Err` carries a short reason code; on any error the source is intact and
 /// no partial destination is left behind.
-fn move_file(from: &str, to: &str, force_copy: bool, rec: &dyn Recycler) -> std::result::Result<(), &'static str> {
+fn move_file(
+    from: &str,
+    to: &str,
+    force_copy: bool,
+    rec: &dyn Recycler,
+    tag: &str,
+) -> std::result::Result<(), &'static str> {
     let (src, dst) = (Path::new(from), Path::new(to));
     if let Some(parent) = dst.parent() {
         fs::create_dir_all(long_path(parent)).map_err(|_| "mkdir_failed")?;
     }
-    let case_only = exists(to) && same_file(src, dst);
+    // A pure change of letter case of the very same path; hardlinks/symlinks are not that.
+    let case_only = key(from) == key(to) && exists(to) && same_file(src, dst);
     if exists(to) && !case_only {
         return Err("dest_exists");
     }
@@ -387,16 +423,23 @@ fn move_file(from: &str, to: &str, force_copy: bool, rec: &dyn Recycler) -> std:
             _ => "rename_failed",
         });
     }
-    copy_verify_recycle(src, dst, to, rec)
+    copy_verify_recycle(src, dst, to, rec, tag)
 }
 
-fn copy_verify_recycle(src: &Path, dst: &Path, to: &str, rec: &dyn Recycler) -> std::result::Result<(), &'static str> {
-    let tmp = temp_path(to);
+#[allow(clippy::permissions_set_readonly_false)] // Windows-only: this is the read-only attribute
+fn copy_verify_recycle(
+    src: &Path,
+    dst: &Path,
+    to: &str,
+    rec: &dyn Recycler,
+    tag: &str,
+) -> std::result::Result<(), &'static str> {
+    let tmp = temp_path(to, tag);
     let cleanup = |e: &'static str| {
         let _ = fs::remove_file(long_path(&tmp));
         e
     };
-    let _ = fs::remove_file(long_path(&tmp)); // stale temp from an earlier crash: ours by name
+    let _ = fs::remove_file(long_path(&tmp)); // stale temp of this very operation: ours by name
     fs::copy(long_path(src), long_path(&tmp)).map_err(|e| {
         cleanup(if e.raw_os_error() == Some(112) {
             "disk_full"
@@ -404,6 +447,17 @@ fn copy_verify_recycle(src: &Path, dst: &Path, to: &str, rec: &dyn Recycler) -> 
             "copy_failed"
         })
     })?;
+    // `copy` keeps the read-only attribute; lift it while we finish the copy, restore it after.
+    let readonly = fs::metadata(long_path(&tmp))
+        .map(|m| m.permissions().readonly())
+        .unwrap_or(false);
+    if readonly {
+        let mut perm = fs::metadata(long_path(&tmp))
+            .map_err(|_| cleanup("copy_failed"))?
+            .permissions();
+        perm.set_readonly(false);
+        fs::set_permissions(long_path(&tmp), perm).map_err(|_| cleanup("copy_failed"))?;
+    }
     fs::OpenOptions::new()
         .write(true)
         .open(long_path(&tmp))
@@ -416,10 +470,18 @@ fn copy_verify_recycle(src: &Path, dst: &Path, to: &str, rec: &dyn Recycler) -> 
         _ => return Err(cleanup("verify_failed")),
     }
     if let Ok(m) = fs::metadata(long_path(src)).and_then(|m| m.modified()) {
-        let _ = fs::File::options()
+        fs::File::options()
             .write(true)
             .open(long_path(&tmp))
-            .and_then(|f| f.set_modified(m));
+            .and_then(|f| f.set_modified(m))
+            .map_err(|_| cleanup("copy_failed"))?;
+    }
+    if readonly {
+        let mut perm = fs::metadata(long_path(&tmp))
+            .map_err(|_| cleanup("copy_failed"))?
+            .permissions();
+        perm.set_readonly(true);
+        fs::set_permissions(long_path(&tmp), perm).map_err(|_| cleanup("copy_failed"))?;
     }
     rename_no_replace(&tmp, dst).map_err(|e| {
         cleanup(if matches!(e.raw_os_error(), Some(80) | Some(183)) {
@@ -435,46 +497,43 @@ fn copy_verify_recycle(src: &Path, dst: &Path, to: &str, rec: &dyn Recycler) -> 
 
 // ------------------------------------------------------------------ database bookkeeping
 
-/// Points the `files` row of the moved file at its new location (keeps hashes, metadata and
-/// assignments, which hang off the row id).
+/// Points every `files` row of the moved file (one per overlapping root) at its new location;
+/// keeps hashes, metadata and assignments, which hang off the row id. Idempotent.
 fn relocate(store: &Store, from: &str, to: &str, dest_root: Option<&Path>) -> Result<()> {
     let conn = store.conn();
-    let Ok(id) = conn.query_row::<i64, _, _>("SELECT id FROM files WHERE path = ?1", [from], |r| r.get(0)) else {
-        return Ok(());
+    let ids: Vec<(i64, i64)> = {
+        let mut st = conn.prepare("SELECT id, root_id FROM files WHERE path = ?1")?;
+        let rows = st.query_map([from], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect::<std::result::Result<_, _>>()?
     };
+    if ids.is_empty() {
+        return Ok(());
+    }
     let Ok(meta) = fs::metadata(long_path(Path::new(to))) else {
         return Ok(());
     };
     let ident = file_identity(Path::new(to)).ok();
     let (vol, fid) = ident.as_ref().map(|i| hex_id(i.volume, i.index)).unzip();
-    let root_id: Option<i64> = {
+    let tl = to.to_lowercase();
+    let covering: Vec<(i64, usize)> = {
         let mut st = conn.prepare("SELECT id, path FROM roots")?;
         let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
-        let tl = to.to_lowercase();
         rows.filter_map(|x| x.ok())
             .filter(|(_, p)| {
-                let pl = p.trim_end_matches(['\\', '/']).to_lowercase();
-                tl.starts_with(&pl) && tl[pl.len()..].starts_with(['\\', '/'])
+                let pl = normalize_dir(p).to_lowercase();
+                tl.starts_with(&pl) && tl[pl.len()..].starts_with('\\')
             })
-            .max_by_key(|(_, p)| p.len())
-            .map(|(i, _)| i)
+            .map(|(i, p)| (i, p.len()))
+            .collect()
     };
-    let root_id = match root_id {
-        Some(r) => Some(r),
-        None => {
-            let base = dest_root
-                .map(|p| plain_path(&p.to_string_lossy()))
-                .or_else(|| Path::new(to).parent().map(|p| p.to_string_lossy().into_owned()));
-            match base {
-                Some(b) => Some(conn.query_row(
-                    "INSERT INTO roots (path, volume_id) VALUES (?1, ?2)
-                     ON CONFLICT(path) DO UPDATE SET volume_id = excluded.volume_id RETURNING id",
-                    rusqlite::params![b, vol],
-                    |r| r.get(0),
-                )?),
-                None => None,
-            }
-        }
+    let registered = match (covering.is_empty(), dest_root) {
+        (true, Some(d)) => Some(conn.query_row(
+            "INSERT INTO roots (path, volume_id) VALUES (?1, ?2)
+             ON CONFLICT(path) DO UPDATE SET volume_id = excluded.volume_id RETURNING id",
+            rusqlite::params![normalize_dir(&plain_path(&d.to_string_lossy())), vol],
+            |r| r.get::<_, i64>(0),
+        )?),
+        _ => None,
     };
     let name = Path::new(to)
         .file_name()
@@ -484,27 +543,56 @@ fn relocate(store: &Store, from: &str, to: &str, dest_root: Option<&Path>) -> Re
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    // A stale row for the destination path (a file that used to be there) must not collide.
-    conn.execute(
-        "DELETE FROM files WHERE path = ?1 AND id != ?2 AND root_id = COALESCE(?3, root_id)",
-        rusqlite::params![to, id, root_id],
-    )?;
-    conn.execute(
-        "UPDATE files SET path = ?1, name_nfc = ?2, ext = ?3, root_id = COALESCE(?4, root_id), size = ?5, mtime = ?6,
-                ctime = ?7, volume_id = COALESCE(?8, volume_id), file_id = COALESCE(?9, file_id) WHERE id = ?10",
-        rusqlite::params![
-            to,
-            name,
-            ext,
-            root_id,
-            meta.len() as i64,
-            mtime_nanos(&meta),
-            ctime_nanos(&meta),
-            vol,
-            fid,
-            id
-        ],
-    )?;
+    for (id, own_root) in ids {
+        // Keep the row's own root when it still covers the new place; otherwise the closest one.
+        let root_id = if covering.iter().any(|(r, _)| *r == own_root) {
+            own_root
+        } else if let Some((r, _)) = covering.iter().max_by_key(|(_, l)| *l) {
+            *r
+        } else {
+            registered.unwrap_or(own_root)
+        };
+        // A leftover row for the destination path (a file that used to be there) must not collide:
+        // the destination did not exist before this move, so such a row is stale.
+        conn.execute(
+            "DELETE FROM files WHERE path = ?1 AND id != ?2 AND root_id = ?3",
+            rusqlite::params![to, id, root_id],
+        )?;
+        conn.execute(
+            "UPDATE files SET path = ?1, name_nfc = ?2, ext = ?3, root_id = ?4, size = ?5, mtime = ?6,
+                    ctime = ?7, volume_id = COALESCE(?8, volume_id), file_id = COALESCE(?9, file_id) WHERE id = ?10",
+            rusqlite::params![
+                to,
+                name,
+                ext,
+                root_id,
+                meta.len() as i64,
+                mtime_nanos(&meta),
+                ctime_nanos(&meta),
+                vol,
+                fid,
+                id
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// Marks an op `done` and moves its database row in one transaction, so a crash in between leaves
+/// the op `in_progress` (which `recover_moves` settles) instead of `done` with a stale row.
+fn finish_op(
+    store: &Store,
+    op_id: i64,
+    state: &str,
+    reason: Option<&str>,
+    from: &str,
+    to: &str,
+    root: Option<&Path>,
+) -> Result<()> {
+    let tx = store.conn().unchecked_transaction()?;
+    set_state(store, op_id, state, reason)?;
+    relocate(store, from, to, root)?;
+    tx.commit()?;
     Ok(())
 }
 
@@ -582,10 +670,9 @@ pub fn apply_moves(
             continue;
         }
         set_state(store, op.id, "in_progress", None)?;
-        match move_file(&op.path, &to, opts.force_copy, rec) {
+        match move_file(&op.path, &to, opts.force_copy, rec, &op.id.to_string()) {
             Ok(()) => {
-                set_state(store, op.id, "done", None)?;
-                relocate(store, &op.path, &to, opts.dest_root.as_deref())?;
+                finish_op(store, op.id, "done", None, &op.path, &to, opts.dest_root.as_deref())?;
                 sum.done += 1;
             }
             Err("source_not_removed") => {
@@ -608,15 +695,26 @@ pub fn apply_moves(
 pub fn recover_moves(store: &mut Store) -> Result<()> {
     for op in ops_in_state(store, None, "move", &["in_progress"])? {
         let to = op.dest.clone().unwrap_or_default();
-        let _ = fs::remove_file(long_path(&temp_path(&to)));
+        let _ = fs::remove_file(long_path(&temp_path(&to, &op.id.to_string())));
         let (src, dst) = (exists(&op.path), exists(&to));
         let size_ok = fs::metadata(long_path(Path::new(&to)))
             .map(|m| m.len() as i64 == op.pre_size)
             .unwrap_or(false);
+        let case_only = key(&op.path) == key(&to) && op.path != to;
         match (src, dst) {
-            (false, true) if size_ok => {
-                set_state(store, op.id, "done", None)?;
-                relocate(store, &op.path, &to, None)?;
+            (false, true) if size_ok => finish_op(store, op.id, "done", None, &op.path, &to, None)?,
+            // Both spellings resolve to one file: look at the name actually stored on disk.
+            (true, true) if case_only && same_file(Path::new(&op.path), Path::new(&to)) => {
+                if actual_name(&to).as_deref()
+                    == Path::new(&to)
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .as_deref()
+                {
+                    finish_op(store, op.id, "done", None, &op.path, &to, None)?;
+                } else {
+                    set_state(store, op.id, "failed", Some("interrupted"))?;
+                }
             }
             (true, false) => set_state(store, op.id, "failed", Some("interrupted"))?,
             (true, true) if same_file(Path::new(&op.path), Path::new(&to)) => {
@@ -637,6 +735,17 @@ pub fn recover_moves(store: &mut Store) -> Result<()> {
         refresh_batch_status(store, b)?;
     }
     Ok(())
+}
+
+/// The name a file really has in its folder (its letter case), if the folder can be listed.
+fn actual_name(path: &str) -> Option<String> {
+    let p = Path::new(path);
+    let want = p.file_name()?.to_string_lossy().to_lowercase();
+    fs::read_dir(long_path(p.parent()?))
+        .ok()?
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .find(|n| n.to_lowercase() == want)
 }
 
 /// Moves a batch's files back. Skips (with a reason, retryable) anything whose destination was
@@ -661,10 +770,15 @@ pub fn undo_moves(store: &mut Store, batch_id: i64, rec: &dyn Recycler, opts: &M
             sum.skipped += 1;
             continue;
         }
-        match move_file(&to, &op.path, opts.force_copy, rec) {
+        match move_file(&to, &op.path, opts.force_copy, rec, &format!("u{}", op.id)) {
             Ok(()) => {
-                set_state(store, op.id, "undone", None)?;
-                relocate(store, &to, &op.path, None)?;
+                finish_op(store, op.id, "undone", None, &to, &op.path, None)?;
+                sum.restored += 1;
+            }
+            Err("source_not_removed") => {
+                // The verified copy is back at the original path; the moved copy could not be
+                // recycled and stays beside it (a duplicate the user can resolve).
+                finish_op(store, op.id, "undone", Some("copy_left"), &to, &op.path, None)?;
                 sum.restored += 1;
             }
             Err(_) => {
@@ -673,14 +787,26 @@ pub fn undo_moves(store: &mut Store, batch_id: i64, rec: &dyn Recycler, opts: &M
             }
         }
     }
-    let left: i64 = store.conn().query_row(
-        "SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state IN ('done','undo_skipped')",
-        [batch_id],
-        |r| r.get(0),
-    )?;
-    store.conn().execute(
-        "UPDATE batches SET status = ?1 WHERE id = ?2",
-        rusqlite::params![if left == 0 { "undone" } else { "partially_undone" }, batch_id],
-    )?;
+    let count = |states: &str| -> Result<i64> {
+        Ok(store.conn().query_row(
+            &format!("SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state IN ({states})"),
+            [batch_id],
+            |r| r.get(0),
+        )?)
+    };
+    // `undone` only when something was really moved back and nothing is left to move back.
+    let status = if count("'done','undo_skipped'")? > 0 {
+        Some("partially_undone")
+    } else if count("'undone'")? > 0 {
+        Some("undone")
+    } else {
+        None
+    };
+    if let Some(st) = status {
+        store.conn().execute(
+            "UPDATE batches SET status = ?1 WHERE id = ?2",
+            rusqlite::params![st, batch_id],
+        )?;
+    }
     Ok(sum)
 }

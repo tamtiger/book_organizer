@@ -1,14 +1,21 @@
 import type {
   ApplyResultDto,
+  AssignDto,
+  AssignResultDto,
   ErrorDto,
   GroupDto,
   HistoryDto,
+  MoveItemDto,
+  MovePlanDto,
   PlanDto,
   ProgressDto,
   ScanResultDto,
   SelectionDto,
   SettingsDto,
   SimilarReportDto,
+  SuggestionFilterDto,
+  SuggestionPageDto,
+  TopicDto,
   UndoResultDto,
 } from "./types";
 
@@ -36,6 +43,18 @@ export interface Api {
   saveSettings(s: SettingsDto): Promise<SettingsDto>;
   /** Opens Explorer with the file selected (only files known to the app). */
   reveal(path: string): Promise<void>;
+  topics(): Promise<TopicDto[]>;
+  applyTemplate(): Promise<TopicDto[]>;
+  addTopic(name: string, parentId: number | null): Promise<TopicDto>;
+  renameTopic(id: number, name: string): Promise<void>;
+  deleteTopic(id: number): Promise<void>;
+  assign(request: AssignDto): Promise<AssignResultDto>;
+  assignFolder(fileId: number, topicId: number | null): Promise<AssignResultDto>;
+  suggestions(filter: SuggestionFilterDto): Promise<SuggestionPageDto>;
+  /** `data:image/png;base64,...` of the first page of a scanned PDF. */
+  thumbnail(fileId: number): Promise<string>;
+  previewMove(destRoot: string, items: MoveItemDto[]): Promise<MovePlanDto>;
+  applyMove(destRoot: string, items: MoveItemDto[]): Promise<ApplyResultDto>;
 }
 
 export function isErrorDto(e: unknown): e is ErrorDto {
@@ -71,6 +90,17 @@ export async function createTauriApi(): Promise<Api> {
     settings: () => invoke("get_settings"),
     saveSettings: (settings) => invoke("save_settings", { settings }),
     reveal: (path) => invoke("reveal", { path }),
+    topics: () => invoke("get_topics"),
+    applyTemplate: () => invoke("apply_template"),
+    addTopic: (name, parentId) => invoke("add_topic", { name, parentId }),
+    renameTopic: (id, name) => invoke("rename_topic", { id, name }),
+    deleteTopic: (id) => invoke("delete_topic", { id }),
+    assign: (request) => invoke("assign", { request }),
+    assignFolder: (fileId, topicId) => invoke("assign_folder", { fileId, topicId }),
+    suggestions: (filter) => invoke("suggestions", { filter }),
+    thumbnail: (fileId) => invoke("thumbnail", { fileId }),
+    previewMove: (destRoot, items) => invoke("preview_move", { destRoot, items }),
+    applyMove: (destRoot, items) => invoke("apply_move", { destRoot, items }),
     pickFolder: async () => {
       const r = await open({ directory: true, multiple: false });
       return typeof r === "string" ? r : null;

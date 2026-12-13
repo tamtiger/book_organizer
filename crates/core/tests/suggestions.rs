@@ -80,7 +80,12 @@ fn counts_total_and_levels_cover_the_whole_filtered_set() {
     );
     assert_eq!(all.items.len(), 3, "một trang");
     let high = e.svc.suggestions(&filter(|f| f.level = Some("high".into()))).unwrap();
-    assert_eq!((high.total, high.items.len(), high.counts.low), (3, 3, 0));
+    assert_eq!(
+        (high.total, high.items.len(), high.counts.low),
+        (3, 3, 3),
+        "các tab luôn đếm đủ mọi mức"
+    );
+    assert_eq!(high.counts.high, 3);
     let scans = e.svc.suggestions(&filter(|f| f.only_scans = true)).unwrap();
     assert_eq!(scans.total, 1);
     assert!(scans.items[0].is_scan && scans.items[0].level == "low" && scans.items[0].topic_id.is_none());
@@ -94,6 +99,12 @@ fn counts_total_and_levels_cover_the_whole_filtered_set() {
         .id;
     let by_topic = e.svc.suggestions(&filter(|f| f.topic_id = Some(lt))).unwrap();
     assert_eq!(by_topic.total, 3);
+    assert_eq!(
+        by_topic.topic_counts.get(&lt),
+        Some(&3),
+        "đếm chủ đề bỏ qua bộ lọc chủ đề"
+    );
+    assert_eq!(all.topic_counts.get(&lt), Some(&3));
 }
 
 #[test]
@@ -190,6 +201,7 @@ fn suggestion_and_topic_dtos_have_stable_json() {
             low: 0,
             assigned: 0,
         },
+        topic_counts: std::collections::BTreeMap::from([(3, 1)]),
         items: vec![SuggestionDto {
             file_id: 7,
             path: "C:\\a.pdf".into(),
@@ -210,7 +222,7 @@ fn suggestion_and_topic_dtos_have_stable_json() {
     assert_eq!(
         serde_json::to_value(&page).unwrap(),
         serde_json::json!({
-            "total": 1, "counts": {"high": 1, "medium": 0, "low": 0, "assigned": 0},
+            "total": 1, "counts": {"high": 1, "medium": 0, "low": 0, "assigned": 0}, "topicCounts": {"3": 1},
             "items": [{"fileId": 7, "path": "C:\\a.pdf", "title": "T", "author": null, "year": 2008, "isScan": true,
                        "topicId": 3, "confidence": 0.9, "level": "high", "assigned": false,
                        "reasons": [{"signal": "subject", "text": "x"}]}]

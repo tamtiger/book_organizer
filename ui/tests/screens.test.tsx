@@ -70,6 +70,17 @@ function fakeApi(
     settings: async () => ({ preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "" }),
     saveSettings: async (s) => s,
     reveal: async () => {},
+    topics: async () => [],
+    applyTemplate: async () => [],
+    addTopic: async (name, parentId) => ({ id: 1, name, parentId, keywords: [], position: 0 }),
+    renameTopic: async () => {},
+    deleteTopic: async () => {},
+    assign: async (r) => ({ assigned: r.fileIds.length, rulesAdded: 0 }),
+    assignFolder: async () => ({ assigned: 0, rulesAdded: 0 }),
+    suggestions: async () => ({ total: 0, counts: { high: 0, medium: 0, low: 0, assigned: 0 }, topicCounts: {}, items: [] }),
+    thumbnail: async () => "data:image/png;base64,AA==",
+    previewMove: async () => ({ ops: [], plannedCount: 0, blockedCount: 0, renamedCount: 0, crossVolumeCount: 0, totalBytes: 0 }),
+    applyMove: async () => ({ batchId: 1, done: 0, skipped: 0, failed: 0, blocked: 0, cancelled: false }),
     ...over,
   };
   return api;

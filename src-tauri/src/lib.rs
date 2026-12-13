@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use bo_core::recycle::WinRecycler;
 use bo_core::service::{
-    ApplyResultDto, ErrorDto, GroupDto, HistoryDto, PlanDto, SelectionDto, Service, SettingsDto, SimilarReportDto,
+    ApplyResultDto, AssignDto, AssignResultDto, ErrorDto, GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto,
+    SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TopicDto,
     UndoResultDto,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -103,6 +104,61 @@ async fn reveal(core: Shared<'_>, path: String) -> Result<(), ErrorDto> {
     blocking(&core, move |c| c.reveal(&path)).await
 }
 
+#[tauri::command]
+async fn get_topics(core: Shared<'_>) -> Result<Vec<TopicDto>, ErrorDto> {
+    blocking(&core, |c| c.topics()).await
+}
+
+#[tauri::command]
+async fn apply_template(core: Shared<'_>) -> Result<Vec<TopicDto>, ErrorDto> {
+    blocking(&core, |c| c.apply_template()).await
+}
+
+#[tauri::command]
+async fn add_topic(core: Shared<'_>, name: String, parent_id: Option<i64>) -> Result<TopicDto, ErrorDto> {
+    blocking(&core, move |c| c.add_topic(&name, parent_id)).await
+}
+
+#[tauri::command]
+async fn rename_topic(core: Shared<'_>, id: i64, name: String) -> Result<(), ErrorDto> {
+    blocking(&core, move |c| c.rename_topic(id, &name)).await
+}
+
+#[tauri::command]
+async fn delete_topic(core: Shared<'_>, id: i64) -> Result<(), ErrorDto> {
+    blocking(&core, move |c| c.delete_topic(id)).await
+}
+
+#[tauri::command]
+async fn assign(core: Shared<'_>, request: AssignDto) -> Result<AssignResultDto, ErrorDto> {
+    blocking(&core, move |c| c.assign(&request)).await
+}
+
+#[tauri::command]
+async fn assign_folder(core: Shared<'_>, file_id: i64, topic_id: Option<i64>) -> Result<AssignResultDto, ErrorDto> {
+    blocking(&core, move |c| c.assign_folder(file_id, topic_id)).await
+}
+
+#[tauri::command]
+async fn suggestions(core: Shared<'_>, filter: SuggestionFilterDto) -> Result<SuggestionPageDto, ErrorDto> {
+    blocking(&core, move |c| c.suggestions(&filter)).await
+}
+
+#[tauri::command]
+async fn thumbnail(core: Shared<'_>, file_id: i64) -> Result<String, ErrorDto> {
+    blocking(&core, move |c| c.thumbnail(file_id)).await
+}
+
+#[tauri::command]
+async fn preview_move(core: Shared<'_>, dest_root: String, items: Vec<MoveItemDto>) -> Result<MovePlanDto, ErrorDto> {
+    blocking(&core, move |c| c.preview_move(&dest_root, &items)).await
+}
+
+#[tauri::command]
+async fn apply_move(core: Shared<'_>, dest_root: String, items: Vec<MoveItemDto>) -> Result<ApplyResultDto, ErrorDto> {
+    blocking(&core, move |c| c.apply_move(&dest_root, &items)).await
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -129,7 +185,18 @@ pub fn run() {
             dismiss_similar,
             get_settings,
             save_settings,
-            reveal
+            reveal,
+            get_topics,
+            apply_template,
+            add_topic,
+            rename_topic,
+            delete_topic,
+            assign,
+            assign_folder,
+            suggestions,
+            thumbnail,
+            preview_move,
+            apply_move
         ])
         .run(tauri::generate_context!())
         .expect("không khởi động được ứng dụng");

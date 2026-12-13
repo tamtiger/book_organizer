@@ -8,8 +8,9 @@ use std::thread::JoinHandle;
 
 use bo_core::control::ScanControl;
 use bo_core::service::{
-    ApplyResultDto, ErrorDto, GroupDto, HistoryDto, PlanDto, ProgressDto, RecoverResultDto, ScanResultDto,
-    SelectionDto, Service, SettingsDto, SimilarReportDto, UndoResultDto,
+    ApplyResultDto, AssignDto, AssignResultDto, ErrorDto, GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto,
+    ProgressDto, RecoverResultDto, ScanResultDto, SelectionDto, Service, SettingsDto, SimilarReportDto,
+    SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
 };
 
 #[derive(Debug, Clone)]
@@ -166,6 +167,58 @@ impl Core {
 
     pub fn reveal(&self, path: &str) -> Result<(), ErrorDto> {
         self.reveal_with(path, explorer_select)
+    }
+
+    pub fn topics(&self) -> Result<Vec<TopicDto>, ErrorDto> {
+        self.service.topics()
+    }
+
+    pub fn apply_template(&self) -> Result<Vec<TopicDto>, ErrorDto> {
+        self.service.apply_template()
+    }
+
+    pub fn add_topic(&self, name: &str, parent_id: Option<i64>) -> Result<TopicDto, ErrorDto> {
+        self.service.add_topic(name, parent_id, &[])
+    }
+
+    pub fn rename_topic(&self, id: i64, name: &str) -> Result<(), ErrorDto> {
+        self.service.rename_topic(id, name)
+    }
+
+    pub fn delete_topic(&self, id: i64) -> Result<(), ErrorDto> {
+        self.service.delete_topic(id)
+    }
+
+    pub fn assign(&self, a: &AssignDto) -> Result<AssignResultDto, ErrorDto> {
+        self.service.assign(a)
+    }
+
+    pub fn assign_folder(&self, file_id: i64, topic_id: Option<i64>) -> Result<AssignResultDto, ErrorDto> {
+        self.service.assign_folder(file_id, topic_id)
+    }
+
+    pub fn suggestions(&self, f: &SuggestionFilterDto) -> Result<SuggestionPageDto, ErrorDto> {
+        self.service.suggestions(f)
+    }
+
+    pub fn thumbnail(&self, file_id: i64) -> Result<String, ErrorDto> {
+        self.service.thumbnail(file_id)
+    }
+
+    pub fn preview_move(&self, dest_root: &str, items: &[MoveItemDto]) -> Result<MovePlanDto, ErrorDto> {
+        self.service.preview_move(dest_root, items)
+    }
+
+    /// Moves files; refused while a scan runs or another write is in progress, like `apply`.
+    pub fn apply_move(&self, dest_root: &str, items: &[MoveItemDto]) -> Result<ApplyResultDto, ErrorDto> {
+        if self.is_scanning() {
+            return Err(ErrorDto::new(
+                "scan_running",
+                "Đang quét: hãy đợi quét xong hoặc hủy trước khi di chuyển.",
+            ));
+        }
+        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
+        self.service.apply_move(dest_root, items, &ScanControl::new())
     }
 
     pub fn history(&self) -> Result<HistoryDto, ErrorDto> {

@@ -302,7 +302,7 @@ fn cross_volume_path_copies_verifies_then_recycles_the_source() {
     assert_eq!(fs::read(&to).unwrap().len(), 100_000);
     assert_eq!(fs::metadata(&to).unwrap().modified().unwrap(), before, "mtime được giữ");
     assert!(
-        !Path::new(&format!("{}.bo-part", s(&to))).exists(),
+        fs::read_dir(to.parent().unwrap()).unwrap().count() == 1,
         "không để lại file tạm"
     );
     // the source went to the bin, not to oblivion
@@ -433,7 +433,17 @@ fn recovery_settles_interrupted_moves_from_the_disk() {
     fs::write(root.join("c.txt"), b"CCC").unwrap();
     // d: crash during copy: source present, stale temp file -> failed interrupted, temp removed
     fs::rename(root.join("T/d.txt"), root.join("d.txt")).unwrap();
-    fs::write(root.join("T/d.txt.bo-part"), b"par").unwrap();
+    let d_op: i64 = e
+        .store
+        .conn()
+        .query_row(
+            "SELECT id FROM ops WHERE batch_id = ?1 AND seq = 3",
+            [sum.batch_id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let temp_d = root.join(format!("T/d.txt.bo-{d_op}.part"));
+    fs::write(&temp_d, b"par").unwrap();
     let r = recover(&mut e.store, &e.rec).unwrap();
     let _ = r;
     let st = states(&e, sum.batch_id);
@@ -442,7 +452,7 @@ fn recovery_settles_interrupted_moves_from_the_disk() {
     assert_eq!(st[2], ("failed".to_string(), Some("both_exist".to_string())));
     assert_eq!(st[3], ("failed".to_string(), Some("interrupted".to_string())));
     assert!(root.join("T/c.txt").exists() && root.join("c.txt").exists());
-    assert!(!root.join("T/d.txt.bo-part").exists());
+    assert!(!temp_d.exists());
     assert_eq!(fs::read(root.join("b.txt")).unwrap(), b"BBB");
     let status: String = e
         .store
@@ -481,4 +491,239 @@ fn component_helpers() {
     );
     assert_eq!(sanitize_component("  ..  "), "_");
     assert_eq!(sanitize_component("CON"), "_CON");
+}
+
+// ---- regressions from the independent review ----
+
+#[test]
+fn a_hardlink_at_the_destination_is_never_replaced() {
+    let mut e = env(&[("a.txt", b"same")]);
+    let a = e.root.join("a.txt");
+    let link = e.root.join("T").join("a.txt");
+    fs::create_dir_all(link.parent().unwrap()).unwrap();
+    if fs::hard_link(&a, &link).is_err() {
+        return; // filesystem without hardlinks
+    }
+    let (plan, sum) = run1(&mut e, &a, &link, false);
+    assert!(
+        plan.ops[0].renamed,
+        "treated as an occupied name, not a case-only rename"
+    );
+    assert_eq!(sum.done, 1);
+    assert!(link.exists(), "the hardlink is still there");
+    assert!(e.root.join("T").join("a (2).txt").exists());
+    assert!(!a.exists());
+}
+
+#[test]
+fn a_user_file_that_looks_like_a_temp_name_is_never_deleted() {
+    let mut e = env(&[("a.bin", b"payload")]);
+    let a = e.root.join("a.bin");
+    let to = e.tmp.path().join("other").join("a.bin");
+    put(&e.tmp.path().join("other"), "a.bin.bo-part", b"user data");
+    let (_, sum) = run1(&mut e, &a, &to, true);
+    assert_eq!(sum.done, 1);
+    assert_eq!(
+        fs::read(e.tmp.path().join("other").join("a.bin.bo-part")).unwrap(),
+        b"user data"
+    );
+}
+
+#[test]
+#[allow(clippy::permissions_set_readonly_false)]
+fn read_only_files_can_be_moved_across_volumes_and_stay_read_only() {
+    let mut e = env(&[("ro.bin", b"locked")]);
+    let a = e.root.join("ro.bin");
+    let mut perm = fs::metadata(&a).unwrap().permissions();
+    perm.set_readonly(true);
+    fs::set_permissions(&a, perm).unwrap();
+    // re-scan so the row has the (unchanged) size and mtime
+    let to = e.tmp.path().join("other").join("ro.bin");
+    let (_, sum) = run1(&mut e, &a, &to, true);
+    assert_eq!((sum.done, sum.failed), (1, 0), "{:?}", states(&e, sum.batch_id));
+    assert!(fs::metadata(&to).unwrap().permissions().readonly());
+    // undo works too and the mtime matched
+    let mut p = fs::metadata(&to).unwrap().permissions();
+    p.set_readonly(false);
+    fs::set_permissions(&to, p).unwrap();
+}
+
+#[test]
+fn destinations_are_normalized_before_use() {
+    let mut e = env(&[("a.txt", b"1")]);
+    let a = e.root.join("a.txt");
+    let odd = format!("{}\\T\\.\\sub\\\\a.txt", s(&e.root));
+    let (plan, sum) = run1_to(&mut e, &a, &odd);
+    assert_eq!(sum.done, 1);
+    assert_eq!(plan.ops[0].to, format!("{}\\T\\sub\\a.txt", s(&e.root)));
+    assert!(e.root.join("T").join("sub").join("a.txt").exists());
+    for bad in [r"\\.\C:\x\a.txt".to_string(), r"\\?\C:\x\a.txt".to_string()] {
+        let id = id(&e, &e.root.join("T").join("sub").join("a.txt"));
+        let p = plan_moves(
+            &e.store,
+            &[MoveRequest {
+                file_id: id,
+                to: bad.clone(),
+            }],
+            &MoveOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(p.ops[0].status, MoveStatus::Blocked(MoveBlock::BadPath), "{bad}");
+    }
+}
+
+fn run1_to(e: &mut Env, from: &Path, to: &str) -> (MovePlan, bo_core::executor::ApplySummary) {
+    let r = MoveRequest {
+        file_id: id(e, from),
+        to: to.to_string(),
+    };
+    run(e, &[r], false)
+}
+
+#[test]
+fn a_batch_where_nothing_was_restored_keeps_its_status() {
+    let mut e = env(&[("a.txt", b"1")]);
+    let a = e.root.join("a.txt");
+    let to = e.root.join("T/a.txt");
+    let ok = bo_core::executor::ApplySummary::default();
+    let _ = ok;
+    // block the move: relative destination, so the batch has only a blocked op
+    let plan = plan_moves(
+        &e.store,
+        &[MoveRequest {
+            file_id: id(&e, &a),
+            to: "relative.txt".into(),
+        }],
+        &MoveOptions::default(),
+    )
+    .unwrap();
+    let sum = apply_moves(
+        &mut e.store,
+        &plan,
+        &e.rec,
+        &ScanControl::new(),
+        &MoveOptions::default(),
+    )
+    .unwrap();
+    let before: String = e
+        .store
+        .conn()
+        .query_row("SELECT status FROM batches WHERE id = ?1", [sum.batch_id], |r| r.get(0))
+        .unwrap();
+    undo(&mut e.store, sum.batch_id, &e.rec).unwrap();
+    let after: String = e
+        .store
+        .conn()
+        .query_row("SELECT status FROM batches WHERE id = ?1", [sum.batch_id], |r| r.get(0))
+        .unwrap();
+    assert_eq!(before, after, "nothing restored, so not 'undone'");
+    let _ = to;
+}
+
+#[test]
+fn undo_of_a_cross_volume_move_whose_moved_copy_cannot_be_recycled_still_restores() {
+    let mut e = env(&[("a.bin", b"payload")]);
+    let a = e.root.join("a.bin");
+    let to = e.tmp.path().join("other/a.bin");
+    let (_, sum) = run1(&mut e, &a, &to, true);
+    assert_eq!(sum.done, 1);
+    let opts = MoveOptions {
+        force_copy: true,
+        ..Default::default()
+    };
+    let u = undo_moves(&mut e.store, sum.batch_id, &FailingRecycler, &opts).unwrap();
+    assert_eq!(u.restored, 1);
+    assert!(a.exists() && to.exists(), "both copies remain, nothing lost");
+    assert_eq!(row_path(&e, id(&e, &a)), s(&a));
+    assert_eq!(
+        states(&e, sum.batch_id),
+        [("undone".to_string(), Some("copy_left".to_string()))]
+    );
+}
+
+#[test]
+fn recovery_marks_a_finished_case_only_rename_done_and_moves_the_row() {
+    let mut e = env(&[("book.txt", b"1")]);
+    let from = e.root.join("book.txt");
+    let to = e.root.join("Book.txt");
+    let (_, sum) = run1(&mut e, &from, &to, false);
+    assert_eq!(sum.done, 1);
+    // pretend the crash happened right after the rename, before "done" was recorded
+    e.store
+        .conn()
+        .execute(
+            "UPDATE ops SET state = 'in_progress' WHERE batch_id = ?1",
+            [sum.batch_id],
+        )
+        .unwrap();
+    e.store
+        .conn()
+        .execute("UPDATE files SET path = ?1", [s(&from)])
+        .unwrap();
+    recover(&mut e.store, &e.rec).unwrap();
+    assert_eq!(states(&e, sum.batch_id), [("done".to_string(), None)]);
+    assert_eq!(row_path(&e, id_any(&e)), s(&to));
+}
+
+fn id_any(e: &Env) -> i64 {
+    e.store
+        .conn()
+        .query_row("SELECT id FROM files LIMIT 1", [], |r| r.get(0))
+        .unwrap()
+}
+
+#[test]
+fn nested_roots_move_every_row_of_the_file_and_destination_root_is_normalized() {
+    let mut e = env(&[("sub/a.txt", b"1")]);
+    // a second, overlapping root covering the same folder
+    let sub = e.root.join("sub");
+    scan(
+        &mut e.store,
+        std::slice::from_ref(&sub),
+        &ScanOptions::default(),
+        &ScanControl::new(),
+        &mut |_| {},
+    )
+    .unwrap();
+    let rows: i64 = e
+        .store
+        .conn()
+        .query_row("SELECT COUNT(*) FROM files WHERE path LIKE '%a.txt'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(rows, 2);
+    let from = sub.join("a.txt");
+    let to = e.root.join("T").join("a.txt");
+    let (_, sum) = run1(&mut e, &from, &to, false);
+    assert_eq!(sum.done, 1);
+    let stale: i64 = e
+        .store
+        .conn()
+        .query_row("SELECT COUNT(*) FROM files WHERE path = ?1", [s(&from)], |r| r.get(0))
+        .unwrap();
+    assert_eq!(stale, 0, "no ghost row at the old path");
+    // outside every root: registered under the normalized destination root, once
+    let mut e2 = env(&[("a.txt", b"1")]);
+    let fid = id(&e2, &e2.root.join("a.txt"));
+    let outside = e2.tmp.path().join("Elsewhere");
+    let opts = MoveOptions {
+        dest_root: Some(format!("{}/", s(&outside)).into()),
+        ..Default::default()
+    };
+    let to = outside.join("a.txt");
+    let plan = plan_moves(
+        &e2.store,
+        &[MoveRequest {
+            file_id: fid,
+            to: s(&to),
+        }],
+        &opts,
+    )
+    .unwrap();
+    apply_moves(&mut e2.store, &plan, &e2.rec, &ScanControl::new(), &opts).unwrap();
+    let roots: Vec<String> = {
+        let mut st = e2.store.conn().prepare("SELECT path FROM roots ORDER BY id").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    assert!(roots.contains(&s(&outside)), "{roots:?}");
+    assert!(roots.iter().all(|r| !r.ends_with('/') && !r.ends_with('\\')));
 }

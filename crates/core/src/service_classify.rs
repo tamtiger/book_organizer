@@ -65,7 +65,10 @@ pub struct LevelCountsDto {
 #[serde(rename_all = "camelCase")]
 pub struct SuggestionPageDto {
     pub total: u64,
+    /// Per level, over the topic and scan filters but ignoring the level filter (for the tabs).
     pub counts: LevelCountsDto,
+    /// Effective topic (assigned or suggested) -> number of files, over the scan filter only.
+    pub topic_counts: std::collections::BTreeMap<i64, u64>,
     pub items: Vec<SuggestionDto>,
 }
 
@@ -401,6 +404,7 @@ impl Service {
             .map_err(sqlite_err)?;
         let limit = if filter.limit == 0 { 100 } else { filter.limit.min(500) };
         let mut counts = LevelCountsDto::default();
+        let mut topic_counts = std::collections::BTreeMap::new();
         let mut total = 0u64;
         let mut items = Vec::new();
         for row in rows {
@@ -453,13 +457,13 @@ impl Service {
                     }
                 }
             };
-            if filter.topic_id.is_some() && dto.topic_id != filter.topic_id {
-                continue;
-            }
             if filter.only_scans && !dto.is_scan {
                 continue;
             }
-            if filter.level.as_deref().is_some_and(|l| l != dto.level) {
+            if let Some(t) = dto.topic_id {
+                *topic_counts.entry(t).or_default() += 1;
+            }
+            if filter.topic_id.is_some() && dto.topic_id != filter.topic_id {
                 continue;
             }
             match dto.level.as_str() {
@@ -468,12 +472,20 @@ impl Service {
                 "medium" => counts.medium += 1,
                 _ => counts.low += 1,
             }
+            if filter.level.as_deref().is_some_and(|l| l != dto.level) {
+                continue;
+            }
             if total >= filter.offset as u64 && items.len() < limit {
                 items.push(dto);
             }
             total += 1;
         }
-        Ok(SuggestionPageDto { total, counts, items })
+        Ok(SuggestionPageDto {
+            total,
+            counts,
+            topic_counts,
+            items,
+        })
     }
 
     /// First-page image of a scanned PDF as a `data:image/png;base64,...` URL, cached beside the DB.
