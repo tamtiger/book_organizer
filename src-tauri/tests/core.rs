@@ -351,3 +351,47 @@ fn apply_move_is_refused_while_scanning_or_busy() {
     e.core.wait_scan();
     assert!(!e.tmp.path().join("Organized").exists());
 }
+
+#[test]
+fn rename_commands_preview_apply_undo_and_guard() {
+    use bo_core::rename::{CaseMode, Rule};
+    use bo_core::service::{RenameRequestDto, SuggestionFilterDto};
+    let e = env();
+    let (emit, _log) = collector();
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    let ids: Vec<i64> = e
+        .core
+        .suggestions(&SuggestionFilterDto {
+            query: Some("u.bin".into()),
+            limit: 10,
+            ..Default::default()
+        })
+        .unwrap()
+        .items
+        .iter()
+        .map(|i| i.file_id)
+        .collect();
+    assert_eq!(ids.len(), 1);
+    let req = RenameRequestDto {
+        file_ids: ids,
+        rules: vec![Rule::Case { mode: CaseMode::Upper }],
+    };
+    assert_eq!(e.core.rename_preview(&req).unwrap().changed_count, 1);
+    let r = e.core.apply_rename(&req).unwrap();
+    assert_eq!(r.done, 1);
+    assert!(e.root.join("U.bin").exists());
+    assert_eq!(e.core.undo(r.batch_id).unwrap().restored, 1);
+    assert!(e.root.join("u.bin").exists());
+    let saved = e.core.save_ruleset("Hoa", &req.rules).unwrap();
+    assert_eq!(e.core.rulesets().unwrap().len(), 1);
+    e.core.delete_ruleset(saved.id).unwrap();
+    assert_eq!(e.core.save_ruleset("x", &[]).unwrap_err().code, "bad_rule");
+
+    let (emit, _log, release, started) = parked();
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    started.recv().unwrap();
+    assert_eq!(e.core.apply_rename(&req).unwrap_err().code, "scan_running");
+    release.send(()).unwrap();
+    e.core.wait_scan();
+}

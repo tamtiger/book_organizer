@@ -6,7 +6,7 @@ v0.3b: đổi tên hàng loạt có xem trước
 
 ## Next task
 
-- `20261214-021607-rename-ui` — Giao diện đổi tên hàng loạt (`planning`)
+Không còn task nào chưa hoàn tất.
 
 ## Members (3 tasks)
 
@@ -14,7 +14,7 @@ v0.3b: đổi tên hàng loạt có xem trước
 |---|---------|-------|------|--------|
 | 1 | `20261214-021605-core-rename-rules` | Bộ quy tắc đổi tên thuần và bộ quy tắc đã lưu | `full` | `completed` |
 | 2 | `20261214-021606-core-rename-apply` | Đổi tên an toàn: hoán đổi, chuỗi phụ thuộc, áp dụng qua journal | `full` | `completed` |
-| 3 | `20261214-021607-rename-ui` | Giao diện đổi tên hàng loạt | `full` | `planning` |
+| 3 | `20261214-021607-rename-ui` | Giao diện đổi tên hàng loạt | `full` | `completed` |
 
 ## Task Overview & Scope
 
@@ -32,6 +32,6 @@ v0.3b: đổi tên hàng loạt có xem trước
 
 ### 3. `20261214-021607-rename-ui` — Giao diện đổi tên hàng loạt
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Giao diện đổi tên hàng loạt
-- **Tiêu chí nghiệm thu:** 1 tiêu chí
+- **Tiêu chí nghiệm thu:** 7 tiêu chí

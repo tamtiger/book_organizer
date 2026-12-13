@@ -49,6 +49,8 @@ pub struct SuggestionFilterDto {
     pub level: Option<String>,
     pub topic_id: Option<i64>,
     pub only_scans: bool,
+    /// Case-insensitive text the file path must contain.
+    pub query: Option<String>,
     pub limit: usize,
     pub offset: usize,
 }
@@ -403,6 +405,11 @@ impl Service {
             })
             .map_err(sqlite_err)?;
         let limit = if filter.limit == 0 { 100 } else { filter.limit.min(500) };
+        let query = filter
+            .query
+            .as_ref()
+            .map(|q| q.trim().to_lowercase())
+            .filter(|q| !q.is_empty());
         let mut counts = LevelCountsDto::default();
         let mut topic_counts = std::collections::BTreeMap::new();
         let mut total = 0u64;
@@ -458,6 +465,9 @@ impl Service {
                 }
             };
             if filter.only_scans && !dto.is_scan {
+                continue;
+            }
+            if query.as_ref().is_some_and(|q| !dto.path.to_lowercase().contains(q)) {
                 continue;
             }
             if let Some(t) = dto.topic_id {

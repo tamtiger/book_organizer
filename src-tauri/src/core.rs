@@ -9,8 +9,8 @@ use std::thread::JoinHandle;
 use bo_core::control::ScanControl;
 use bo_core::service::{
     ApplyResultDto, AssignDto, AssignResultDto, ErrorDto, GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto,
-    ProgressDto, RecoverResultDto, ScanResultDto, SelectionDto, Service, SettingsDto, SimilarReportDto,
-    SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
+    ProgressDto, RecoverResultDto, RenamePlanDto, RenameRequestDto, RulesetDto, ScanResultDto, SelectionDto, Service,
+    SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
 };
 
 #[derive(Debug, Clone)]
@@ -219,6 +219,34 @@ impl Core {
         }
         let _w = self.writer.try_lock().map_err(|_| busy_err())?;
         self.service.apply_move(dest_root, items, &ScanControl::new())
+    }
+
+    pub fn rename_preview(&self, req: &RenameRequestDto) -> Result<RenamePlanDto, ErrorDto> {
+        self.service.rename_preview(req)
+    }
+
+    /// Renames files; refused while a scan runs or another write is in progress, like `apply`.
+    pub fn apply_rename(&self, req: &RenameRequestDto) -> Result<ApplyResultDto, ErrorDto> {
+        if self.is_scanning() {
+            return Err(ErrorDto::new(
+                "scan_running",
+                "Đang quét: hãy đợi quét xong hoặc hủy trước khi đổi tên.",
+            ));
+        }
+        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
+        self.service.apply_rename(req, &ScanControl::new())
+    }
+
+    pub fn rulesets(&self) -> Result<Vec<RulesetDto>, ErrorDto> {
+        self.service.rulesets()
+    }
+
+    pub fn save_ruleset(&self, name: &str, rules: &[bo_core::rename::Rule]) -> Result<RulesetDto, ErrorDto> {
+        self.service.save_ruleset(name, rules)
+    }
+
+    pub fn delete_ruleset(&self, id: i64) -> Result<(), ErrorDto> {
+        self.service.delete_ruleset(id)
     }
 
     pub fn history(&self) -> Result<HistoryDto, ErrorDto> {

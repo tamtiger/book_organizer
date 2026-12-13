@@ -2,7 +2,7 @@
 // looked at without the Tauri shell. It is never used inside the desktop app.
 
 import type { Api, ScanHandlers } from "./api";
-import type { BatchDto, GroupDto, PlanDto, SelectionDto, SettingsDto, SimilarGroupDto, SuggestionDto, TopicDto } from "./types";
+import type { BatchDto, GroupDto, PlanDto, SelectionDto, SettingsDto, RulesetDto, SimilarGroupDto, SuggestionDto, TopicDto } from "./types";
 
 const MB = 1024 * 1024;
 
@@ -68,6 +68,7 @@ export function createMockApi(): Api {
   let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "" };
   const batches: BatchDto[] = [];
   let topics: TopicDto[] = [];
+  let rulesets: RulesetDto[] = [];
   let nextTopic = 1;
   const files: SuggestionDto[] = [
     ["Clean Code", "Robert Martin", 2008, "high", "Lập trình"],
@@ -214,6 +215,30 @@ export function createMockApi(): Api {
         return { fileId: i.fileId, from: f?.path ?? "", to: `${destRoot}\\${topics.find((t) => t.id === i.topicId)?.name ?? ""}\\${name}`, size: 1024, renamed: false, crossVolume: false, status: "planned" as const, reason: null };
       });
       return { ops, plannedCount: ops.length, blockedCount: 0, renamedCount: 0, crossVolumeCount: 0, totalBytes: ops.length * 1024 };
+    },
+    async renamePreview(r) {
+      const rows = r.fileIds.map((id) => {
+        const f = files.find((x) => x.fileId === id);
+        const old = f ? f.path.slice(f.path.lastIndexOf("\\") + 1) : "";
+        return { fileId: id, path: f?.path ?? "", oldName: old, newName: old.toUpperCase(), status: "changed" as const, reason: null, suffixed: false };
+      });
+      return { rows, changedCount: rows.length, unchangedCount: 0, missingCount: 0, blockedCount: 0, suffixedCount: 0 };
+    },
+    async applyRename(r) {
+      const id = batches.length + 1;
+      batches.unshift({ id, createdAtSecs: Math.floor(Date.now() / 1000), status: "done", kind: "move", total: r.fileIds.length, counts: { done: r.fileIds.length } });
+      return { batchId: id, done: r.fileIds.length, skipped: 0, failed: 0, blocked: 0, cancelled: false };
+    },
+    async rulesets() {
+      return rulesets;
+    },
+    async saveRuleset(name, rules) {
+      const s = { id: rulesets.length + 1, name, rules };
+      rulesets = [...rulesets, s];
+      return s;
+    },
+    async deleteRuleset(id) {
+      rulesets = rulesets.filter((x) => x.id !== id);
     },
     async applyMove(_destRoot, items) {
       const id = batches.length + 1;

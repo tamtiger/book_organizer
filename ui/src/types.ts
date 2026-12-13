@@ -162,6 +162,7 @@ export interface SuggestionFilterDto {
   level?: SuggestionLevel | null;
   topicId?: number | null;
   onlyScans?: boolean;
+  query?: string | null;
   limit?: number;
   offset?: number;
 }
@@ -215,4 +216,43 @@ export interface MovePlanDto {
   renamedCount: number;
   crossVolumeCount: number;
   totalBytes: number;
+}
+
+export type CaseMode = "lower" | "upper" | "title" | "sentence";
+
+export type RenameRule =
+  | { type: "cleanup"; underscores_to_spaces: boolean; strip_copy_markers: boolean; strip_brackets: boolean; collapse_spaces: boolean; trim: boolean }
+  | { type: "case"; mode: CaseMode }
+  | { type: "find_replace"; find: string; replace: string; regex: boolean; case_sensitive: boolean }
+  | { type: "template"; pattern: string }
+  | { type: "numbering"; start: number; step: number; width: number; position: "prefix" | "suffix"; separator: string };
+
+export interface RenameRequestDto {
+  fileIds: number[];
+  rules: RenameRule[];
+}
+
+export interface RenameRowDto {
+  fileId: number;
+  path: string;
+  oldName: string;
+  newName: string;
+  status: "changed" | "unchanged" | "missing_data" | "blocked";
+  reason: string | null;
+  suffixed: boolean;
+}
+
+export interface RenamePlanDto {
+  rows: RenameRowDto[];
+  changedCount: number;
+  unchangedCount: number;
+  missingCount: number;
+  blockedCount: number;
+  suffixedCount: number;
+}
+
+export interface RulesetDto {
+  id: number;
+  name: string;
+  rules: RenameRule[];
 }

@@ -5,6 +5,7 @@ import { GroupsScreen } from "./screens/GroupsScreen";
 import { HistoryScreen } from "./screens/HistoryScreen";
 import { OrganizeScreen } from "./screens/OrganizeScreen";
 import { PlanScreen } from "./screens/PlanScreen";
+import { RenameScreen } from "./screens/RenameScreen";
 import { ScanScreen } from "./screens/ScanScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { SimilarScreen } from "./screens/SimilarScreen";
@@ -12,7 +13,7 @@ import { defaultSelection, toggle, type Selection } from "./selection";
 import { S } from "./strings";
 import type { GroupDto } from "./types";
 
-type Screen = "scan" | "groups" | "organize" | "similar" | "plan" | "history" | "settings";
+type Screen = "scan" | "groups" | "organize" | "rename" | "similar" | "plan" | "history" | "settings";
 
 export function App({ api }: { api: Api }) {
   const [screen, setScreen] = useState<Screen>("scan");
@@ -40,6 +41,7 @@ export function App({ api }: { api: Api }) {
     ["scan", S.nav.scan],
     ["groups", S.nav.groups],
     ["organize", S.nav.organize],
+    ["rename", S.nav.rename],
     ["similar", S.nav.similar],
     ["plan", S.nav.plan],
     ["history", S.nav.history],
@@ -86,6 +88,7 @@ export function App({ api }: { api: Api }) {
           />
         )}
         {screen === "organize" && <OrganizeScreen api={api} onError={fail} />}
+        {screen === "rename" && <RenameScreen api={api} onError={fail} />}
         {screen === "similar" && <SimilarScreen api={api} onError={fail} />}
         {screen === "plan" && (
           <PlanScreen

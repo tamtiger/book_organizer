@@ -81,6 +81,11 @@ function fakeApi(
     thumbnail: async () => "data:image/png;base64,AA==",
     previewMove: async () => ({ ops: [], plannedCount: 0, blockedCount: 0, renamedCount: 0, crossVolumeCount: 0, totalBytes: 0 }),
     applyMove: async () => ({ batchId: 1, done: 0, skipped: 0, failed: 0, blocked: 0, cancelled: false }),
+    renamePreview: async () => ({ rows: [], changedCount: 0, unchangedCount: 0, missingCount: 0, blockedCount: 0, suffixedCount: 0 }),
+    applyRename: async () => ({ batchId: 1, done: 0, skipped: 0, failed: 0, blocked: 0, cancelled: false }),
+    rulesets: async () => [],
+    saveRuleset: async (name, rules) => ({ id: 1, name, rules }),
+    deleteRuleset: async () => {},
     ...over,
   };
   return api;

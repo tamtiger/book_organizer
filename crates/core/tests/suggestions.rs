@@ -271,3 +271,31 @@ fn threshold_settings_move_suggestions_between_levels() {
         assert_eq!(e.svc.save_settings(&s).unwrap_err().code, "bad_settings", "{hi} {lo}");
     }
 }
+
+#[test]
+fn text_query_filters_by_path_and_updates_counts() {
+    let e = env();
+    library(&e);
+    scan(&e);
+    let r = e
+        .svc
+        .suggestions(&filter(|f| f.query = Some("  KINH ".into())))
+        .unwrap();
+    assert_eq!((r.total, r.counts.medium), (2, 2), "chỉ hai file trong thư mục Kinh tế");
+    assert!(r.items.iter().all(|i| i.path.to_lowercase().contains("kinh")));
+    assert_eq!(
+        e.svc
+            .suggestions(&filter(|f| f.query = Some("   ".into())))
+            .unwrap()
+            .total,
+        8,
+        "chuỗi rỗng là không lọc"
+    );
+    assert_eq!(
+        e.svc
+            .suggestions(&filter(|f| f.query = Some("zzzz-none".into())))
+            .unwrap()
+            .total,
+        0
+    );
+}

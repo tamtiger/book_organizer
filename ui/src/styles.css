@@ -57,3 +57,6 @@ fieldset label { display: flex; gap: 12px; align-items: center; margin: 6px 0; }
 .bar { flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
 .move-panel { margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
 .blocked { color: #991b1b; }
+.file-list { list-style: none; padding: 0; max-height: 240px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 10px; }
+.rules { padding-left: 20px; } .rules .card { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; background: #f8fafc; }
+.rules label { display: inline-flex; gap: 6px; align-items: center; margin-right: 12px; }

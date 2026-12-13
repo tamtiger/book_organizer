@@ -8,8 +8,8 @@ use std::sync::Arc;
 use bo_core::recycle::WinRecycler;
 use bo_core::service::{
     ApplyResultDto, AssignDto, AssignResultDto, ErrorDto, GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto,
-    SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TopicDto,
-    UndoResultDto,
+    RenamePlanDto, RenameRequestDto, RulesetDto, SelectionDto, Service, SettingsDto, SimilarReportDto,
+    SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -159,6 +159,35 @@ async fn apply_move(core: Shared<'_>, dest_root: String, items: Vec<MoveItemDto>
     blocking(&core, move |c| c.apply_move(&dest_root, &items)).await
 }
 
+#[tauri::command]
+async fn rename_preview(core: Shared<'_>, request: RenameRequestDto) -> Result<RenamePlanDto, ErrorDto> {
+    blocking(&core, move |c| c.rename_preview(&request)).await
+}
+
+#[tauri::command]
+async fn apply_rename(core: Shared<'_>, request: RenameRequestDto) -> Result<ApplyResultDto, ErrorDto> {
+    blocking(&core, move |c| c.apply_rename(&request)).await
+}
+
+#[tauri::command]
+async fn get_rulesets(core: Shared<'_>) -> Result<Vec<RulesetDto>, ErrorDto> {
+    blocking(&core, |c| c.rulesets()).await
+}
+
+#[tauri::command]
+async fn save_ruleset(
+    core: Shared<'_>,
+    name: String,
+    rules: Vec<bo_core::rename::Rule>,
+) -> Result<RulesetDto, ErrorDto> {
+    blocking(&core, move |c| c.save_ruleset(&name, &rules)).await
+}
+
+#[tauri::command]
+async fn delete_ruleset(core: Shared<'_>, id: i64) -> Result<(), ErrorDto> {
+    blocking(&core, move |c| c.delete_ruleset(id)).await
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -196,7 +225,12 @@ pub fn run() {
             suggestions,
             thumbnail,
             preview_move,
-            apply_move
+            apply_move,
+            rename_preview,
+            apply_rename,
+            get_rulesets,
+            save_ruleset,
+            delete_ruleset
         ])
         .run(tauri::generate_context!())
         .expect("không khởi động được ứng dụng");

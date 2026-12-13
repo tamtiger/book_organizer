@@ -1,0 +1,218 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { App } from "../src/App";
+import type { Api } from "../src/api";
+import type { RenamePlanDto, RenameRow, SuggestionDto } from "./rename-types";
+import type { RenameRequestDto } from "../src/types";
+import { makeApi } from "./fakes";
+
+const file = (id: number, name: string): SuggestionDto => ({
+  fileId: id,
+  path: `D:\\Sach\\${name}`,
+  title: name,
+  author: null,
+  year: null,
+  isScan: false,
+  topicId: null,
+  confidence: 0,
+  level: "low",
+  assigned: false,
+  reasons: [],
+});
+
+const FILES = [file(1, "a_b.pdf"), file(2, "c_d.pdf"), file(3, "e.pdf")];
+
+const row = (id: number, o: string, n: string, over: Partial<RenameRow> = {}): RenameRow => ({
+  fileId: id,
+  path: `D:\\Sach\\${o}`,
+  oldName: o,
+  newName: n,
+  status: "changed",
+  reason: null,
+  suffixed: false,
+  ...over,
+});
+
+function plan(rows: RenameRow[]): RenamePlanDto {
+  const n = (s: string) => rows.filter((r) => r.status === s).length;
+  return {
+    rows,
+    changedCount: n("changed"),
+    unchangedCount: n("unchanged"),
+    missingCount: n("missing_data"),
+    blockedCount: n("blocked"),
+    suffixedCount: rows.filter((r) => r.suffixed).length,
+  };
+}
+
+async function open(over: Partial<Api> = {}, first = "D:\\Sach\\a_b.pdf") {
+  const api = makeApi({
+    suggestions: async () => ({ total: 3, counts: { high: 0, medium: 0, low: 3, assigned: 0 }, topicCounts: {}, items: FILES }),
+    ...over,
+  });
+  const user = userEvent.setup();
+  render(<App api={api} />);
+  await user.click(screen.getByRole("button", { name: "Đổi tên" }));
+  await screen.findByText(first);
+  return { api, user };
+}
+
+describe("Đổi tên hàng loạt", () => {
+  it("searches by path through the API and selects files", async () => {
+    const suggestions = vi.fn(async () => ({ total: 3, counts: { high: 0, medium: 0, low: 3, assigned: 0 }, topicCounts: {}, items: FILES }));
+    const { user } = await open({ suggestions });
+    await user.type(screen.getByLabelText("Tìm theo đường dẫn hoặc tên"), "pdf");
+    await waitFor(() => expect(suggestions).toHaveBeenLastCalledWith(expect.objectContaining({ query: "pdf" })));
+    await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
+    expect(screen.getByText("Đã chọn 1 file")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Chọn tất cả 3 file" }));
+    expect(await screen.findByText("Đã chọn 3 file")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Bỏ chọn" }));
+    expect(screen.getByText("Đã chọn 0 file")).toBeInTheDocument();
+  });
+
+  it("selects all pages of the filter, not only the loaded ones", async () => {
+    const all = [1, 2, 3, 4].map((i) => file(i, `f${i}.pdf`));
+    const suggestions = vi.fn(async (f: { offset?: number; limit?: number }) => ({
+      total: 4,
+      counts: { high: 0, medium: 0, low: 4, assigned: 0 },
+      topicCounts: {},
+      items: all.slice(f.offset ?? 0).slice(0, f.limit === 500 ? 2 : 1),
+    }));
+    const { user } = await open({ suggestions }, "D:\\Sach\\f1.pdf");
+    await user.click(await screen.findByRole("button", { name: "Chọn tất cả 4 file" }));
+    expect(await screen.findByText("Đã chọn 4 file")).toBeInTheDocument();
+  });
+
+  it("builds rules, previews live and shows every status", async () => {
+    const renamePreview = vi.fn(async () =>
+      plan([
+        row(1, "a_b.pdf", "A B.pdf"),
+        row(2, "c_d.pdf", "c_d.pdf", { status: "unchanged" }),
+        row(3, "e.pdf", "e.pdf", { status: "missing_data", reason: "title" }),
+        row(4, "x.pdf", "x.pdf", { status: "blocked", reason: "path_too_long" }),
+        row(5, "same.pdf", "same (2).pdf", { suffixed: true }),
+      ]),
+    );
+    const { user } = await open({ renamePreview });
+    expect(renamePreview).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
+    await user.click(screen.getByRole("button", { name: "Mẫu chuẩn: Tên sách - Tác giả (năm)" }));
+    expect(await screen.findByText("A B.pdf")).toBeInTheDocument();
+    expect(renamePreview).toHaveBeenLastCalledWith({ fileIds: [1], rules: [{ type: "template", pattern: "{title}[ - {author}][ ({year})]" }] });
+    expect(screen.getByText("2 sẽ đổi tên; 1 không đổi; 1 thiếu dữ liệu; 1 bị chặn; 1 thêm hậu tố vì trùng.")).toBeInTheDocument();
+    expect(screen.getByText(/Thiếu dữ liệu \(thiếu: title\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Bị chặn \(Đường dẫn dài quá 259 ký tự\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Đổi tên \(thêm hậu tố vì trùng\)/)).toBeInTheDocument();
+  });
+
+  it("adds, reorders and removes rules", async () => {
+    const renamePreview = vi.fn(async (_r: RenameRequestDto) => plan([]));
+    const { user } = await open({ renamePreview });
+    await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
+    await user.click(screen.getByRole("button", { name: "+ Làm sạch" }));
+    await user.click(screen.getByRole("button", { name: "+ Hoa/thường" }));
+    await user.click(screen.getByRole("button", { name: "+ Đánh số" }));
+    await waitFor(() => expect(renamePreview).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: "Lên 3" }));
+    await waitFor(() => {
+      const last = renamePreview.mock.calls.at(-1)?.[0] as unknown as { rules: { type: string }[] };
+      expect(last.rules.map((r) => r.type)).toEqual(["cleanup", "numbering", "case"]);
+    });
+    await user.click(screen.getByRole("button", { name: "Xóa quy tắc 1" }));
+    await waitFor(() => {
+      const last = renamePreview.mock.calls.at(-1)?.[0] as unknown as { rules: { type: string }[] };
+      expect(last.rules.map((r) => r.type)).toEqual(["numbering", "case"]);
+    });
+  });
+
+  it("edits find/replace with regex and case options", async () => {
+    const renamePreview = vi.fn(async (_r: RenameRequestDto) => plan([]));
+    const { user } = await open({ renamePreview });
+    await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
+    await user.click(screen.getByRole("button", { name: "+ Tìm và thay" }));
+    await user.type(screen.getByLabelText("Tìm"), "a+");
+    await user.type(screen.getByLabelText("Thay bằng"), "x");
+    await user.click(screen.getByLabelText("Biểu thức chính quy"));
+    await user.click(screen.getByLabelText("Phân biệt hoa thường"));
+    await waitFor(() => {
+      const last = renamePreview.mock.calls.at(-1)?.[0] as unknown as { rules: unknown[] };
+      expect(last.rules).toEqual([{ type: "find_replace", find: "a+", replace: "x", regex: true, case_sensitive: true }]);
+    });
+  });
+
+  it("shows a backend rule error in Vietnamese and no table", async () => {
+    const renamePreview = vi.fn(async () => {
+      throw { code: "bad_rule", message: "Quy tắc 1: Trường “{nope}” không tồn tại." };
+    });
+    const { user } = await open({ renamePreview });
+    await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
+    await user.click(screen.getByRole("button", { name: "+ Mẫu từ metadata" }));
+    expect(await screen.findByText(/Quy tắc 1: Trường “\{nope\}” không tồn tại/)).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  async function toPreview(over: Partial<Api> = {}) {
+    const ctx = await open({
+      renamePreview: async () => plan([row(1, "a_b.pdf", "A B.pdf"), row(2, "c_d.pdf", "C D.pdf"), row(3, "e.pdf", "e.pdf", { status: "unchanged" })]),
+      ...over,
+    });
+    await ctx.user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
+    await ctx.user.click(screen.getByRole("button", { name: "+ Hoa/thường" }));
+    await screen.findByText("A B.pdf");
+    return ctx;
+  }
+
+  it("applies only after confirmation and only the rows that are ticked", async () => {
+    const applyRename = vi.fn(async () => ({ batchId: 9, done: 1, skipped: 0, failed: 0, blocked: 0, cancelled: false }));
+    const undo = vi.fn(async (id: number) => ({ batchId: id, restored: 1, skipped: 0 }));
+    const { user } = await toPreview({ applyRename, undo });
+    await user.click(screen.getByRole("checkbox", { name: "Dùng c_d.pdf" }));
+    await user.click(screen.getByRole("button", { name: "Áp dụng đổi tên" }));
+    expect(applyRename).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toHaveTextContent("Đổi tên thật 1 file?");
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
+    expect(applyRename).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Áp dụng đổi tên" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đổi tên" }));
+    expect(applyRename).toHaveBeenCalledWith({ fileIds: [1], rules: [{ type: "case", mode: "title" }] });
+    expect(await screen.findByText("Đã đổi tên 1, bỏ qua 0, lỗi 0, bị chặn 0.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hoàn tác lô này" }));
+    expect(undo).toHaveBeenCalledWith(9);
+    expect(await screen.findByText("Đã trả tên cũ cho 1 file, bỏ qua 0.")).toBeInTheDocument();
+  });
+
+  it("cannot apply when every row is unticked or nothing changes", async () => {
+    const { user } = await toPreview();
+    await user.click(screen.getByRole("checkbox", { name: "Dùng a_b.pdf" }));
+    await user.click(screen.getByRole("checkbox", { name: "Dùng c_d.pdf" }));
+    expect(screen.getByRole("button", { name: "Áp dụng đổi tên" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Dùng e.pdf" })).toBeDisabled();
+  });
+
+  it("saves, loads and deletes rule sets", async () => {
+    const saved = { id: 4, name: "Chuẩn", rules: [{ type: "case", mode: "upper" }] } as const;
+    const saveRuleset = vi.fn(async (name: string, rules: unknown[]) => ({ id: 5, name, rules: rules as never }));
+    const deleteRuleset = vi.fn(async () => {});
+    const renamePreview = vi.fn(async (_r: RenameRequestDto) => plan([]));
+    const { user } = await open({ rulesets: async () => [saved as never], saveRuleset, deleteRuleset, renamePreview });
+    await screen.findByText("Chuẩn");
+    await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
+    await user.click(screen.getByRole("button", { name: "Nạp Chuẩn" }));
+    await waitFor(() => expect(renamePreview).toHaveBeenLastCalledWith({ fileIds: [1], rules: [{ type: "case", mode: "upper" }] }));
+    // empty name is refused in Vietnamese without calling the backend
+    await user.click(screen.getByRole("button", { name: "Lưu bộ quy tắc" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Hãy nhập tên cho bộ quy tắc.");
+    expect(saveRuleset).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText("Tên bộ quy tắc"), "Mới");
+    await user.click(screen.getByRole("button", { name: "Lưu bộ quy tắc" }));
+    expect(saveRuleset).toHaveBeenCalledWith("Mới", [{ type: "case", mode: "upper" }]);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await user.click(screen.getByRole("button", { name: "Xóa bộ Chuẩn" }));
+    expect(deleteRuleset).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Xóa bộ Chuẩn" }));
+    await waitFor(() => expect(deleteRuleset).toHaveBeenCalledWith(4));
+    confirm.mockRestore();
+  });
+});

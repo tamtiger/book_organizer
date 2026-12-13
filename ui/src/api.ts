@@ -8,6 +8,9 @@ import type {
   MoveItemDto,
   MovePlanDto,
   PlanDto,
+  RenamePlanDto,
+  RenameRequestDto,
+  RulesetDto,
   ProgressDto,
   ScanResultDto,
   SelectionDto,
@@ -55,6 +58,11 @@ export interface Api {
   thumbnail(fileId: number): Promise<string>;
   previewMove(destRoot: string, items: MoveItemDto[]): Promise<MovePlanDto>;
   applyMove(destRoot: string, items: MoveItemDto[]): Promise<ApplyResultDto>;
+  renamePreview(request: RenameRequestDto): Promise<RenamePlanDto>;
+  applyRename(request: RenameRequestDto): Promise<ApplyResultDto>;
+  rulesets(): Promise<RulesetDto[]>;
+  saveRuleset(name: string, rules: RenameRequestDto["rules"]): Promise<RulesetDto>;
+  deleteRuleset(id: number): Promise<void>;
 }
 
 export function isErrorDto(e: unknown): e is ErrorDto {
@@ -101,6 +109,11 @@ export async function createTauriApi(): Promise<Api> {
     thumbnail: (fileId) => invoke("thumbnail", { fileId }),
     previewMove: (destRoot, items) => invoke("preview_move", { destRoot, items }),
     applyMove: (destRoot, items) => invoke("apply_move", { destRoot, items }),
+    renamePreview: (request) => invoke("rename_preview", { request }),
+    applyRename: (request) => invoke("apply_rename", { request }),
+    rulesets: () => invoke("get_rulesets"),
+    saveRuleset: (name, rules) => invoke("save_ruleset", { name, rules }),
+    deleteRuleset: (id) => invoke("delete_ruleset", { id }),
     pickFolder: async () => {
       const r = await open({ directory: true, multiple: false });
       return typeof r === "string" ? r : null;

@@ -4,37 +4,283 @@
   "id": "20261214-021607-rename-ui",
   "title": "Giao diện đổi tên hàng loạt",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Giao diện đổi tên hàng loạt",
   "nonGoals": [],
   "epicId": "20261214-021604-v03b-rename",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Giao diện đổi tên hàng loạt",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Lệnh Tauri `rename_preview`, `apply_rename`, `get_rulesets`, `save_ruleset`, `delete_ruleset`; `apply_rename` bị từ chối khi đang quét (`scan_running`) hoặc bận như `apply`; bộ lọc `query` của đề xuất lọc theo chuỗi con (không phân biệt hoa thường) của đường dẫn và có test.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Màn hình Đổi tên: chọn file bằng ô tìm theo đường dẫn, danh sách phân trang có hộp chọn, chọn tất cả theo bộ lọc (duyệt hết các trang) và bỏ chọn; cho biết số file đã chọn.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Trình soạn quy tắc: thêm, xóa, đổi thứ tự các quy tắc làm sạch, hoa thường, tìm/thay (có tùy chọn regex và phân biệt hoa thường), mẫu từ metadata, đánh số; nút “Mẫu chuẩn” thêm mẫu `{title}[ - {author}][ ({year})]`; lỗi quy tắc từ backend (`bad_rule`) hiện ngay bằng tiếng Việt.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Xem trước trước → sau tự cập nhật khi đổi file chọn hoặc quy tắc: bảng tên cũ, tên mới, trạng thái (đổi, không đổi, thiếu dữ liệu kèm trường thiếu, bị chặn kèm lý do, đổi vì trùng); tổng số liệu; mỗi dòng có hộp chọn để bỏ khỏi lần áp dụng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Áp dụng cần hộp xác nhận nêu số file, chỉ gửi các dòng được chọn và có trạng thái đổi; sau khi áp dụng hiện kết quả và nút Hoàn tác lô; không gọi `apply_rename` trước khi xác nhận hoặc khi không có dòng nào đổi.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Bộ quy tắc đã lưu: lưu theo tên (ghi đè cùng tên), nạp lại vào trình soạn, xóa có xác nhận; lỗi tên trống hiện tiếng Việt.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "Toàn bộ test Rust và giao diện, tsc, build UI, rustfmt và clippy đều sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1",
+        "ev-check-4-1",
+        "ev-check-5-1",
+        "ev-check-6-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Test giao diện màn hình Đổi tên (ac-2..ac-6)",
+      "command": "npx vitest run tests/rename.test.tsx",
+      "cwd": "ui",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
+      "criterionIds": [
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-2",
+      "description": "Test tầng Core Tauri và lọc query (ac-1)",
+      "scope": "focused",
+      "required": true,
       "criterionIds": [
         "ac-1"
       ],
       "inputs": [
-        "**"
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_app --test core"
+    },
+    {
+      "id": "check-3",
+      "description": "rustfmt (ac-7)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-4",
+      "description": "Build giao diện (ac-7)",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
       ]
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test giao diện (ac-7)",
+      "command": "npm test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-6",
+      "description": "Toàn bộ test workspace (ac-7)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T02:28:12.620+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npx vitest run tests/rename.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7767b2d94466bdc7313290a2d3a2adb0c85cbc6444c53ce43c7797e961f4d301",
+      "durationMs": 8281
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T02:28:15.941+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app --test core — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "09331c3b0ecbf10474fc2834b42377ab6a96df2ab6ed3e7afa316e71defecdb8",
+      "durationMs": 1025
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T02:28:18.264+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e77fa83fed5c1cf1437655887c42666a0eede35938dc33cf969fe064f8c325f7",
+      "durationMs": 313
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T02:28:21.715+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "5f162d2df5b5d02239222f7a2ee71fac335ed565020f404147d73bc574ac6e04",
+      "durationMs": 1023
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T02:28:33.655+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e0a8275cd34d895622701ed433f8c094713ab5e2ca4a731c699f9decfdb618d7",
+      "durationMs": 9126
+    },
+    {
+      "id": "ev-check-6-1",
+      "checkId": "check-6",
+      "recordedAt": "2026-12-14T02:29:00.020+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "02aa8d76e15a497d6a967324a3f2aea71092c5e71a928b2062480ad660b96630",
+      "durationMs": 23136
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-14T02:16:07.307+07:00",
-  "updatedAt": "2026-12-14T02:16:07.307+07:00"
+  "updatedAt": "2026-12-14T02:29:23.640+07:00",
+  "decisions": [
+    {
+      "id": "d-live-preview",
+      "text": "Xem trước gọi lại backend mỗi khi đổi quy tắc hoặc file chọn, có trì hoãn 300 ms",
+      "rationale": "Kết quả luôn khớp thực tế (xung đột, hậu tố, độ dài) mà không nhân đôi logic ở giao diện"
+    },
+    {
+      "id": "d-text-filter",
+      "text": "Chọn file bằng ô tìm theo đường dẫn thay vì cây thư mục",
+      "rationale": "Đủ cho 'theo thư mục hoặc theo tên' của FR-21 với chi phí thấp; chọn tay vẫn có"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Giao diện chưa xem bằng mắt trong cửa sổ Tauri thật; xem trước tối đa 500 dòng hiển thị; chọn file bằng ô tìm đường dẫn chứ chưa có cây thư mục; xóa bộ quy tắc dùng window.confirm",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T02:29:23.640+07:00"
 }

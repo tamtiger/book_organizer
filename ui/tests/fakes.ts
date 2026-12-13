@@ -78,6 +78,11 @@ export function makeApi(over: Partial<Api> = {}): Api & { calls: Record<string, 
     suggestions: rec("suggestions", async () => ({ total: 0, counts: { high: 0, medium: 0, low: 0, assigned: 0 }, topicCounts: {}, items: [] })),
     thumbnail: rec("thumbnail", async () => "data:image/png;base64,AA=="),
     previewMove: rec("previewMove", async () => ({ ops: [], plannedCount: 0, blockedCount: 0, renamedCount: 0, crossVolumeCount: 0, totalBytes: 0 })),
+    renamePreview: rec("renamePreview", async () => ({ rows: [], changedCount: 0, unchangedCount: 0, missingCount: 0, blockedCount: 0, suffixedCount: 0 })),
+    applyRename: rec("applyRename", async () => ({ batchId: 1, done: 0, skipped: 0, failed: 0, blocked: 0, cancelled: false })),
+    rulesets: rec("rulesets", async () => []),
+    saveRuleset: rec("saveRuleset", async (name: string, rules: unknown[]) => ({ id: 1, name, rules: rules as never })),
+    deleteRuleset: rec("deleteRuleset", async () => {}),
     applyMove: rec("applyMove", async () => ({ batchId: 1, done: 0, skipped: 0, failed: 0, blocked: 0, cancelled: false })),
   };
   return Object.assign(base, over, { calls });
