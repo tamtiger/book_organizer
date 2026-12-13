@@ -53,6 +53,7 @@ export function GroupsScreen({ groups, selection, needsRescan, onToggle, onToPla
                           <span>{S.groups.mark}</span>
                         </label>
                         <code>{m.path}</code>
+                        {m.ext && <span className="badge ext">{m.ext.toUpperCase()}</span>}
                         {i === g.keepIndex && !marked && <span className="badge">{S.groups.keep}</span>}
                         {!allowed && <span className="note">{S.groups.cannotMark}</span>}
                       </li>

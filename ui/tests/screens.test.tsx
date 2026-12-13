@@ -8,7 +8,7 @@ import type { BatchDto, GroupDto, PlanDto, SelectionDto } from "../src/types";
 const mkGroup = (id: string, name: string, size: number, ids: number[]): GroupDto => ({
   id,
   size,
-  members: ids.map((i) => ({ id: i, path: `D:\\Sach\\${i}\\${name}`, size, mtimeSecs: 1_600_000_000, volumeId: "V" })),
+  members: ids.map((i) => ({ id: i, path: `D:\\Sach\\${i}\\${name}`, size, mtimeSecs: 1_600_000_000, volumeId: "V", ext: "pdf" })),
   keepIndex: 0,
   keepReason: "giữ bản có ngày sửa cũ nhất",
   reclaimableByVolume: { V: size * (ids.length - 1) },
@@ -65,6 +65,11 @@ function fakeApi(
     history: async () => ({ batches: data.history ?? [] }),
     undo: async (id) => (rec("undo", id), { batchId: id, restored: 3, skipped: 0 }),
     pickFolder: async () => "E:\\Kho sach",
+    similarGroups: async () => ({ groups: [], comparisons: 0, skippedBlocks: 0, skippedFiles: 0 }),
+    dismissSimilar: async () => {},
+    settings: async () => ({ preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300 }),
+    saveSettings: async (s) => s,
+    reveal: async () => {},
     ...over,
   };
   return api;

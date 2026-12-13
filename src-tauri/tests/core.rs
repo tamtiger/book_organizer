@@ -192,3 +192,76 @@ fn a_panicking_scan_thread_does_not_leave_the_core_stuck_busy() {
     e.core.scan_start(roots(&e), vec![], emit2).unwrap();
     e.core.wait_scan();
 }
+
+#[test]
+fn reveal_only_opens_indexed_files_that_still_exist() {
+    let e = env();
+    let (emit, _log) = collector();
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    let known = e.root.join("a.bin");
+    let known_str = fs::canonicalize(&known)
+        .unwrap()
+        .to_string_lossy()
+        .trim_start_matches("\\\\?\\")
+        .to_string();
+
+    // an indexed, existing file launches Explorer on exactly that path
+    let launched: Mutex<Vec<PathBuf>> = Mutex::new(vec![]);
+    e.core
+        .reveal_with(&known_str, |p| {
+            launched.lock().unwrap().push(p.to_path_buf());
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(launched.lock().unwrap().as_slice(), [PathBuf::from(&known_str)]);
+
+    // unknown paths, other files on disk, and quote injection never launch anything
+    let outside = e.tmp.path().join("secret.txt");
+    fs::write(&outside, b"x").unwrap();
+    for bad in [
+        outside.to_string_lossy().into_owned(),
+        "C:\\Windows\\System32\\calc.exe".to_string(),
+        format!("{known_str}\" /root,cmd"),
+        String::new(),
+    ] {
+        let mut called = false;
+        let err = e
+            .core
+            .reveal_with(&bad, |_| {
+                called = true;
+                Ok(())
+            })
+            .unwrap_err();
+        assert_eq!(err.code, "unknown_path", "{bad}");
+        assert!(!called, "không được chạy tiến trình cho {bad}");
+    }
+
+    // an indexed file that was deleted since the scan is reported, not launched
+    fs::remove_file(&known).unwrap();
+    let mut called = false;
+    let err = e
+        .core
+        .reveal_with(&known_str, |_| {
+            called = true;
+            Ok(())
+        })
+        .unwrap_err();
+    assert_eq!(err.code, "file_missing");
+    assert!(!called);
+}
+
+#[test]
+fn similar_and_settings_commands_pass_through_the_service() {
+    let e = env();
+    let (emit, _log) = collector();
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    assert!(e.core.similar_groups().unwrap().groups.is_empty());
+    let mut s = e.core.settings().unwrap();
+    s.max_block = 50;
+    assert_eq!(e.core.save_settings(&s).unwrap().max_block, 50);
+    s.max_block = 1;
+    assert_eq!(e.core.save_settings(&s).unwrap_err().code, "bad_settings");
+    assert_eq!(e.core.dismiss_similar("nope").unwrap_err().code, "unknown_group");
+}

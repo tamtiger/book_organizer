@@ -4,37 +4,276 @@
   "id": "20261214-002127-similar-ui",
   "title": "Giao diện nghi trùng, so sánh và cài đặt quy tắc",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Giao diện nghi trùng, so sánh và cài đặt quy tắc",
   "nonGoals": [],
   "epicId": "20261214-002125-v02-similar",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Giao diện nghi trùng, so sánh và cài đặt quy tắc",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Màn hình Nghi trùng liệt kê các nhóm từ `similar_groups`: mỗi nhóm hiện loại (Khác phiên bản, Khác định dạng, Dung lượng gần nhau, Tên gần giống) bằng tiếng Việt, lý do, và thẻ so sánh cạnh nhau cho từng file (tên file, định dạng, dung lượng, ngày sửa, ổ); bản được gợi ý giữ có nhãn \"Gợi ý giữ\" cùng lý do; nhóm khác phiên bản/định dạng ghi rõ \"mặc định giữ cả hai\"; có thể lọc theo loại; khi không có nhóm thì hiện trạng thái rỗng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Màn hình Nghi trùng không có bất kỳ nút xóa nào: mỗi nhóm chỉ có \"Mở thư mục\" cho từng file và \"Không phải trùng\" (bỏ qua nhóm); bấm \"Không phải trùng\" gọi `dismiss_similar` và nhóm biến mất khỏi danh sách; nếu `skippedBlocks` > 0 hiện cảnh báo nêu số file chưa được so sánh.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Màn hình Cài đặt cho sửa: danh sách thư mục ưu tiên (thêm bằng hộp thoại chọn thư mục, xóa từng mục), thứ tự định dạng (đưa lên/xuống), ngưỡng giống tên, ngưỡng chênh dung lượng %, giới hạn khối; bấm Lưu gọi `save_settings`, thành công hiện \"Đã lưu\", lỗi `bad_settings` hiện thông báo tiếng Việt của máy chủ và giữ nguyên giá trị người dùng đang nhập.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Màn hình Nhóm trùng chắc chắn hiện thêm định dạng của từng bản; thanh điều hướng có thêm \"Nghi trùng\" và \"Cài đặt\"; sau khi quét xong danh sách nghi trùng được tải lại khi mở màn hình.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Lệnh \"Mở thư mục\" (`reveal`) chỉ mở được file đã có trong cơ sở dữ liệu: đường dẫn lạ bị từ chối bằng mã `unknown_path` và không chạy tiến trình nào; đường dẫn hợp lệ gọi Explorer với đối số `/select,` và đường dẫn đó; các lệnh Tauri mới `similar_groups`, `dismiss_similar`, `get_settings`, `save_settings`, `reveal` được đăng ký.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Toàn bộ test giao diện, test Rust của workspace, build giao diện, clippy và rustfmt đều sạch; app khởi động được (smoke) với giao diện mới.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1",
+        "ev-check-4-1",
+        "ev-check-5-1",
+        "ev-check-6-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Test giao diện tập trung: màn hình Nghi trùng, Cài đặt, điều hướng (ac-1..ac-4)",
+      "command": "npm test -- tests/similar.test.tsx tests/settings.test.tsx tests/screens.test.tsx",
+      "cwd": "ui",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
       ],
       "inputs": [
-        "**"
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
       ]
+    },
+    {
+      "id": "check-2",
+      "description": "Test Rust lệnh reveal an toàn và dịch vụ (ac-5)",
+      "command": "cargo test -p bo_app --test core",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "check-3",
+      "description": "Toàn bộ test workspace",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
+    },
+    {
+      "id": "check-4",
+      "description": "Toàn bộ test giao diện và build tsc/vite",
+      "command": "npm test",
+      "cwd": "ui",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-5",
+      "description": "Build giao diện (kiểm kiểu strict)",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-6",
+      "description": "Smoke: ứng dụng khởi động với giao diện mới",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "tools/e2e/smoke_app.py",
+        "ui/src/**"
+      ],
+      "command": "python -B tools/e2e/smoke_app.py"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T00:39:10.197+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- tests/similar.test.tsx tests/settings.test.tsx tests/screens.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c7d8327f6d05929693d5c6bee54751e6ad5cca92cc508a07792ebfc15fbbf30b",
+      "durationMs": 8575
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T00:39:12.923+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app --test core — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "442688ea49f16246c21e224bd7147ec43568b50aade22274c598abeadab52dbc",
+      "durationMs": 869
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T00:39:15.717+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "cb3175f5cde7035532f070988ba68a23e2077b58e6dca4dfc41e73172ba86563",
+      "durationMs": 1104
+    },
+    {
+      "id": "ev-check-6-1",
+      "checkId": "check-6",
+      "recordedAt": "2026-12-14T00:39:23.128+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python -B tools/e2e/smoke_app.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "17a3b5d933571b1519584e7f874e549e6eec77e2aba1ba67d99b262fdffec016",
+      "durationMs": 6051
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T00:39:36.286+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "43efad447c5f3265108677ed68e095e44c1e110f22853fa8a49019793f287737",
+      "durationMs": 11456
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T00:39:47.050+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e4c5da820f92a3a32e520440f0d1ab2cf2f5061400ff95713ecee0c4c6b4921b",
+      "durationMs": 8861
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-14T00:21:27.040+07:00",
-  "updatedAt": "2026-12-14T00:21:27.040+07:00"
+  "updatedAt": "2026-12-14T00:40:02.651+07:00",
+  "decisions": [
+    {
+      "id": "d-reveal-known-only",
+      "text": "reveal chỉ mở file có trong DB, dùng explorer.exe /select, với raw_arg và loại đường dẫn chứa dấu nháy",
+      "rationale": "Webview không được dùng lệnh này để chạy hay mở đường dẫn tùy ý"
+    },
+    {
+      "id": "d-no-delete-similar",
+      "text": "Màn hình nghi trùng chỉ có Mở thư mục và Không phải trùng; không có thao tác xóa",
+      "rationale": "Nhóm nghi trùng nội dung khác nhau; người dùng tự xử lý trong Explorer (quyết định d-similar-not-deletable của task trước)"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Reveal dùng explorer.exe với raw_arg trên đường dẫn đã kiểm với chỉ mục (chưa kiểm thử Explorer thật); giao diện chưa được người dùng xem trực quan; thư mục ưu tiên so khớp theo tiền tố chuỗi, không chuẩn hóa junction",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T00:40:02.651+07:00"
 }

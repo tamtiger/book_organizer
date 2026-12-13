@@ -1,6 +1,7 @@
 //! Window-free command layer: everything a Tauri command does lives here so it can be tested.
 
-use std::path::PathBuf;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -8,7 +9,7 @@ use std::thread::JoinHandle;
 use bo_core::control::ScanControl;
 use bo_core::service::{
     ApplyResultDto, ErrorDto, GroupDto, HistoryDto, PlanDto, ProgressDto, RecoverResultDto, ScanResultDto,
-    SelectionDto, Service, UndoResultDto,
+    SelectionDto, Service, SettingsDto, SimilarReportDto, UndoResultDto,
 };
 
 #[derive(Debug, Clone)]
@@ -141,6 +142,32 @@ impl Core {
         self.service.apply(sels, &ScanControl::new())
     }
 
+    pub fn similar_groups(&self) -> Result<SimilarReportDto, ErrorDto> {
+        self.service.similar_groups()
+    }
+
+    pub fn dismiss_similar(&self, group_id: &str) -> Result<(), ErrorDto> {
+        self.service.dismiss_similar(group_id)
+    }
+
+    pub fn settings(&self) -> Result<SettingsDto, ErrorDto> {
+        self.service.settings()
+    }
+
+    pub fn save_settings(&self, s: &SettingsDto) -> Result<SettingsDto, ErrorDto> {
+        self.service.save_settings(s)
+    }
+
+    /// Shows an indexed file in Explorer. `launch` is injectable so tests never start a process.
+    pub fn reveal_with(&self, path: &str, launch: impl FnOnce(&Path) -> io::Result<()>) -> Result<(), ErrorDto> {
+        let target = self.service.reveal_target(path)?;
+        launch(&target).map_err(|_| ErrorDto::new("reveal_failed", "Không mở được Explorer."))
+    }
+
+    pub fn reveal(&self, path: &str) -> Result<(), ErrorDto> {
+        self.reveal_with(path, explorer_select)
+    }
+
     pub fn history(&self) -> Result<HistoryDto, ErrorDto> {
         self.service.history()
     }
@@ -155,4 +182,13 @@ impl Core {
         let _w = self.writer.try_lock().map_err(|_| busy_err())?;
         self.service.undo(batch_id)
     }
+}
+
+/// `explorer.exe /select,"<path>"`: the path was validated against the index and contains no quote.
+fn explorer_select(path: &Path) -> io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    std::process::Command::new("explorer.exe")
+        .raw_arg(format!("/select,\"{}\"", path.display()))
+        .spawn()
+        .map(|_| ())
 }

@@ -493,6 +493,29 @@ impl Service {
         Ok(clean)
     }
 
+    /// The path to show in Explorer: only files the app has indexed and that still exist.
+    pub fn reveal_target(&self, path: &str) -> Result<PathBuf, ErrorDto> {
+        let store = self.store()?;
+        let known: i64 = store
+            .conn()
+            .query_row("SELECT COUNT(*) FROM files WHERE path = ?1", [path], |r| r.get(0))
+            .map_err(sqlite_err)?;
+        if known == 0 || path.contains('"') {
+            return Err(ErrorDto::new(
+                "unknown_path",
+                "File này không nằm trong danh sách đã quét.",
+            ));
+        }
+        let p = PathBuf::from(path);
+        if !p.exists() {
+            return Err(ErrorDto::new(
+                "file_missing",
+                "File không còn ở vị trí này. Hãy quét lại.",
+            ));
+        }
+        Ok(p)
+    }
+
     fn build_plan(&self, store: &Store, sels: &[SelectionDto]) -> Result<Plan, ErrorDto> {
         let rules = Settings::load(store).map_err(store_err)?.keep_rules();
         let groups = exact_groups_with(store, &rules).map_err(store_err)?;

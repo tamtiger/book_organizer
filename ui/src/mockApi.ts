@@ -2,7 +2,7 @@
 // looked at without the Tauri shell. It is never used inside the desktop app.
 
 import type { Api, ScanHandlers } from "./api";
-import type { BatchDto, GroupDto, PlanDto, SelectionDto } from "./types";
+import type { BatchDto, GroupDto, PlanDto, SelectionDto, SettingsDto, SimilarGroupDto } from "./types";
 
 const MB = 1024 * 1024;
 
@@ -16,6 +16,7 @@ function sampleGroups(): GroupDto[] {
       size,
       mtimeSecs: 1_600_000_000 + i * 86_400,
       volumeId: "1A2B3C4D",
+      ext: "pdf",
     })),
     keepIndex: 0,
     keepReason: "giữ bản có ngày sửa cũ nhất",
@@ -28,8 +29,43 @@ function sampleGroups(): GroupDto[] {
   ];
 }
 
+function sampleSimilar(): SimilarGroupDto[] {
+  const m = (id: number, name: string, ext: string, size: number) => ({
+    id,
+    path: `D:\\Sach\\${name}.${ext}`,
+    size,
+    mtimeSecs: 1_650_000_000 + id * 86_400,
+    volumeId: "1A2B3C4D",
+    ext,
+  });
+  return [
+    {
+      id: "s:format1",
+      kind: "format",
+      score: 1,
+      reason: "Cùng tên, khác định dạng (EPUB, PDF): mặc định giữ cả hai",
+      members: [m(901, "Dune", "epub", 1 * MB), m(902, "Dune", "pdf", 9 * MB)],
+      keepIndex: 0,
+      keepReason: "giữ bản có định dạng ưu tiên (EPUB)",
+      keepAll: true,
+    },
+    {
+      id: "s:name1",
+      kind: "name",
+      score: 0.9,
+      reason: "Tên gần giống nhau nhưng nội dung khác: cần duyệt tay",
+      members: [m(903, "Atlas of Anatomy", "pdf", 50 * MB), m(904, "atlas_of_anatomy (1)", "pdf", 52 * MB)],
+      keepIndex: 0,
+      keepReason: "cùng định dạng: giữ bản có dung lượng lớn hơn",
+      keepAll: false,
+    },
+  ];
+}
+
 export function createMockApi(): Api {
   const groups = sampleGroups();
+  let similar = sampleSimilar();
+  let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300 };
   const batches: BatchDto[] = [];
   let handlers: ScanHandlers | null = null;
   let timer: number | undefined;
@@ -91,5 +127,19 @@ export function createMockApi(): Api {
     async pickFolder() {
       return "D:\\Sach";
     },
+    async similarGroups() {
+      return { groups: similar, comparisons: 12, skippedBlocks: 0, skippedFiles: 0 };
+    },
+    async dismissSimilar(id) {
+      similar = similar.filter((g) => g.id !== id);
+    },
+    async settings() {
+      return settings;
+    },
+    async saveSettings(s) {
+      settings = s;
+      return s;
+    },
+    async reveal() {},
   };
 }

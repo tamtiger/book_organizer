@@ -6,14 +6,14 @@ v0.2: nghi trùng theo tên/dung lượng và quy tắc giữ bản
 
 ## Next task
 
-- `20261214-002127-similar-ui` — Giao diện nghi trùng, so sánh và cài đặt quy tắc (`planning`)
+Không còn task nào chưa hoàn tất.
 
 ## Members (2 tasks)
 
 | # | Task ID | Title | Mode | Status |
 |---|---------|-------|------|--------|
 | 1 | `20261214-002126-core-similar-keep` | Lõi nghi trùng, blocking và quy tắc giữ bản | `full` | `completed` |
-| 2 | `20261214-002127-similar-ui` | Giao diện nghi trùng, so sánh và cài đặt quy tắc | `full` | `planning` |
+| 2 | `20261214-002127-similar-ui` | Giao diện nghi trùng, so sánh và cài đặt quy tắc | `full` | `completed` |
 
 ## Task Overview & Scope
 
@@ -25,6 +25,6 @@ v0.2: nghi trùng theo tên/dung lượng và quy tắc giữ bản
 
 ### 2. `20261214-002127-similar-ui` — Giao diện nghi trùng, so sánh và cài đặt quy tắc
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Giao diện nghi trùng, so sánh và cài đặt quy tắc
-- **Tiêu chí nghiệm thu:** 1 tiêu chí
+- **Tiêu chí nghiệm thu:** 6 tiêu chí

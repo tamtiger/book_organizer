@@ -6,7 +6,10 @@ pub mod core;
 use std::sync::Arc;
 
 use bo_core::recycle::WinRecycler;
-use bo_core::service::{ApplyResultDto, ErrorDto, GroupDto, HistoryDto, PlanDto, SelectionDto, Service, UndoResultDto};
+use bo_core::service::{
+    ApplyResultDto, ErrorDto, GroupDto, HistoryDto, PlanDto, SelectionDto, Service, SettingsDto, SimilarReportDto,
+    UndoResultDto,
+};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::core::{Core, ScanEvent};
@@ -75,6 +78,31 @@ async fn undo(core: Shared<'_>, batch_id: i64) -> Result<UndoResultDto, ErrorDto
     blocking(&core, move |c| c.undo(batch_id)).await
 }
 
+#[tauri::command]
+async fn similar_groups(core: Shared<'_>) -> Result<SimilarReportDto, ErrorDto> {
+    blocking(&core, |c| c.similar_groups()).await
+}
+
+#[tauri::command]
+async fn dismiss_similar(core: Shared<'_>, group_id: String) -> Result<(), ErrorDto> {
+    blocking(&core, move |c| c.dismiss_similar(&group_id)).await
+}
+
+#[tauri::command]
+async fn get_settings(core: Shared<'_>) -> Result<SettingsDto, ErrorDto> {
+    blocking(&core, |c| c.settings()).await
+}
+
+#[tauri::command]
+async fn save_settings(core: Shared<'_>, settings: SettingsDto) -> Result<SettingsDto, ErrorDto> {
+    blocking(&core, move |c| c.save_settings(&settings)).await
+}
+
+#[tauri::command]
+async fn reveal(core: Shared<'_>, path: String) -> Result<(), ErrorDto> {
+    blocking(&core, move |c| c.reveal(&path)).await
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -96,7 +124,12 @@ pub fn run() {
             preview,
             apply,
             history,
-            undo
+            undo,
+            similar_groups,
+            dismiss_similar,
+            get_settings,
+            save_settings,
+            reveal
         ])
         .run(tauri::generate_context!())
         .expect("không khởi động được ứng dụng");

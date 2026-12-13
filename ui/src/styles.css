@@ -35,3 +35,15 @@ table { width: 100%; border-collapse: collapse; } th, td { text-align: left; pad
 .modal-box { background: #fff; padding: 20px 24px; border-radius: 10px; min-width: 320px; }
 .batches { list-style: none; padding: 0; } .batches li { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
 .batches header { display: flex; gap: 12px; align-items: baseline; }
+
+.filters { display: flex; gap: 8px; margin: 8px 0; }
+.filters button[aria-pressed="true"] { background: #1d4ed8; color: #fff; }
+.compare { display: flex !important; flex-wrap: wrap; gap: 12px; }
+.compare .card { flex: 1 1 260px; flex-direction: column; align-items: flex-start; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; background: #f8fafc; }
+.card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0; }
+.card dt { color: #64748b; }
+.card dd { margin: 0; }
+.card code { word-break: break-all; font-size: 0.85em; }
+.badge.ext { background: #e0e7ff; color: #3730a3; }
+fieldset { border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 12px; background: #fff; }
+fieldset label { display: flex; gap: 12px; align-items: center; margin: 6px 0; }

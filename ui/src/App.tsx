@@ -5,11 +5,13 @@ import { GroupsScreen } from "./screens/GroupsScreen";
 import { HistoryScreen } from "./screens/HistoryScreen";
 import { PlanScreen } from "./screens/PlanScreen";
 import { ScanScreen } from "./screens/ScanScreen";
+import { SettingsScreen } from "./screens/SettingsScreen";
+import { SimilarScreen } from "./screens/SimilarScreen";
 import { defaultSelection, toggle, type Selection } from "./selection";
 import { S } from "./strings";
 import type { GroupDto } from "./types";
 
-type Screen = "scan" | "groups" | "plan" | "history";
+type Screen = "scan" | "groups" | "similar" | "plan" | "history" | "settings";
 
 export function App({ api }: { api: Api }) {
   const [screen, setScreen] = useState<Screen>("scan");
@@ -36,8 +38,10 @@ export function App({ api }: { api: Api }) {
   const nav: [Screen, string][] = [
     ["scan", S.nav.scan],
     ["groups", S.nav.groups],
+    ["similar", S.nav.similar],
     ["plan", S.nav.plan],
     ["history", S.nav.history],
+    ["settings", S.nav.settings],
   ];
 
   return (
@@ -79,6 +83,7 @@ export function App({ api }: { api: Api }) {
             onToPlan={() => setScreen("plan")}
           />
         )}
+        {screen === "similar" && <SimilarScreen api={api} onError={fail} />}
         {screen === "plan" && (
           <PlanScreen
             api={api}
@@ -92,6 +97,7 @@ export function App({ api }: { api: Api }) {
           />
         )}
         {screen === "history" && <HistoryScreen api={api} onError={fail} />}
+        {screen === "settings" && <SettingsScreen api={api} onError={fail} />}
       </main>
     </div>
   );

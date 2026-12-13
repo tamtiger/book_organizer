@@ -12,7 +12,7 @@ import {
 } from "../src/selection";
 import type { GroupDto, PlanDto } from "../src/types";
 
-const member = (id: number, size = 100) => ({ id, path: `C:\\f${id}`, size, mtimeSecs: 0, volumeId: "V" });
+const member = (id: number, size = 100) => ({ id, path: `C:\\f${id}`, size, mtimeSecs: 0, volumeId: "V", ext: "pdf" });
 const group = (id: string, ids: number[], keepIndex = 0, size = 100): GroupDto => ({
   id,
   size,

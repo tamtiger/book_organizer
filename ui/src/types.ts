@@ -31,6 +31,8 @@ export interface MemberDto {
   size: number;
   mtimeSecs: number;
   volumeId: string | null;
+  /** Lower-case extension without the dot. */
+  ext: string;
 }
 
 export interface GroupDto {
@@ -89,4 +91,33 @@ export interface BatchDto {
 
 export interface HistoryDto {
   batches: BatchDto[];
+}
+
+export type SimilarKind = "version" | "format" | "size" | "name";
+
+export interface SimilarGroupDto {
+  id: string;
+  kind: SimilarKind;
+  score: number;
+  reason: string;
+  members: MemberDto[];
+  keepIndex: number;
+  keepReason: string;
+  /** True for version/format groups: the default is to keep every member. */
+  keepAll: boolean;
+}
+
+export interface SimilarReportDto {
+  groups: SimilarGroupDto[];
+  comparisons: number;
+  skippedBlocks: number;
+  skippedFiles: number;
+}
+
+export interface SettingsDto {
+  preferredRoots: string[];
+  formatOrder: string[];
+  nameThreshold: number;
+  sizePct: number;
+  maxBlock: number;
 }

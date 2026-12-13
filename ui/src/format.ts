@@ -14,3 +14,8 @@ export function formatBytes(n: number): string {
 export function formatDate(secs: number): string {
   return new Date(secs * 1000).toLocaleString("vi-VN");
 }
+
+export function baseName(path: string): string {
+  const i = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));
+  return i >= 0 ? path.slice(i + 1) : path;
+}

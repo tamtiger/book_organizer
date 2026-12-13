@@ -7,6 +7,8 @@ import type {
   ProgressDto,
   ScanResultDto,
   SelectionDto,
+  SettingsDto,
+  SimilarReportDto,
   UndoResultDto,
 } from "./types";
 
@@ -28,6 +30,12 @@ export interface Api {
   history(): Promise<HistoryDto>;
   undo(batchId: number): Promise<UndoResultDto>;
   pickFolder(): Promise<string | null>;
+  similarGroups(): Promise<SimilarReportDto>;
+  dismissSimilar(groupId: string): Promise<void>;
+  settings(): Promise<SettingsDto>;
+  saveSettings(s: SettingsDto): Promise<SettingsDto>;
+  /** Opens Explorer with the file selected (only files known to the app). */
+  reveal(path: string): Promise<void>;
 }
 
 export function isErrorDto(e: unknown): e is ErrorDto {
@@ -58,6 +66,11 @@ export async function createTauriApi(): Promise<Api> {
     apply: (selections) => invoke("apply", { selections }),
     history: () => invoke("history"),
     undo: (batchId) => invoke("undo", { batchId }),
+    similarGroups: () => invoke("similar_groups"),
+    dismissSimilar: (groupId) => invoke("dismiss_similar", { groupId }),
+    settings: () => invoke("get_settings"),
+    saveSettings: (settings) => invoke("save_settings", { settings }),
+    reveal: (path) => invoke("reveal", { path }),
     pickFolder: async () => {
       const r = await open({ directory: true, multiple: false });
       return typeof r === "string" ? r : null;
