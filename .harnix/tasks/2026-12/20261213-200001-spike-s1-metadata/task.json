@@ -1,0 +1,199 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261213-200001-spike-s1-metadata",
+  "title": "Spike S1: đọc metadata, phát hiện PDF scan, thumbnail",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Spike S1: đọc metadata, phát hiện PDF scan, thumbnail",
+  "nonGoals": [],
+  "epicId": "20261213-195959-v01-foundation",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Toolchain Rust stable (MSVC) được cài và một crate thử tại `spikes/s1-metadata/` build được bằng `cargo build`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1",
+        "ev-check-3-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Với mỗi định dạng EPUB, PDF, MOBI, AZW3, DJVU, CHM, crate đọc được metadata (tiêu đề, tác giả, ISBN, subject) trên file mẫu, hoặc báo rõ \"không đọc được\"; kết quả lập thành ma trận ✔/◐/✘ trong báo cáo.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1",
+        "ev-check-3-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Crate phát hiện đúng cờ `scan_pdf` trên PDF có lớp text và PDF thuần ảnh (fixture), render được thumbnail trang đầu, và báo thời gian xử lý trung bình mỗi file.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1",
+        "ev-check-3-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Báo cáo `docs/spikes/s1-metadata.md` có mục Conclusion nêu rõ giữ Tauri hay chuyển sidecar/đổi stack, kèm cập nhật ma trận ở tài liệu 09 cho các ô ◐.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "cargo test của crate spike S1 (metadata, scan_pdf, thumbnail)",
+      "command": "cargo test --manifest-path spikes/s1-metadata/Cargo.toml",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "spikes/s1-metadata/Cargo.lock",
+        "spikes/s1-metadata/Cargo.toml",
+        "spikes/s1-metadata/src/**",
+        "spikes/s1-metadata/tests/**"
+      ]
+    },
+    {
+      "id": "check-2",
+      "description": "Báo cáo spike S1 tồn tại và có mục Conclusion (check thay thế: spike không có test hành vi cho kết luận)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "docs/spikes/**"
+      ],
+      "command": "bash -c \"test -s docs/spikes/s1-metadata.md && grep -q '## Conclusion' docs/spikes/s1-metadata.md\""
+    },
+    {
+      "id": "check-3",
+      "description": "Bộ test đầy đủ của package spikes/s1-metadata (cargo test)",
+      "command": "cargo test",
+      "cwd": "spikes/s1-metadata",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "spikes/s1-metadata/Cargo.lock",
+        "spikes/s1-metadata/Cargo.toml",
+        "spikes/s1-metadata/src/**",
+        "spikes/s1-metadata/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "task-contract-revision-01",
+      "recordedAt": "2026-12-13T22:22:36.378+07:00",
+      "result": "skipped",
+      "summary": "Task contract revised at persisted replan: Loại thư mục target/ khỏi input vì cargo ghi build output vào đó làm digest đổi khi đang chạy; check chưa từng pass",
+      "artifactPaths": [
+        ".harnix/tasks/20261213-200001-spike-s1-metadata/task.json"
+      ]
+    },
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-13T22:22:42.773+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test --manifest-path spikes/s1-metadata/Cargo.toml — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "b1f85dedbbc5d52016ce02e00f88c6ee86a8e38541221b8b226a65a47b204870",
+      "durationMs": 1100
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-13T22:22:44.812+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c test -s docs/spikes/s1-metadata.md && grep -q ## Conclusion docs/spikes/s1-metadata.md — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "adc7c26a17c0917b21b44f9004af3e7990eef71a2a513565ee15cb763a32a3e8",
+      "durationMs": 138
+    },
+    {
+      "id": "task-contract-revision-02",
+      "recordedAt": "2026-12-13T22:23:19.372+07:00",
+      "result": "skipped",
+      "summary": "Task contract revised at persisted replan: Gate finish yêu cầu check suite chạy lệnh test của package (cargo test); check-1 chỉ trỏ manifest nên giữ nguyên",
+      "artifactPaths": [
+        ".harnix/tasks/20261213-200001-spike-s1-metadata/task.json"
+      ]
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-13T22:23:25.032+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c1de35fcf4a11089d647585116ccc4f6356ce8937774d62fd040b45e2e782776",
+      "durationMs": 1213
+    }
+  ],
+  "relevantPaths": [
+    "docs/spikes/**",
+    "spikes/s1-metadata/**"
+  ],
+  "relevantSpecs": [
+    "docs/03-architecture.md",
+    "docs/09-formats-and-test-data.md"
+  ],
+  "createdAt": "2026-12-13T20:00:01.094+07:00",
+  "updatedAt": "2026-12-13T22:23:36.448+07:00",
+  "decisions": [
+    {
+      "id": "d-rust-msvc",
+      "text": "Dùng toolchain Rust stable-x86_64-pc-windows-msvc (cần VS Build Tools C++)",
+      "rationale": "Tauri trên Windows yêu cầu MSVC; spike dùng cùng toolchain để kết luận có giá trị cho stack thật"
+    },
+    {
+      "id": "d-fixture-reuse",
+      "text": "Spike S1 dùng fixture của task fixture-generator (PDF text/scan) và vài file thật do người dùng cung cấp",
+      "rationale": "Phụ thuộc task 1 hoàn thành trước; epic chạy theo thứ tự ID"
+    },
+    {
+      "id": "d-tauri-confirmed",
+      "text": "Giữ Tauri: S1 xác nhận EPUB/PDF/MOBI/AZW3 đọc được bằng thư viện thuần Rust (99-100% trên file thật)",
+      "rationale": "Số liệu probe trên kho thật, xem docs/spikes/s1-metadata.md"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-rust-setup",
+      "text": "Cài MSVC Build Tools cần quyền admin (UAC) và vài GB dung lượng; có thể phải người dùng xác nhận trên màn hình",
+      "severity": "medium"
+    },
+    {
+      "id": "r-lib-gap",
+      "text": "Thư viện Rust cho MOBI/AZW3/DJVU/CHM có thể không đủ; kết luận có thể là dùng sidecar hoặc đổi stack",
+      "severity": "medium"
+    },
+    {
+      "id": "r-isbn-sparse",
+      "text": "ISBN hiếm (0-11%) nên tầng cùng-sách phải dựa vào tiêu đề+tác giả",
+      "severity": "medium"
+    }
+  ],
+  "completedAt": "2026-12-13T22:23:36.448+07:00"
+}

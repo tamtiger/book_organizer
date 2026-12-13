@@ -1,0 +1,167 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261213-200002-spike-s3-drives-pcloud",
+  "title": "Spike S3: hành vi HDD external và pCloud Sync trên máy thật",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Spike S3: hành vi HDD external và pCloud Sync trên máy thật",
+  "nonGoals": [],
+  "epicId": "20261213-195959-v01-foundation",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Script chỉ-đọc `spikes/s3-drives/src/probe.py` nhận đường dẫn ổ external và thư mục pCloud Sync, không ghi/xóa/di chuyển file nào, xuất JSON gồm: volume GUID, loại ổ, hệ thống file, hỗ trợ file ID, có `$RECYCLE.BIN` không (kèm cấu hình Thùng rác của ổ: NukeOnDelete và dung lượng tối đa), link_count và thuộc tính offline/recall của file mẫu.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1",
+        "ev-check-3-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Đo trên ổ external thật của người dùng: tốc độ đọc tuần tự 1 luồng so với 4 luồng, và đọc 64 KB đầu của file không làm đổi thuộc tính hay kích thước cấp phát. Phần pCloud Sync được người dùng yêu cầu bỏ qua trong spike này và ghi là chưa kiểm chứng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Báo cáo `docs/spikes/s3-drives-pcloud.md` có mục Conclusion nêu Thùng rác có dùng được trên ổ external (dựa trên cấu hình và truy vấn Thùng rác, chưa xóa thử), tốc độ đọc song song trên HDD, và nói rõ phần pCloud chưa kiểm chứng; kèm đề xuất cập nhật FR-15 và tài liệu 10.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Unit test của probe.py trên thư mục tạm (chỉ-đọc, cấu trúc JSON, không ghi vào thư mục quét)",
+      "command": "python -B -m unittest discover -s spikes/s3-drives/tests",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "spikes/s3-drives/src/**",
+        "spikes/s3-drives/tests/**"
+      ]
+    },
+    {
+      "id": "check-2",
+      "description": "Báo cáo spike S3 tồn tại và có mục Conclusion (check thay thế: số đo là thủ công trên máy thật, bằng chứng là báo cáo)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "docs/spikes/**"
+      ],
+      "command": "bash -c \"test -s docs/spikes/s3-drives-pcloud.md && grep -q '## Conclusion' docs/spikes/s3-drives-pcloud.md\""
+    },
+    {
+      "id": "check-3",
+      "description": "Bộ test đầy đủ của package Rust hiện có (cargo test), chặn hồi quy khi thêm spike S3",
+      "command": "cargo test",
+      "cwd": "spikes/s1-metadata",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "spikes/s1-metadata/Cargo.toml",
+        "spikes/s1-metadata/src/**",
+        "spikes/s1-metadata/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "task-contract-revision-01",
+      "recordedAt": "2026-12-13T22:30:38.328+07:00",
+      "result": "skipped",
+      "summary": "Task contract revised at persisted replan: Người dùng chọn bỏ qua pCloud trong spike S3 (không cung cấp đường dẫn thư mục pCloud Sync); thu hẹp tiêu chí về phạm vi thật",
+      "artifactPaths": [
+        ".harnix/tasks/20261213-200002-spike-s3-drives-pcloud/task.json"
+      ]
+    },
+    {
+      "id": "task-contract-revision-02",
+      "recordedAt": "2026-12-13T22:30:39.326+07:00",
+      "result": "skipped",
+      "summary": "Task contract revised at persisted replan: Đồng bộ với ac-2: pCloud chưa kiểm chứng; spike không ghi dữ liệu nên không xóa thử Thùng rác",
+      "artifactPaths": [
+        ".harnix/tasks/20261213-200002-spike-s3-drives-pcloud/task.json"
+      ]
+    },
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-13T22:30:50.107+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python -B -m unittest discover -s spikes/s3-drives/tests — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "72ebac60c6ec6a9d9ead14bd1716cd53c605e2df6e1c8eb3506a5dd139554246",
+      "durationMs": 1490
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-13T22:30:50.590+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c test -s docs/spikes/s3-drives-pcloud.md && grep -q ## Conclusion docs/spikes/s3-drives-pcloud.md — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9d4969e363c569e11ffee95c153f22a3f1ff433734a249490942482fff9575d5",
+      "durationMs": 64
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-13T22:30:51.971+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0eb9fe347101df54a3804c909e7ff1d0535b3c7b4f4d5c8f0a81791a3203bf88",
+      "durationMs": 833
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-13T20:00:02.094+07:00",
+  "updatedAt": "2026-12-13T22:31:00.698+07:00",
+  "decisions": [
+    {
+      "id": "d-readonly",
+      "text": "Spike S3 chỉ đọc; không tạo/xóa file trên ổ external hay thư mục pCloud",
+      "rationale": "Dữ liệu thật của người dùng; kiểm tra Thùng rác dùng file thử do spike tự tạo trong thư mục tạm cục bộ, không trên pCloud"
+    },
+    {
+      "id": "d-pcloud-skipped",
+      "text": "Spike S3 bỏ qua pCloud theo lựa chọn của người dùng; phần pCloud ở tài liệu 10 vẫn là giả định chưa kiểm chứng",
+      "rationale": "Người dùng không cung cấp đường dẫn thư mục pCloud Sync; chạy lại probe.py khi có"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-user-paths",
+      "text": "Cần người dùng cung cấp chữ ổ HDD external và đường dẫn thư mục pCloud Sync, và cắm ổ khi chạy",
+      "severity": "medium"
+    },
+    {
+      "id": "r-usb-hdd-detect",
+      "text": "Không phát hiện HDD qua MediaType/DriveType trên ổ USB; cần mặc định chậm hoặc đo nhanh",
+      "severity": "medium"
+    }
+  ],
+  "completedAt": "2026-12-13T22:31:00.698+07:00"
+}

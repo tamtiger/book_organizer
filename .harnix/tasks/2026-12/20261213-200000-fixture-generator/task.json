@@ -1,0 +1,101 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261213-200000-fixture-generator",
+  "title": "Bộ sinh fixture kiểm thử tổng hợp",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Bộ sinh fixture kiểm thử tổng hợp",
+  "nonGoals": [],
+  "epicId": "20261213-195959-v01-foundation",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Lệnh `python tools/fixtures/generate.py <thư_mục_đích>` tạo cây fixture gồm các nhóm ca của tài liệu 09 (trùng chính xác khác tên, cùng tên khác nội dung, Unicode NFC/NFD, file 0 byte, cùng sách khác phiên bản và khác định dạng, PDF có text và PDF scan giả lập) và ghi `expected.json` mô tả kết quả mong đợi cho từng ca.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Các ca đặc thù Windows (hardlink, junction, symlink, đường dẫn dài hơn 260 ký tự, file bị khóa, thuộc tính offline giả lập) được tạo khi môi trường cho phép; nếu không tạo được thì ghi trạng thái `skipped` kèm lý do trong `expected.json`, generator không lỗi.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Generator xác định (cùng `--seed` cho cây thư mục và hash giống hệt) và an toàn: từ chối thư mục đích không rỗng, không bao giờ ghi hoặc xóa ngoài thư mục đích.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Unit test của generator: cấu trúc fixture, expected.json, ca Windows (có skip), tính xác định và an toàn thư mục đích",
+      "command": "python -m unittest discover -s tools/fixtures/tests",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "tools/fixtures/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-13T22:12:20.730+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python -m unittest discover -s tools/fixtures/tests — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "dcdbbccb8f2e6f1df6a4c75f629b5879596f003db36b3c82e07fbfde29345e7e",
+      "durationMs": 2035
+    }
+  ],
+  "relevantPaths": [
+    "tools/fixtures/**"
+  ],
+  "relevantSpecs": [
+    "docs/09-formats-and-test-data.md"
+  ],
+  "createdAt": "2026-12-13T20:00:00.094+07:00",
+  "updatedAt": "2026-12-13T22:12:33.986+07:00",
+  "decisions": [
+    {
+      "id": "d-python",
+      "text": "Fixture generator viết bằng Python (công cụ dev, không vào bản cài)",
+      "rationale": "Python 3.14 có sẵn; hardlink, junction, khóa file dựng được bằng thư viện chuẩn; không phụ thuộc quyết định stack Tauri"
+    },
+    {
+      "id": "d-generated",
+      "text": "Fixture được sinh lúc chạy, không commit dữ liệu sinh ra",
+      "rationale": "Tránh file lớn và file có bản quyền trong repo; cùng seed cho cùng kết quả"
+    },
+    {
+      "id": "d-single-module",
+      "text": "generate.py giữ trong một module (~400 dòng)",
+      "rationale": "Công cụ dev độc lập, các builder dùng chung _Builder và helper đường dẫn; tách file chưa có lợi lúc này, sẽ tách nếu thêm nhóm ca mới"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-windows-only",
+      "text": "Ca hardlink/junction/khóa file phụ thuộc quyền và hệ thống file; môi trường CI khác có thể không tạo được",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-13T22:12:33.986+07:00"
+}

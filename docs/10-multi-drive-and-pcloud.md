@@ -8,10 +8,10 @@ Người dùng chỉ định thư mục ở nhiều ổ khác nhau, gồm ổ n�
 - Mất ổ giữa lúc quét hoặc áp dụng: tạm dừng, thông báo, cho tiếp tục khi ổ quay lại; journal cho phép tiếp tục hoặc hoàn tác an toàn.
 
 ## HDD external (USB)
-- HDD quay chậm, nhất là khi đọc song song: mặc định **1 luồng đọc** cho ổ xoay (phát hiện qua loại phương tiện; người dùng chỉnh được), tối ưu đọc tuần tự (sắp xếp theo vị trí/đường dẫn).
+- HDD quay chậm, nhất là khi đọc song song: mặc định **1 luồng đọc** (spike S3 đo HDD external: 1 luồng 68 MB/s, 4 luồng 37 MB/s, tức chậm gần một nửa). **Không phát hiện được HDD qua `MediaType` hay `DriveType`** (ổ USB báo Unspecified và `fixed`): coi ổ qua USB là chậm theo mặc định, cho người dùng chỉnh, có thể đo nhanh lúc bắt đầu quét. Tối ưu đọc tuần tự (sắp xếp theo vị trí/đường dẫn).
 - Hash đầu/cuối trước, hash toàn bộ sau nhờ phễu để giảm lượng đọc.
 - Cache theo file ID giúp lần quét sau nhanh; ổ FAT/exFAT có thể không có file ID ổn định → dự phòng theo (đường dẫn, size, mtime).
-- Thùng rác của ổ external nằm trên chính ổ (`$RECYCLE.BIN`), nên cắm sang máy khác vẫn thấy; nhưng hoàn tác trong app cần ổ đang gắn. Kiểm tra từng ổ có hỗ trợ Thùng rác trước khi cho xóa.
+- Thùng rác của ổ external nằm trên chính ổ (`$RECYCLE.BIN`), nên cắm sang máy khác vẫn thấy; nhưng hoàn tác trong app cần ổ đang gắn. Kiểm tra từng ổ có hỗ trợ Thùng rác trước khi cho xóa. Spike S3: ổ external của người dùng có Thùng rác bật (`NukeOnDelete = 0`, tối đa khoảng 188 GB, truy vấn thành công); chưa xóa thử thật (cần người dùng đồng ý, làm ở v0.1).
 - Cảnh báo trước khi rút ổ khi còn lô đang áp dụng.
 - Chỉ số hiệu năng ở tài liệu 01 không cam kết cho HDD; đo và công bố riêng (benchmark ở tài liệu 09).
 

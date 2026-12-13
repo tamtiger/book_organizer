@@ -7,16 +7,16 @@ Ký hiệu: ✔ hỗ trợ, ◐ hạn chế/tùy thư viện (xác minh ở spik
 |---|---|---|---|---|---|
 | `.pdf` | ✔ | ✔ (Title, Author, Subject, Keywords) | ◐ (từ metadata/trang đầu) | ✔ nếu có lớp text | **PDF scan chiếm tỷ lệ lớn**: gắn cờ `scan_pdf`, chỉ dùng tên/thư mục + thumbnail (OCR ngoài v1); PDF mã hóa: bỏ qua nội dung |
 | `.epub` | ✔ | ✔ (OPF: `dc:title`, `dc:creator`, `dc:subject`, `dc:identifier`, `dc:language`) | ✔ | ✔ | EPUB là zip: hash khác dù cùng nội dung nếu đóng gói lại |
-| `.mobi` | ✔ | ◐ (EXTH header) | ◐ | ◐ | Có thể có DRM |
-| `.azw3` | ✔ | ◐ | ◐ | ◐ | Thường có DRM: nội dung không đọc được, vẫn tìm trùng được |
-| `.djvu` | ✔ | ◐ (ít metadata) | ✘ | ✘ | Chủ yếu dựa vào tên file/thư mục |
-| `.chm` | ✔ | ◐ | ✘ | ◐ | Dựa nhiều vào tên file/thư mục |
+| `.mobi` | ✔ | ✔ (S1: 100% có tiêu đề và tác giả) | ✘ (S1: 0% có ISBN) | ◐ (chưa đo) | Có thể có DRM; không có trong mẫu S1 |
+| `.azw3` | ✔ | ✔ (S1: 100% có tiêu đề và tác giả) | ✘ (S1: 1% có ISBN) | ◐ (chưa đo) | Có thể có DRM (không gặp trong mẫu S1): nội dung không đọc được, vẫn tìm trùng được |
+| `.djvu` | ✔ | ✘ (S1: chỉ nhận diện magic) | ✘ | ✘ | Dựa vào tên file/thư mục |
+| `.chm` | ✔ | ✘ (S1: chỉ nhận diện magic, chưa phân tích bên trong) | ✘ | ✘ (chưa thử) | Dựa vào tên file/thư mục |
 | `.txt`, `.docx` | ✔ (tùy chọn, mặc định tắt) | ✘ (v1) | ✘ | ✘ | Chỉ tham gia tìm trùng |
 
 Quy tắc chung:
 - File không đọc được metadata vẫn tham gia tìm trùng (hash) và phân loại bằng tên file/thư mục.
 - File DRM hoặc mã hóa: ghi cờ, không coi là lỗi.
-- Kết quả spike S1 cập nhật cột ◐ thành ✔ hoặc ✘ trước khi triển khai v0.3.
+- Kết quả spike S1 (`docs/spikes/s1-metadata.md`) đã cập nhật các ô ◐ của MOBI, AZW3, DJVU, CHM. Còn ◐ là phần chưa đo: trích văn bản MOBI/AZW3 và ISBN PDF.
 
 ## Fixture tổng hợp (sinh bằng script, chạy trong CI)
 Bộ sinh tạo thư mục thử nghiệm với kết quả mong đợi (`expected.json`) cho mỗi tình huống:

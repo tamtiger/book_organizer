@@ -7,7 +7,7 @@
 | Electron + TypeScript | Nhanh ra bản chạy, nhiều thư viện | Nặng, hash file lớn chậm hơn |
 | .NET (WinUI/WPF) | Tích hợp Windows tốt (file ID, Recycle Bin, cloud attributes) | Khác stack web quen thuộc |
 
-**Đề xuất: Tauri**, kèm **spike S1** trước khi cam kết (xem tài liệu 07): chứng minh đọc được metadata các định dạng trong ma trận ở tài liệu 09. Nếu S1 thất bại với định dạng quan trọng, chuyển phần metadata sang tiến trình phụ (sidecar) hoặc đổi sang Electron/.NET. Lõi tách module rõ ràng để đổi được. Trình cài đặt Tauri đi kèm WebView2 bootstrapper cho Win10. Quyết định cuối ghi ở tài liệu 08.
+**Đề xuất: Tauri**, kèm **spike S1** trước khi cam kết (xem tài liệu 07): chứng minh đọc được metadata các định dạng trong ma trận ở tài liệu 09. Nếu S1 thất bại với định dạng quan trọng, chuyển phần metadata sang tiến trình phụ (sidecar) hoặc đổi sang Electron/.NET. Lõi tách module rõ ràng để đổi được. Trình cài đặt Tauri đi kèm WebView2 bootstrapper cho Win10. **Kết quả S1: đã xác nhận Tauri** (`docs/spikes/s1-metadata.md`: EPUB/PDF/MOBI/AZW3 đọc được bằng thư viện thuần Rust, 99–100% trên file thật). Quyết định ghi ở tài liệu 08.
 
 ## Sơ đồ module
 

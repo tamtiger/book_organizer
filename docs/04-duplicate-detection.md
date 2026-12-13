@@ -7,7 +7,7 @@
 | 2 | Hash phần đầu + cuối (vd. 64 KB mỗi đầu) | Loại tiếp file khác nhau | Thấp |
 | 3 | Hash toàn bộ (BLAKE3) | **Trùng chắc chắn** | Trung bình |
 | 4 | Tên chuẩn hóa + so khớp gần đúng (có blocking) | **Nghi trùng (tên)** | Thấp |
-| 5 | Metadata (ISBN, hoặc tiêu đề + tác giả) | **Cùng sách, khác bản** | Thấp |
+| 5 | Metadata (tiêu đề + tác giả là chính; ISBN chỉ phụ vì hiếm: spike S1 thấy 0–11% file có ISBN) | **Cùng sách, khác bản** | Thấp |
 | 6 | Dung lượng chênh nhỏ (±x%) trong cùng nhóm tên gần giống | **Nghi trùng (dung lượng)** | Thấp |
 
 Tầng 4 đến 6 chỉ cho gợi ý, không bao giờ tự xóa.
