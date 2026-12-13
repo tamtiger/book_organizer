@@ -508,3 +508,32 @@ fn watch_interval_is_validated_and_marking_reviewed_clears_the_new_list() {
     e.core.mark_new_reviewed().unwrap();
     assert_eq!(new_count(&e), 0);
 }
+
+#[test]
+fn export_csv_command_writes_duplicates_and_refuses_bad_targets() {
+    let e = env();
+    let (emit, _log) = collector();
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    let out = e.tmp.path().join("dup.csv").to_string_lossy().into_owned();
+    let r = e
+        .core
+        .export_csv("duplicates", &out, &Default::default(), false)
+        .unwrap();
+    assert_eq!(r.rows, 3, "a, b, c giống nhau");
+    assert!(fs::read_to_string(&out).unwrap().contains("a.bin"));
+    assert_eq!(
+        e.core
+            .export_csv("duplicates", &out, &Default::default(), false)
+            .unwrap_err()
+            .code,
+        "export_exists"
+    );
+    assert_eq!(
+        e.core
+            .export_csv("books", "x.csv", &Default::default(), true)
+            .unwrap_err()
+            .code,
+        "bad_export"
+    );
+}

@@ -9,10 +9,10 @@ use std::time::{Duration, Instant};
 
 use bo_core::control::ScanControl;
 use bo_core::service::{
-    ApplyResultDto, AssignDto, AssignResultDto, ClassificationReportDto, ClustersDto, ErrorDto, GroupDto, HistoryDto,
-    MoveItemDto, MovePlanDto, PlanDto, ProgressDto, RecoverResultDto, RenamePlanDto, RenameRequestDto, RulesetDto,
-    ScanResultDto, SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto,
-    TopicDto, UndoResultDto,
+    ApplyResultDto, AssignDto, AssignResultDto, ClassificationReportDto, ClustersDto, ErrorDto, ExportResultDto,
+    GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto, ProgressDto, RecoverResultDto, RenamePlanDto,
+    RenameRequestDto, RulesetDto, ScanResultDto, SelectionDto, Service, SettingsDto, SimilarReportDto,
+    SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
 };
 
 #[derive(Debug, Clone)]
@@ -259,6 +259,16 @@ impl Core {
 
     pub fn suggestions(&self, f: &SuggestionFilterDto) -> Result<SuggestionPageDto, ErrorDto> {
         self.service.suggestions(f)
+    }
+
+    pub fn export_csv(
+        &self,
+        kind: &str,
+        dest: &str,
+        filter: &SuggestionFilterDto,
+        overwrite: bool,
+    ) -> Result<ExportResultDto, ErrorDto> {
+        self.service.export_csv(kind, dest, filter, overwrite)
     }
 
     pub fn mark_new_reviewed(&self) -> Result<(), ErrorDto> {

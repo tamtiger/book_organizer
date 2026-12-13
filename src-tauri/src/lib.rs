@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use bo_core::recycle::WinRecycler;
 use bo_core::service::{
-    ApplyResultDto, AssignDto, AssignResultDto, ClassificationReportDto, ClustersDto, ErrorDto, GroupDto, HistoryDto,
-    MoveItemDto, MovePlanDto, PlanDto, RenamePlanDto, RenameRequestDto, RulesetDto, SelectionDto, Service, SettingsDto,
-    SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
+    ApplyResultDto, AssignDto, AssignResultDto, ClassificationReportDto, ClustersDto, ErrorDto, ExportResultDto,
+    GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto, RenamePlanDto, RenameRequestDto, RulesetDto, SelectionDto,
+    Service, SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -145,6 +145,20 @@ async fn suggestions(core: Shared<'_>, filter: SuggestionFilterDto) -> Result<Su
 }
 
 #[tauri::command]
+async fn export_csv(
+    core: Shared<'_>,
+    kind: String,
+    dest: String,
+    filter: Option<SuggestionFilterDto>,
+    overwrite: bool,
+) -> Result<ExportResultDto, ErrorDto> {
+    blocking(&core, move |c| {
+        c.export_csv(&kind, &dest, &filter.unwrap_or_default(), overwrite)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn mark_new_reviewed(core: Shared<'_>) -> Result<(), ErrorDto> {
     blocking(&core, |c| c.mark_new_reviewed()).await
 }
@@ -263,6 +277,7 @@ pub fn run() {
             clusters,
             classification_report,
             mark_new_reviewed,
+            export_csv,
             preview_move,
             apply_move,
             rename_preview,

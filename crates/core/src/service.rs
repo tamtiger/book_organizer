@@ -28,6 +28,7 @@ pub use crate::service_classify::{
     AssignDto, AssignResultDto, LevelCountsDto, ReasonDto, SuggestionDto, SuggestionFilterDto, SuggestionPageDto,
     TopicDto,
 };
+pub use crate::service_export::ExportResultDto;
 pub use crate::service_move::{MoveItemDto, MoveOpDto, MovePlanDto, MoveToDto};
 pub use crate::service_rename::{RenamePlanDto, RenameRequestDto, RenameRowDto, RulesetDto};
 pub use crate::service_semantic::{ClassificationReportDto, ClusterDto, ClustersDto, LevelAccuracyDto};

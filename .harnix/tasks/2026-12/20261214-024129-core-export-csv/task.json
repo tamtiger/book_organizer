@@ -4,37 +4,231 @@
   "id": "20261214-024129-core-export-csv",
   "title": "Xuất CSV danh sách gợi ý và nhóm trùng",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Xuất CSV danh sách gợi ý và nhóm trùng",
   "nonGoals": [],
   "epicId": "20261214-024126-v05-watch",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Xuất CSV danh sách gợi ý và nhóm trùng",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Trình ghi CSV chuẩn RFC 4180: trích dẫn ô có dấu phẩy, nháy kép, xuống dòng; xuống dòng CRLF; có BOM UTF-8 cho Excel; ô bắt đầu bằng = + - @ hoặc ký tự điều khiển được thêm dấu nháy đơn để không chạy như công thức.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "`export_csv` loại `books` xuất danh sách sách (đường dẫn, tiêu đề, tác giả, năm, scan, sách mới, chủ đề, mức, độ tin cậy, lý do) theo bộ lọc, đủ mọi trang; loại `duplicates` xuất mọi thành viên các nhóm trùng, đánh dấu bản giữ và lý do.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Đích xuất được kiểm tra: phải là đường dẫn đầy đủ, đuôi .csv, thư mục cha tồn tại, không phải thư mục; file đã có chỉ bị ghi đè khi `overwrite`; ghi qua file tạm rồi đổi tên để không để lại file dở; loại xuất lạ bị từ chối.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Lệnh Tauri `export_csv` hoạt động.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Toàn bộ test Rust, rustfmt và clippy đều sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1",
+        "ev-check-4-1",
+        "ev-check-5-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Test CSV và xuất (ac-1..ac-3)",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3"
       ],
       "inputs": [
-        "**"
-      ]
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test export"
+    },
+    {
+      "id": "check-2",
+      "description": "Test lệnh Tauri (ac-4)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_app --test core"
+    },
+    {
+      "id": "check-3",
+      "description": "rustfmt (ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-4",
+      "description": "clippy (ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo clippy --workspace --all-targets -j 2 -- -D warnings"
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test workspace (ac-5)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-14T02:50:11.550+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test export — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "de5fde102ef33cf3fe98fa32c060cbcbeafec8129687ae2e5fdc2f49a050e0ec",
+      "durationMs": 2333
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-14T02:50:14.680+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app --test core — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0b4226c0e5699ecf9d8c85a1451f8325a742d7e5eef9102a651412026359bdce",
+      "durationMs": 1043
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-14T02:50:17.296+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0eea3ebd1c03901fb81201fb76f88abe128a8facba0a2c08495a8e66c944400c",
+      "durationMs": 384
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-14T02:50:27.729+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -j 2 -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c38c4741ddff199e861eb3b921700a8477b2b4e701cf44c81c3c04a7fd913bc6",
+      "durationMs": 7271
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-14T02:51:03.483+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d4139275f9a50f7418357d10859a15e2ab6d2bf0776a0096151fb4ac7223cfc6",
+      "durationMs": 31942
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-14T02:41:29.680+07:00",
-  "updatedAt": "2026-12-14T02:41:29.680+07:00"
+  "updatedAt": "2026-12-14T02:51:24.477+07:00",
+  "decisions": [
+    {
+      "id": "d-csv-bom",
+      "text": "Có BOM UTF-8 và CRLF",
+      "rationale": "Excel trên Windows chỉ đọc đúng tiếng Việt khi có BOM"
+    },
+    {
+      "id": "d-csv-formula-guard",
+      "text": "Thêm dấu nháy đơn vào ô giống công thức",
+      "rationale": "Tiêu đề sách do file quyết định có thể chứa công thức độc hại (CSV injection)"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-residual",
+      "text": "Ô tiêu đề quá dài không bị cắt; file CSV đặt cạnh thư viện sẽ bị quét như một file; chưa thử mở bằng Excel thật",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-14T02:51:24.477+07:00"
 }
