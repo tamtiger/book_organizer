@@ -2,6 +2,7 @@
 //! Scanner and hasher never write to the scanned folders; only the DB file is written.
 
 pub mod bookmeta;
+pub mod classify;
 pub mod control;
 pub mod dedupe;
 pub mod executor;
@@ -14,6 +15,7 @@ pub mod planner;
 pub mod recycle;
 pub mod scanner;
 pub mod service;
+pub mod service_classify;
 pub mod settings;
 pub mod similar;
 pub mod store;

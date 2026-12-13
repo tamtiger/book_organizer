@@ -73,13 +73,23 @@ pub fn epub(title: &str, author: &str, isbn_id: &str) -> Vec<u8> {
 }
 
 pub fn epub_dated(title: &str, author: &str, isbn_id: &str, date: &str) -> Vec<u8> {
+    epub_full(title, author, isbn_id, date, "Lập trình")
+}
+
+/// `subject` empty means no `dc:subject` element.
+pub fn epub_full(title: &str, author: &str, isbn_id: &str, date: &str, subject: &str) -> Vec<u8> {
+    let subject_tag = if subject.is_empty() {
+        String::new()
+    } else {
+        format!("<dc:subject>{subject}</dc:subject>")
+    };
     let date_tag = if date.is_empty() {
         String::new()
     } else {
         format!("<dc:date>{date}</dc:date>")
     };
     let opf = format!(
-        r#"<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>{title}</dc:title><dc:creator>{author}</dc:creator><dc:identifier id="id">{isbn_id}</dc:identifier><dc:language>vi</dc:language><dc:subject>Lập trình</dc:subject>{date_tag}</metadata></package>"#
+        r#"<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>{title}</dc:title><dc:creator>{author}</dc:creator><dc:identifier id="id">{isbn_id}</dc:identifier><dc:language>vi</dc:language>{subject_tag}{date_tag}</metadata></package>"#
     );
     let container = r#"<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#;
     let mut cur = std::io::Cursor::new(vec![]);

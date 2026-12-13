@@ -29,6 +29,16 @@ fn fold(s: &str) -> String {
         .collect()
 }
 
+/// Lower-case, diacritic-free alphanumeric tokens of any text (no extension or version logic).
+pub fn fold_tokens(text: &str) -> Vec<String> {
+    let folded = fold(text);
+    folded
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|t| !t.is_empty())
+        .map(String::from)
+        .collect()
+}
+
 fn strip_extension(name: &str) -> &str {
     match name.rfind('.') {
         Some(i) if i > 0 => {

@@ -30,8 +30,7 @@ fn v1_database_is_upgraded_in_place_and_keeps_its_data() {
     let db = dir.path().join("bo.db");
     make_v1(&db);
     let s = Store::open(&db).unwrap();
-    assert_eq!(s.schema_version(), 4);
-    assert_eq!(SCHEMA_VERSION, 4);
+    assert_eq!(s.schema_version(), SCHEMA_VERSION);
     let t = tables(&s);
     for name in [
         "batches",
@@ -64,7 +63,7 @@ fn v2_database_reopens_unchanged() {
             .unwrap();
     }
     let s = Store::open(&db).unwrap();
-    assert_eq!(s.schema_version(), 4);
+    assert_eq!(s.schema_version(), SCHEMA_VERSION);
     let n: i64 = s
         .conn()
         .query_row("SELECT COUNT(*) FROM batches", [], |r| r.get(0))
@@ -97,18 +96,21 @@ fn ops_table_has_the_journal_columns() {
 }
 
 #[test]
-fn database_newer_than_v4_is_still_rejected_untouched() {
+fn database_newer_than_current_is_still_rejected_untouched() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("f.db");
     {
         let c = rusqlite::Connection::open(&db).unwrap();
-        c.execute_batch("CREATE TABLE future (x); PRAGMA user_version = 5;")
-            .unwrap();
+        c.execute_batch(&format!(
+            "CREATE TABLE future (x); PRAGMA user_version = {};",
+            SCHEMA_VERSION + 1
+        ))
+        .unwrap();
     }
     let before = std::fs::read(&db).unwrap();
     assert!(matches!(
         Store::open(&db),
-        Err(StoreError::NewerSchema { found: 5, supported: 4 })
+        Err(StoreError::NewerSchema { found, supported }) if found == SCHEMA_VERSION + 1 && supported == SCHEMA_VERSION
     ));
     assert_eq!(std::fs::read(&db).unwrap(), before);
 }
@@ -134,7 +136,7 @@ fn v2_database_with_data_is_upgraded_without_losing_rows() {
         }
     }
     let s = Store::open(&db).unwrap();
-    assert_eq!(s.schema_version(), 4);
+    assert_eq!(s.schema_version(), SCHEMA_VERSION);
     let (n, null_ctime): (i64, i64) = s
         .conn()
         .query_row("SELECT COUNT(*), SUM(ctime IS NULL) FROM files", [], |r| {

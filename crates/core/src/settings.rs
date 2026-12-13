@@ -14,6 +14,10 @@ pub struct Settings {
     pub name_threshold: f64,
     pub size_pct: f64,
     pub max_block: usize,
+    /// Confidence at or above which a topic suggestion is `high`.
+    pub threshold_high: f64,
+    /// Confidence at or above which a topic suggestion is `medium`; below it goes to the review queue.
+    pub threshold_low: f64,
 }
 
 impl Default for Settings {
@@ -25,6 +29,8 @@ impl Default for Settings {
             name_threshold: p.name_threshold,
             size_pct: p.size_pct,
             max_block: p.max_block,
+            threshold_high: 0.8,
+            threshold_low: 0.5,
         }
     }
 }
@@ -55,6 +61,10 @@ impl Settings {
         }
         if !(10..=5000).contains(&self.max_block) {
             return Err("Giới hạn khối phải từ 10 đến 5000.".into());
+        }
+        let ok = |v: f64| v > 0.0 && v <= 1.0;
+        if !(ok(self.threshold_high) && ok(self.threshold_low) && self.threshold_low <= self.threshold_high) {
+            return Err("Ngưỡng tin cậy phải trong khoảng (0; 1] và ngưỡng thấp không lớn hơn ngưỡng cao.".into());
         }
         if self.preferred_roots.len() > 50
             || self

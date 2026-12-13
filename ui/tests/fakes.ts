@@ -7,6 +7,8 @@ export const DEFAULT_SETTINGS: SettingsDto = {
   nameThreshold: 0.85,
   sizePct: 2,
   maxBlock: 300,
+  thresholdHigh: 0.8,
+  thresholdLow: 0.5,
 };
 
 export const member = (id: number, name: string, ext: string, size: number): MemberDto => ({

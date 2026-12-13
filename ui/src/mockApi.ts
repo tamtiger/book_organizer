@@ -65,7 +65,7 @@ function sampleSimilar(): SimilarGroupDto[] {
 export function createMockApi(): Api {
   const groups = sampleGroups();
   let similar = sampleSimilar();
-  let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300 };
+  let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5 };
   const batches: BatchDto[] = [];
   let handlers: ScanHandlers | null = null;
   let timer: number | undefined;

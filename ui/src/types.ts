@@ -122,4 +122,6 @@ export interface SettingsDto {
   nameThreshold: number;
   sizePct: number;
   maxBlock: number;
+  thresholdHigh: number;
+  thresholdLow: number;
 }

@@ -24,6 +24,11 @@ use crate::settings::Settings;
 use crate::similar::{SimilarGroup, similar_groups};
 use crate::store::{Store, StoreError};
 
+pub use crate::service_classify::{
+    AssignDto, AssignResultDto, LevelCountsDto, ReasonDto, SuggestionDto, SuggestionFilterDto, SuggestionPageDto,
+    TopicDto,
+};
+
 // ---------------------------------------------------------------- DTOs
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -198,7 +203,7 @@ pub type SettingsDto = Settings;
 
 // ---------------------------------------------------------------- errors
 
-fn store_err(e: StoreError) -> ErrorDto {
+pub(crate) fn store_err(e: StoreError) -> ErrorDto {
     match e {
         StoreError::NewerSchema { .. } => ErrorDto::new(
             "newer_schema",
@@ -208,7 +213,7 @@ fn store_err(e: StoreError) -> ErrorDto {
     }
 }
 
-fn sqlite_err(_: rusqlite::Error) -> ErrorDto {
+pub(crate) fn sqlite_err(_: rusqlite::Error) -> ErrorDto {
     ErrorDto::new("store_error", "Không đọc hoặc ghi được cơ sở dữ liệu.")
 }
 
@@ -328,7 +333,7 @@ fn plan_dto(p: &Plan) -> PlanDto {
 // ---------------------------------------------------------------- service
 
 pub struct Service {
-    db: PathBuf,
+    pub(crate) db: PathBuf,
     recycler: Arc<dyn Recycler + Send + Sync>,
 }
 
@@ -351,7 +356,7 @@ impl Service {
         Ok(())
     }
 
-    fn store(&self) -> Result<Store, ErrorDto> {
+    pub(crate) fn store(&self) -> Result<Store, ErrorDto> {
         Store::open(&self.db).map_err(store_err)
     }
 

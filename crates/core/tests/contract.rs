@@ -197,7 +197,8 @@ fn similar_and_settings_dtos_have_stable_fields() {
         to_value(&s),
         json!({
             "preferredRoots": [], "formatOrder": ["epub", "pdf", "mobi"],
-            "nameThreshold": 0.85, "sizePct": 2.0, "maxBlock": 300
+            "nameThreshold": 0.85, "sizePct": 2.0, "maxBlock": 300,
+            "thresholdHigh": 0.8, "thresholdLow": 0.5
         })
     );
 }

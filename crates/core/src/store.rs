@@ -6,7 +6,7 @@ use std::path::Path;
 use rusqlite::Connection;
 
 /// Schema version this build understands.
-pub const SCHEMA_VERSION: u32 = 4;
+pub const SCHEMA_VERSION: u32 = 5;
 
 #[derive(Debug)]
 pub enum StoreError {
@@ -135,6 +135,30 @@ CREATE TABLE book_meta (
 CREATE INDEX book_meta_author ON book_meta(author);
 ";
 
+pub const MIGRATION_V5: &str = "
+CREATE TABLE topics (
+    id        INTEGER PRIMARY KEY,
+    name      TEXT NOT NULL,
+    parent_id INTEGER REFERENCES topics(id),
+    keywords  TEXT NOT NULL DEFAULT '',
+    position  INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX topics_name ON topics(COALESCE(parent_id, 0), name COLLATE NOCASE);
+CREATE TABLE topic_rules (
+    id       INTEGER PRIMARY KEY,
+    kind     TEXT NOT NULL,
+    pattern  TEXT NOT NULL,
+    topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+    UNIQUE (kind, pattern)
+);
+CREATE TABLE assignments (
+    file_id    INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+    topic_id   INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX assignments_topic ON assignments(topic_id);
+";
+
 pub struct Store {
     conn: Connection,
 }
@@ -168,6 +192,7 @@ impl Store {
             (2, MIGRATION_V2),
             (3, MIGRATION_V3),
             (4, MIGRATION_V4),
+            (5, MIGRATION_V5),
         ] {
             if found < version {
                 conn.execute_batch(&format!("BEGIN; {sql} PRAGMA user_version = {version}; COMMIT;"))?;

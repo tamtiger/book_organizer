@@ -26,7 +26,7 @@ describe("Cài đặt", () => {
 
   it("removes a folder and reorders formats", async () => {
     const api = makeApi({
-      settings: async () => ({ preferredRoots: ["D:\\A", "D:\\B"], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300 }),
+      settings: async () => ({ preferredRoots: ["D:\\A", "D:\\B"], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5 }),
     });
     const { user } = await openSettings(api).catch(async () => {
       // this fake has folders, so the empty-text wait above is skipped
