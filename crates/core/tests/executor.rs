@@ -398,7 +398,63 @@ fn cancel_leaves_remaining_ops_pending() {
         .conn()
         .query_row("SELECT status FROM batches", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(st, "interrupted");
+    assert_eq!(st, "cancelled", "F5: lô bị người dùng hủy có trạng thái riêng");
+}
+
+fn batch_status(e: &Env) -> String {
+    e.store
+        .conn()
+        .query_row("SELECT status FROM batches", [], |r| r.get(0))
+        .unwrap()
+}
+
+#[test]
+fn undo_of_a_cancelled_batch_works_and_cancelling_undo_first_keeps_the_status() {
+    let (mut e, p) = env();
+    let bin = FakeBin::new(&e.bin);
+    let ctl = ScanControl::new();
+    let s = apply(&mut e.store, &p, &bin, &ScanControl::new()).unwrap();
+    assert_eq!(s.done, 3);
+    assert_eq!(batch_status(&e), "done");
+    // F4: cancelling the undo before any file is restored must not touch the status
+    ctl.cancel();
+    let u = bo_core::executor::undo_ctl(&mut e.store, s.batch_id, &bin, &ctl).unwrap();
+    assert_eq!(u.restored, 0);
+    assert_eq!(
+        batch_status(&e),
+        "done",
+        "F4: chưa hoàn tác file nào thì giữ nguyên trạng thái"
+    );
+    // a normal undo still works afterwards
+    let u = undo(&mut e.store, s.batch_id, &bin).unwrap();
+    assert_eq!(u.restored, 3);
+    assert_eq!(batch_status(&e), "undone");
+}
+
+#[test]
+fn a_cancelled_batch_with_done_ops_can_be_undone() {
+    let (mut e, p) = env();
+    let bin = FakeBin::new(&e.bin);
+    let s = apply(&mut e.store, &p, &bin, &ScanControl::new()).unwrap();
+    // Simulate a user cancel after some work: one op back to pending, batch marked cancelled.
+    e.store
+        .conn()
+        .execute(
+            "UPDATE ops SET state='pending' WHERE id = (SELECT MAX(id) FROM ops)",
+            [],
+        )
+        .unwrap();
+    e.store
+        .conn()
+        .execute("UPDATE batches SET status='cancelled'", [])
+        .unwrap();
+    let u = undo(&mut e.store, s.batch_id, &bin).unwrap();
+    assert_eq!(u.restored, 2);
+    assert_eq!(
+        batch_status(&e),
+        "undone",
+        "op pending chưa từng chạy nên không có gì để hoàn tác"
+    );
 }
 
 /// Invariant: after apply, at least one copy of the 70 KB content is still on disk.

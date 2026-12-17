@@ -44,8 +44,6 @@ pub(crate) use map::*;
 pub struct Service {
     pub(crate) db: PathBuf,
     pub(crate) recycler: Arc<dyn Recycler + Send + Sync>,
-    /// The last rename preview (request key, plan digest), so apply can refuse a changed plan.
-    pub(crate) rename_preview: std::sync::Mutex<Option<(String, String)>>,
     /// Content vectors reused between suggestion pages, reports and clusters.
     pub(crate) embed_cache: crate::service_classify::EmbedCache,
 }
@@ -55,7 +53,6 @@ impl Service {
         Service {
             db,
             recycler,
-            rename_preview: std::sync::Mutex::new(None),
             embed_cache: Default::default(),
         }
     }

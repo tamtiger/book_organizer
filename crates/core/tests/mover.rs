@@ -507,6 +507,54 @@ fn recovery_settles_interrupted_moves_from_the_disk() {
     assert_eq!(status, "done");
 }
 
+/// R22: a crash between "copy verified" and "recycle source" leaves both files; when both still
+/// match the recorded size and mtime the op is `failed/source_not_removed` (undo recycles the
+/// orphan copy); with any doubt it stays `both_exist` and nothing is deleted.
+#[test]
+fn recovery_tracks_a_verified_copy_whose_source_was_not_removed() {
+    let mut e = env(&[("e.txt", b"EEE"), ("f.txt", b"FFF")]);
+    let reqs = [
+        req(&e, &e.root.join("e.txt"), &e.root.join("T/e.txt")),
+        req(&e, &e.root.join("f.txt"), &e.root.join("T/f.txt")),
+    ];
+    let opts = MoveOptions::default();
+    let plan = plan_moves(&e.store, &reqs, &opts).unwrap();
+    let sum = apply_moves(&mut e.store, &plan, &e.rec, &ScanControl::new(), &opts).unwrap();
+    assert_eq!(sum.done, 2);
+    e.store
+        .conn()
+        .execute(
+            "UPDATE ops SET state = 'in_progress' WHERE batch_id = ?1",
+            [sum.batch_id],
+        )
+        .unwrap();
+    let root = &e.root;
+    // e: source is back, same size and same mtime as the moved copy (verified copy, source kept)
+    let mtime = fs::metadata(root.join("T/e.txt")).unwrap().modified().unwrap();
+    fs::write(root.join("e.txt"), b"EEE").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(root.join("e.txt"))
+        .unwrap()
+        .set_modified(mtime)
+        .unwrap();
+    // f: both exist but the destination no longer matches the recorded size -> not sure
+    fs::write(root.join("f.txt"), b"FFF").unwrap();
+    fs::write(root.join("T/f.txt"), b"FFF-edited").unwrap();
+    recover(&mut e.store, &e.rec).unwrap();
+    let st = states(&e, sum.batch_id);
+    assert_eq!(st[0], ("failed".to_string(), Some("source_not_removed".to_string())));
+    assert_eq!(st[1], ("failed".to_string(), Some("both_exist".to_string())));
+    assert!(root.join("T/f.txt").exists() && root.join("f.txt").exists());
+    // undo recycles the orphan copy of e and keeps the source
+    undo(&mut e.store, sum.batch_id, &e.rec).unwrap();
+    assert!(root.join("e.txt").exists());
+    assert!(!root.join("T/e.txt").exists());
+    let st = states(&e, sum.batch_id);
+    assert_eq!(st[0], ("undone".to_string(), Some("copy_removed".to_string())));
+    assert_eq!(st[1], ("failed".to_string(), Some("both_exist".to_string())));
+}
+
 #[test]
 fn cancel_stops_between_files_and_the_batch_is_interrupted() {
     let mut e = env(&[("a.txt", b"1"), ("b.txt", b"2")]);
@@ -522,6 +570,42 @@ fn cancel_stops_between_files_and_the_batch_is_interrupted() {
     assert!(sum.cancelled);
     assert_eq!(sum.done, 0);
     assert!(e.root.join("a.txt").exists());
+    // F5: a batch the user cancelled is `cancelled`, not `interrupted` (crash leftovers).
+    assert_eq!(batch_status(&e, sum.batch_id), "cancelled");
+    // Recovery leaves it alone and it stays cancelled.
+    recover(&mut e.store, &e.rec).unwrap();
+    assert_eq!(batch_status(&e, sum.batch_id), "cancelled");
+}
+
+fn batch_status(e: &Env, batch: i64) -> String {
+    e.store
+        .conn()
+        .query_row("SELECT status FROM batches WHERE id = ?1", [batch], |r| r.get(0))
+        .unwrap()
+}
+
+#[test]
+fn cancelling_a_move_undo_before_any_restore_keeps_the_batch_status() {
+    let mut e = env(&[("a.txt", b"1"), ("b.txt", b"2")]);
+    let reqs = [
+        req(&e, &e.root.join("a.txt"), &e.root.join("T/a.txt")),
+        req(&e, &e.root.join("b.txt"), &e.root.join("T/b.txt")),
+    ];
+    let (_, sum) = run(&mut e, &reqs, false);
+    assert_eq!(sum.done, 2);
+    let ctl = ScanControl::new();
+    ctl.cancel();
+    let u = bo_core::executor::undo_ctl(&mut e.store, sum.batch_id, &e.rec, &ctl).unwrap();
+    assert_eq!(u.restored, 0);
+    assert_eq!(batch_status(&e, sum.batch_id), "done", "F4");
+    // a cancelled batch (apply was cancelled after one move) is undoable like a done one
+    e.store
+        .conn()
+        .execute("UPDATE batches SET status = 'cancelled' WHERE id = ?1", [sum.batch_id])
+        .unwrap();
+    let u = undo(&mut e.store, sum.batch_id, &e.rec).unwrap();
+    assert_eq!(u.restored, 2);
+    assert_eq!(batch_status(&e, sum.batch_id), "undone");
 }
 
 #[test]

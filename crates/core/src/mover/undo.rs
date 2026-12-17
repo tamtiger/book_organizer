@@ -108,6 +108,10 @@ pub fn undo_moves_ctl(
             }
         }
     }
+    if cancelled && sum.restored == 0 {
+        // Stopped before any file came back: the batch is exactly as it was.
+        return Ok(sum);
+    }
     if !cancelled {
         undo_orphan_copies(store, batch_id, rec, &mut sum)?;
     }

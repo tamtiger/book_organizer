@@ -21,6 +21,12 @@
 - Cập nhật tài liệu `docs/02` đến `docs/11` cho khớp code, kể cả rủi ro mở R21 đến R24.
 
 ### Sửa
+- Băm file không còn O(n²): cập nhật hash theo `id` và chọn nhóm trùng bằng một lượt `GROUP BY` (5.000 file từ 6,77 giây xuống 0,34 giây, kết quả hash không đổi).
+- Khôi phục sau sập giữa lúc copy khác ổ và recycle nguồn ghi `failed/source_not_removed` khi bản sao đã khớp size và mtime, nên hoàn tác được; trường hợp không chắc vẫn không xóa gì.
+- Bản xem trước đổi tên được lưu bền trong cơ sở dữ liệu, nên `rename_plan_changed` còn hiệu lực sau khi khởi động lại ứng dụng.
+- Thư mục không đọc được chỉ khiến giữ lại các dòng nằm dưới nó; file đã xóa ở nơi khác trong cùng root vẫn được dọn.
+- Hủy hoàn tác khi chưa khôi phục file nào không đổi lô thành `partially_undone`; lô bị người dùng hủy có trạng thái riêng `cancelled` (thay vì `interrupted`), hoàn tác được như lô thường.
+- Đích di chuyển có khoảng trắng đầu/cuối được kiểm tra và dùng cùng một giá trị đã cắt.
 - Quét gặp thư mục không đọc được không còn xóa dòng catalog, metadata và phân loại của cả root.
 - Hoàn tác và khôi phục việc xóa khôi phục đúng mục Thùng rác của chính thao tác, không nhầm file cùng tên và cùng dung lượng bị xóa ngoài ứng dụng.
 - Hoàn tác xử lý được bản sao mồ côi khi di chuyển liên ổ không recycle được nguồn.

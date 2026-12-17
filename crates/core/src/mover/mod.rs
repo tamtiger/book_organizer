@@ -23,6 +23,7 @@ use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
 use crate::control::ScanControl;
 use crate::executor::{
     ApplySummary, Recycler, UndoSummary, exists, now_secs, ops_in_state, refresh_batch_status, set_state,
+    settle_batch_status,
 };
 use crate::hasher;
 use crate::scanner::{ctime_nanos, file_identity, hex_id, long_path, mtime_nanos, plain_path};

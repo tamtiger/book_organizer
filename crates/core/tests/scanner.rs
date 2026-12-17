@@ -387,7 +387,7 @@ fn count_files(store: &Store) -> i64 {
 }
 
 #[test]
-fn unreadable_directory_does_not_purge_its_rows_and_a_clean_scan_still_purges() {
+fn unreadable_directory_protects_only_its_own_rows_and_a_clean_scan_purges_the_rest() {
     let dir = tempfile::tempdir().unwrap();
     let r = dir.path();
     fs::create_dir(r.join("sub")).unwrap();
@@ -410,8 +410,16 @@ fn unreadable_directory_does_not_purge_its_rows_and_a_clean_scan_still_purges() 
         let s = run_scan(&mut store, r, &[]);
         assert_eq!(s.status, RunStatus::Completed);
         assert!(s.errors >= 1);
-        // Nothing is purged from a root whose scan was partial, not even the vanished file.
-        assert_eq!(count_files(&store), 2);
+        // F2: only rows under the unreadable directory are protected; the vanished file elsewhere
+        // in the same root is still purged.
+        assert_eq!(count_files(&store), 1);
+        let kept: i64 = store
+            .conn()
+            .query_row("SELECT COUNT(*) FROM files WHERE path LIKE '%keep.pdf'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(kept, 1);
         let metas: i64 = store
             .conn()
             .query_row("SELECT COUNT(*) FROM book_meta", [], |r| r.get(0))

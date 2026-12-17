@@ -724,7 +724,7 @@ fn cancelling_an_apply_midway_keeps_done_ops_undoable_and_releases_the_writer() 
     assert_eq!(r.done, 1, "chỉ thao tác đầu chạy xong");
     assert!(!e.core.batch_cancel(), "lô đã kết thúc, không còn gì để hủy");
     let h = e.core.history().unwrap();
-    assert_eq!(h.batches[0].status, "interrupted");
+    assert_eq!(h.batches[0].status, "cancelled");
     assert_eq!(h.batches[0].counts.get("done"), Some(&1));
     assert_eq!(h.batches[0].counts.get("pending"), Some(&1));
     // the writer lock is free again: undo works and brings the one deleted file back

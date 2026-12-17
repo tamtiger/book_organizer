@@ -103,7 +103,7 @@ fn check_exact_dests(items: &[MoveToDto]) -> Result<Vec<MoveRequest>, ErrorDto> 
             }
             Ok(MoveRequest {
                 file_id: i.file_id,
-                to: i.to.clone(),
+                to: to.to_string(),
             })
         })
         .collect()

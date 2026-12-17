@@ -306,3 +306,29 @@ fn exact_destinations_must_be_absolute_plain_paths() {
     assert_eq!((r.done, r.blocked), (0, 1));
     assert!(e.root.join("a.pdf").exists());
 }
+
+/// F6: the destination that is validated is the destination that is used (surrounding whitespace
+/// is trimmed once, for preview and apply alike).
+#[test]
+fn exact_destination_whitespace_is_trimmed_consistently() {
+    let e = env();
+    put(&e, "a.pdf", b"a");
+    scan(&e);
+    let want = e.root.join("renamed.pdf").to_string_lossy().into_owned();
+    let items = vec![MoveToDto {
+        file_id: fid(&e, "a.pdf"),
+        to: format!("  {want}  "),
+    }];
+    let plan = e.svc.preview_move_to(&items).unwrap();
+    assert_eq!(plan.planned_count, 1, "{plan:?}");
+    assert_eq!(plan.ops[0].to, want);
+    let r = e.svc.apply_move_to(&items, &ScanControl::new()).unwrap();
+    assert_eq!(r.done, 1);
+    assert!(Path::new(&want).exists() && !e.root.join("a.pdf").exists());
+    // whitespace-only is still a bad destination
+    let blank = vec![MoveToDto {
+        file_id: fid(&e, "renamed.pdf"),
+        to: "   ".into(),
+    }];
+    assert_eq!(e.svc.preview_move_to(&blank).unwrap_err().code, "bad_dest");
+}

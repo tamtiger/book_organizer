@@ -59,36 +59,51 @@ pub(crate) fn full(path: &Path) -> std::io::Result<[u8; 32]> {
 }
 
 struct Candidate {
-    ident: String,
     path: String,
     size: i64,
+    /// Row ids of every path of this physical file (hardlinks): updates go by primary key.
+    ids: Vec<i64>,
 }
 
 /// One representative path per physical file, in size order.
 fn representatives(store: &Store, sql: &str) -> Result<Vec<Candidate>> {
     let mut stmt = store.conn().prepare(sql)?;
     let rows = stmt.query_map([], |r| {
-        Ok(Candidate {
-            ident: r.get(0)?,
-            path: r.get(1)?,
-            size: r.get(2)?,
-        })
+        Ok((
+            r.get::<_, String>(0)?,
+            Candidate {
+                path: r.get(1)?,
+                size: r.get(2)?,
+                ids: vec![r.get(3)?],
+            },
+        ))
     })?;
     let mut seen: BTreeMap<String, Candidate> = BTreeMap::new();
-    for c in rows {
-        let c = c?;
-        seen.entry(c.ident.clone()).or_insert(c);
+    for row in rows {
+        let (ident, c) = row?;
+        match seen.entry(ident) {
+            std::collections::btree_map::Entry::Occupied(mut e) => e.get_mut().ids.extend(c.ids),
+            std::collections::btree_map::Entry::Vacant(e) => {
+                e.insert(c);
+            }
+        }
     }
     let mut v: Vec<Candidate> = seen.into_values().collect();
     v.sort_by(|a, b| (a.size, &a.path).cmp(&(b.size, &b.path)));
     Ok(v)
 }
 
-fn mark_error(store: &Store, ident_sql_value: &str, reason: &str) -> Result<()> {
-    store.conn().execute(
-        &format!("UPDATE files SET status='error', error_reason=?1 WHERE ({IDENT}) = ?2"),
-        rusqlite::params![reason, ident_sql_value],
-    )?;
+/// The three UPDATEs key on `id` (primary key): an expression over `volume_id`/`file_id` cannot
+/// use the `files_identity` index and made every update scan the table (R21, O(n^2)).
+const SET_ERROR_SQL: &str = "UPDATE files SET status='error', error_reason=?1 WHERE id = ?2";
+const SET_HEAD_TAIL_SQL: &str = "UPDATE files SET hash_head=?1, hash_tail=?2 WHERE id = ?3";
+const SET_FULL_SQL: &str = "UPDATE files SET hash_full=?1 WHERE id = ?2";
+
+fn mark_error(store: &Store, ids: &[i64], reason: &str) -> Result<()> {
+    let mut stmt = store.conn().prepare_cached(SET_ERROR_SQL)?;
+    for id in ids {
+        stmt.execute(rusqlite::params![reason, id])?;
+    }
     Ok(())
 }
 
@@ -111,7 +126,7 @@ pub fn hash_pending(store: &mut Store, ctl: &ScanControl, progress: &mut dyn FnM
 
     // Stage A: head + tail for every size group with at least two physical files.
     let sql_a = format!(
-        "SELECT ({IDENT}), path, size FROM files
+        "SELECT ({IDENT}), path, size, id FROM files
          WHERE {ELIGIBLE} AND hash_head IS NULL
            AND size IN (SELECT size FROM files WHERE {ELIGIBLE} GROUP BY size
                         HAVING COUNT(DISTINCT ({IDENT})) >= 2)"
@@ -128,17 +143,17 @@ pub fn hash_pending(store: &mut Store, ctl: &ScanControl, progress: &mut dyn FnM
         match head_tail(Path::new(&c.path), c.size as u64) {
             Ok((h, t)) => {
                 batch.begin()?;
-                store.conn().execute(
-                    &format!("UPDATE files SET hash_head=?1, hash_tail=?2 WHERE ({IDENT}) = ?3 AND size = ?4"),
-                    rusqlite::params![h.as_slice(), t.as_slice(), c.ident, c.size],
-                )?;
+                let mut stmt = store.conn().prepare_cached(SET_HEAD_TAIL_SQL)?;
+                for id in &c.ids {
+                    stmt.execute(rusqlite::params![h.as_slice(), t.as_slice(), id])?;
+                }
                 batch.wrote()?;
                 stats.head_tail_hashed += 1;
                 prog.files_hashed += 1;
             }
             Err(e) => {
                 batch.begin()?;
-                mark_error(store, &c.ident, reason_of(&e))?;
+                mark_error(store, &c.ids, reason_of(&e))?;
                 batch.wrote()?;
                 stats.errors += 1;
                 prog.errors += 1;
@@ -148,14 +163,16 @@ pub fn hash_pending(store: &mut Store, ctl: &ScanControl, progress: &mut dyn FnM
     }
 
     // Stage B: full hash only where size, head and tail all match another physical file.
+    // The groups are built with one GROUP BY pass; a correlated EXISTS over `files g` walked the
+    // whole size group once per row (O(n^2) when thousands of files share a size).
     let sql_b = format!(
-        "SELECT ({IDENT}), path, size FROM files
+        "SELECT ({IDENT}), path, size, id FROM files
          WHERE {ELIGIBLE} AND hash_full IS NULL AND hash_head IS NOT NULL
-           AND EXISTS (SELECT 1 FROM files g
-                       WHERE g.status='ok' AND (g.flags & 3) = 0 AND g.size = files.size
-                         AND g.hash_head = files.hash_head AND g.hash_tail = files.hash_tail
-                         AND (COALESCE(g.volume_id,'?') || ':' || COALESCE(g.file_id, 'id' || g.id))
-                             != (COALESCE(files.volume_id,'?') || ':' || COALESCE(files.file_id, 'id' || files.id)))"
+           AND (size, hash_head, hash_tail) IN (
+               SELECT size, hash_head, hash_tail FROM files
+               WHERE status='ok' AND (flags & 3) = 0 AND hash_head IS NOT NULL AND hash_tail IS NOT NULL
+               GROUP BY size, hash_head, hash_tail
+               HAVING COUNT(DISTINCT ({IDENT})) >= 2)"
     );
     batch.commit()?;
     for c in representatives(store, &sql_b)? {
@@ -170,17 +187,17 @@ pub fn hash_pending(store: &mut Store, ctl: &ScanControl, progress: &mut dyn FnM
         match full(Path::new(&c.path)) {
             Ok(h) => {
                 batch.begin()?;
-                store.conn().execute(
-                    &format!("UPDATE files SET hash_full=?1 WHERE ({IDENT}) = ?2 AND size = ?3"),
-                    rusqlite::params![h.as_slice(), c.ident, c.size],
-                )?;
+                let mut stmt = store.conn().prepare_cached(SET_FULL_SQL)?;
+                for id in &c.ids {
+                    stmt.execute(rusqlite::params![h.as_slice(), id])?;
+                }
                 batch.wrote()?;
                 stats.full_hashed += 1;
                 prog.files_hashed += 1;
             }
             Err(e) => {
                 batch.begin()?;
-                mark_error(store, &c.ident, reason_of(&e))?;
+                mark_error(store, &c.ids, reason_of(&e))?;
                 batch.wrote()?;
                 stats.errors += 1;
                 prog.errors += 1;
@@ -190,4 +207,30 @@ pub fn hash_pending(store: &mut Store, ctl: &ScanControl, progress: &mut dyn FnM
     }
     batch.commit()?;
     Ok(stats)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// R21: every UPDATE the hasher runs must be a primary-key lookup (no scan, no size-index walk).
+    #[test]
+    fn hasher_updates_use_an_index() {
+        let store = Store::open_in_memory().unwrap();
+        for sql in [SET_ERROR_SQL, SET_HEAD_TAIL_SQL, SET_FULL_SQL] {
+            let mut stmt = store.conn().prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
+            let n = stmt.parameter_count();
+            let plan: Vec<String> = stmt
+                .query_map(rusqlite::params_from_iter(std::iter::repeat_n(1, n)), |r| {
+                    r.get::<_, String>(3)
+                })
+                .unwrap()
+                .map(|r| r.unwrap())
+                .collect();
+            let text = plan.join(" | ");
+            assert!(!text.contains("SCAN"), "{sql} -> {text}");
+            // A `size = ?` index search is no better when thousands of files share a size.
+            assert!(text.contains("USING INTEGER PRIMARY KEY"), "{sql} -> {text}");
+        }
+    }
 }

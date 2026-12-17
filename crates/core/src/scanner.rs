@@ -244,6 +244,19 @@ pub(crate) fn hex_id(volume: u32, index: u64) -> (String, String) {
 }
 
 /// Scan `roots` into `store`. Read-only on the scanned folders.
+/// True when `path` is one of `prefixes` or lies below one (directory boundary, ignoring letter
+/// case as Windows does).
+fn under_any(path: &str, prefixes: &[String]) -> bool {
+    let path = path.to_lowercase();
+    prefixes.iter().any(|p| {
+        let p = p.to_lowercase();
+        path == p
+            || path
+                .strip_prefix(&p)
+                .is_some_and(|rest| p.ends_with(['\\', '/']) || rest.starts_with(['\\', '/']))
+    })
+}
+
 pub fn scan(
     store: &mut Store,
     roots: &[PathBuf],
@@ -275,9 +288,10 @@ pub fn scan(
     conn.execute_batch("BEGIN")?;
     let mut stmt = conn.prepare(UPSERT)?;
 
-    // Only roots walked without any read error may purge vanished rows: a partial walk would
-    // otherwise delete rows (and, by cascade, book_meta/assignments) of files that still exist.
-    let mut clean_roots: Vec<PathBuf> = Vec::new();
+    // A directory or entry that could not be read protects the rows under it from the purge: a
+    // partial walk would otherwise delete rows (and, by cascade, book_meta/assignments) of files
+    // that still exist. Everything else in the root is purged as usual.
+    let mut walked: Vec<(i64, Vec<String>)> = Vec::new();
     'roots: for root in roots {
         let root = std::path::absolute(root)?;
         let vol = identity(&root, true).ok().map(|i| hex_id(i.volume, i.index).0);
@@ -288,22 +302,23 @@ pub fn scan(
             |r| r.get(0),
         )?;
         let mut stack: Vec<(PathBuf, String)> = vec![(root.clone(), String::new())];
-        let mut root_clean = true;
+        let mut protected: Vec<String> = Vec::new();
         while let Some((dir, rel_dir)) = stack.pop() {
             let entries = match fs::read_dir(long_path(&dir)) {
                 Ok(e) => e,
                 Err(_) => {
                     sum.errors += 1;
                     prog.errors += 1;
-                    root_clean = false;
+                    protected.push(plain_path(&dir.to_string_lossy()));
                     continue;
                 }
             };
             for entry in entries {
                 let Ok(entry) = entry else {
+                    // The entry's name is unknown: protect the whole directory it was listed in.
                     sum.errors += 1;
                     prog.errors += 1;
-                    root_clean = false;
+                    protected.push(plain_path(&dir.to_string_lossy()));
                     continue;
                 };
                 if !ctl.checkpoint() {
@@ -325,7 +340,7 @@ pub fn scan(
                 let Ok(meta) = entry.metadata() else {
                     sum.errors += 1;
                     prog.errors += 1;
-                    root_clean = false;
+                    protected.push(plain_path(&entry.path().to_string_lossy()));
                     continue;
                 };
                 let attrs = meta.file_attributes();
@@ -423,18 +438,30 @@ pub fn scan(
                 }
             }
         }
-        if root_clean {
-            clean_roots.push(root);
-        }
+        walked.push((root_id, protected));
     }
     drop(stmt);
     if sum.status == RunStatus::Completed {
-        // Rows not seen in a completed scan are gone from disk.
-        for root in &clean_roots {
-            conn.execute(
-                "DELETE FROM files WHERE last_seen_run != ?1 AND root_id = (SELECT id FROM roots WHERE path = ?2)",
-                rusqlite::params![run_id, root.to_string_lossy()],
-            )?;
+        // Rows not seen in a completed scan are gone from disk, except under a failed path.
+        for (root_id, protected) in &walked {
+            if protected.is_empty() {
+                conn.execute(
+                    "DELETE FROM files WHERE last_seen_run != ?1 AND root_id = ?2",
+                    rusqlite::params![run_id, root_id],
+                )?;
+                continue;
+            }
+            let stale: Vec<(i64, String)> = {
+                let mut st = conn.prepare("SELECT id, path FROM files WHERE last_seen_run != ?1 AND root_id = ?2")?;
+                st.query_map(rusqlite::params![run_id, root_id], |r| Ok((r.get(0)?, r.get(1)?)))?
+                    .collect::<std::result::Result<_, _>>()?
+            };
+            let mut del = conn.prepare("DELETE FROM files WHERE id = ?1")?;
+            for (id, path) in stale {
+                if !under_any(&path, protected) {
+                    del.execute([id])?;
+                }
+            }
         }
     }
     conn.execute_batch("COMMIT")?;
@@ -447,4 +474,20 @@ pub fn scan(
         rusqlite::params![sum.status.as_str(), finished.to_string(), run_id],
     )?;
     Ok(sum)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::under_any;
+
+    #[test]
+    fn prefix_match_respects_directory_boundaries_and_case() {
+        let p = vec![r"D:\Lib\Sub".to_string()];
+        assert!(under_any(r"D:\lib\sub", &p));
+        assert!(under_any(r"d:\LIB\SUB\x\a.pdf", &p));
+        assert!(!under_any(r"D:\Lib\Subway\a.pdf", &p));
+        assert!(!under_any(r"D:\Lib\a.pdf", &p));
+        let root = vec![r"D:\".to_string()];
+        assert!(under_any(r"D:\x\a.pdf", &root));
+    }
 }

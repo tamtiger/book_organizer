@@ -173,6 +173,12 @@ fn settle(store: &Store, op: &OpRow, rec: &dyn Recycler, call_failed: bool, wind
 }
 
 pub(crate) fn refresh_batch_status(store: &Store, batch: i64) -> Result<()> {
+    settle_batch_status(store, batch, false)
+}
+
+/// Sets `done` when no op is left to run. Otherwise `cancelled` if the user stopped the apply
+/// (`user_cancelled`), or `interrupted` for unfinished work left by a crash.
+pub(crate) fn settle_batch_status(store: &Store, batch: i64, user_cancelled: bool) -> Result<()> {
     let open: i64 = store.conn().query_row(
         "SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state IN ('pending','in_progress')",
         [batch],
@@ -180,7 +186,14 @@ pub(crate) fn refresh_batch_status(store: &Store, batch: i64) -> Result<()> {
     )?;
     store.conn().execute(
         "UPDATE batches SET status = ?1 WHERE id = ?2",
-        rusqlite::params![if open > 0 { "interrupted" } else { "done" }, batch],
+        rusqlite::params![
+            match (open > 0, user_cancelled) {
+                (false, _) => "done",
+                (true, true) => "cancelled",
+                (true, false) => "interrupted",
+            },
+            batch
+        ],
     )?;
     Ok(())
 }
@@ -303,7 +316,7 @@ pub fn apply(store: &mut Store, plan: &Plan, rec: &dyn Recycler, ctl: &ScanContr
             sum.failed += 1;
         }
     }
-    refresh_batch_status(store, batch_id)?;
+    settle_batch_status(store, batch_id, sum.cancelled)?;
     Ok(sum)
 }
 
@@ -354,8 +367,10 @@ pub fn undo_ctl(store: &mut Store, batch_id: i64, rec: &dyn Recycler, ctl: &Scan
         return crate::mover::undo_moves_ctl(store, batch_id, rec, &crate::mover::MoveOptions::default(), ctl);
     }
     let mut sum = UndoSummary::default();
+    let mut cancelled = false;
     for op in ops_in_state(store, Some(batch_id), "delete", &["done", "undo_skipped"])? {
         if !ctl.checkpoint() {
+            cancelled = true;
             break;
         }
         let path = Path::new(&op.path);
@@ -387,6 +402,10 @@ pub fn undo_ctl(store: &mut Store, batch_id: i64, rec: &dyn Recycler, ctl: &Scan
                 sum.skipped += 1;
             }
         }
+    }
+    if cancelled && sum.restored == 0 {
+        // Stopped before any file came back: the batch is exactly as it was.
+        return Ok(sum);
     }
     let left: i64 = store.conn().query_row(
         "SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state IN ('done','undo_skipped')",

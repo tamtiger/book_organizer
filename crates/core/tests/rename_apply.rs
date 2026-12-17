@@ -353,3 +353,68 @@ fn apply_refuses_when_the_data_changed_since_the_preview() {
     assert_ne!(again.rows[0].new_name, "01 a.txt");
     assert_eq!(svc.apply_rename(&req, &ScanControl::new()).unwrap().done, 1);
 }
+
+/// R23: the preview digest survives a restart (new `Service` on the same database file), is
+/// consumed by a successful apply, and only the latest preview is kept.
+#[test]
+fn preview_digest_survives_a_restart_and_is_consumed_by_apply() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("lib");
+    std::fs::create_dir_all(&root).unwrap();
+    let open = || {
+        Service::new(
+            tmp.path().join("bo.db"),
+            Arc::new(DirRecycler::new(tmp.path().join("bin")).unwrap()),
+        )
+    };
+    let svc = open();
+    std::fs::write(root.join("a.txt"), b"a").unwrap();
+    let rescan = |s: &Service| {
+        s.scan(std::slice::from_ref(&root), &[], &ScanControl::new(), &mut |_| {})
+            .unwrap()
+    };
+    rescan(&svc);
+    let a = svc
+        .suggestions(&Default::default())
+        .unwrap()
+        .items
+        .iter()
+        .find(|i| i.path.ends_with("a.txt"))
+        .unwrap()
+        .file_id;
+    let req = RenameRequestDto {
+        file_ids: vec![a],
+        rules: vec![Rule::Numbering {
+            start: 1,
+            step: 1,
+            width: 2,
+            position: bo_core::rename::NumberPosition::Prefix,
+            separator: " ".into(),
+        }],
+        exclude_ids: vec![],
+    };
+    assert_eq!(svc.rename_preview(&req).unwrap().rows[0].new_name, "01 a.txt");
+    std::fs::write(root.join("01 a.txt"), b"other").unwrap();
+    rescan(&svc);
+    drop(svc);
+    // "Restart": a new Service on the same file must still know the preview was for another plan.
+    let svc2 = open();
+    let err = svc2.apply_rename(&req, &ScanControl::new()).unwrap_err();
+    assert_eq!(err.code, "rename_plan_changed");
+    assert!(root.join("a.txt").exists());
+    // Preview again, restart, apply the unchanged plan: allowed, and the slot is then empty.
+    svc2.rename_preview(&req).unwrap();
+    drop(svc2);
+    let svc3 = open();
+    assert_eq!(svc3.apply_rename(&req, &ScanControl::new()).unwrap().done, 1);
+    let store = Store::open(&tmp.path().join("bo.db")).unwrap();
+    let left: i64 = store
+        .conn()
+        .query_row(
+            "SELECT COUNT(*) FROM settings WHERE key LIKE 'rename_preview%'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(left, 0, "digest dọn sau khi áp dụng");
+}

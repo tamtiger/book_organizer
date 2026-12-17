@@ -9,6 +9,7 @@ use crate::control::ScanControl;
 use crate::mover::{MoveOptions, MoveRequest, MoveStatus, apply_moves, plan_moves};
 use crate::rename::{DEFAULT_MAX_PATH, Facts, Rule, apply_rules, fit_stem, validate_all};
 use crate::service::{ApplyResultDto, ErrorDto, Service, apply_result_dto, sqlite_err, store_err};
+use crate::settings::{kv_get, kv_set};
 use crate::store::Store;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -238,6 +239,9 @@ fn build_plan(store: &Store, req: &RenameRequestDto) -> Result<(Vec<RenameItem>,
     ))
 }
 
+/// Settings key of the single stored preview slot: JSON `[request_key, plan_digest]`.
+const PREVIEW_KEY: &str = "rename_preview";
+
 /// Identifies a rename request (files and rules, not the exclusions) between preview and apply.
 fn request_key(req: &RenameRequestDto) -> String {
     serde_json::to_string(&(&req.file_ids, &req.rules)).unwrap_or_default()
@@ -255,7 +259,9 @@ impl Service {
     pub fn rename_preview(&self, req: &RenameRequestDto) -> Result<RenamePlanDto, ErrorDto> {
         let store = self.store()?;
         let (_, plan) = build_plan(&store, req)?;
-        *self.rename_preview.lock().unwrap_or_else(|e| e.into_inner()) = Some((request_key(req), plan_digest(&plan)));
+        // One slot, overwritten by every preview: the latest preview is the only one apply honours.
+        let slot = serde_json::to_string(&(request_key(req), plan_digest(&plan))).unwrap_or_default();
+        kv_set(&store, PREVIEW_KEY, &slot).map_err(store_err)?;
         Ok(plan)
     }
 
@@ -265,21 +271,24 @@ impl Service {
     pub fn apply_rename(&self, req: &RenameRequestDto, ctl: &ScanControl) -> Result<ApplyResultDto, ErrorDto> {
         let mut store = self.store()?;
         let (mut items, current) = build_plan(&store, req)?;
+        // Bound to the preview the user confirmed (kept in the database, so it also holds after a
+        // restart): if the data moved since, the plan is not the one they saw, so refuse.
+        let last: Option<(String, String)> = kv_get(&store, PREVIEW_KEY)
+            .map_err(store_err)?
+            .and_then(|v| serde_json::from_str(&v).ok());
+        if let Some((key, digest)) = last.as_ref()
+            && *key == request_key(req)
+            && *digest != plan_digest(&current)
         {
-            // Bound to the preview the user confirmed: if the data moved since, the plan is not
-            // the one they saw, so refuse instead of applying a different one.
-            let mut last = self.rename_preview.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some((key, digest)) = last.as_ref()
-                && *key == request_key(req)
-                && *digest != plan_digest(&current)
-            {
-                return Err(ErrorDto::new(
-                    "rename_plan_changed",
-                    "Dữ liệu đã thay đổi kể từ lúc xem trước. Hãy xem trước lại rồi áp dụng.",
-                ));
-            }
-            *last = None;
+            return Err(ErrorDto::new(
+                "rename_plan_changed",
+                "Dữ liệu đã thay đổi kể từ lúc xem trước. Hãy xem trước lại rồi áp dụng.",
+            ));
         }
+        store
+            .conn()
+            .execute("DELETE FROM settings WHERE key = ?1", [PREVIEW_KEY])
+            .map_err(sqlite_err)?;
         items.retain(|i| !req.exclude_ids.contains(&i.file_id));
         let opts = MoveOptions {
             allow_chain: true,

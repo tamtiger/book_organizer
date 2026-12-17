@@ -88,8 +88,15 @@ pub fn apply_moves(
             }
         }
     }
-    refresh_batch_status(store, batch_id)?;
+    settle_batch_status(store, batch_id, sum.cancelled)?;
     Ok(sum)
+}
+
+/// True when the file at `path` still has the size and mtime recorded for the op.
+fn matches_recorded(path: &str, op: &crate::executor::OpRow) -> bool {
+    fs::metadata(long_path(Path::new(path)))
+        .map(|m| m.is_file() && m.len() as i64 == op.pre_size && mtime_nanos(&m) == op.pre_mtime)
+        .unwrap_or(false)
 }
 
 /// Settles moves left `in_progress` by a crash from what is on disk. Never deletes user data;
@@ -122,6 +129,12 @@ pub fn recover_moves(store: &mut Store) -> Result<()> {
             (true, true) if same_file(Path::new(&op.path), Path::new(&to)) => {
                 set_state(store, op.id, "failed", Some("interrupted"))?
             }
+            // Two distinct files, both still exactly as recorded: the copy was verified and only the
+            // source recycle was lost. Same state as a live `source_not_removed`, which undo handles.
+            (true, true) if matches_recorded(&op.path, &op) && matches_recorded(&to, &op) => {
+                set_state(store, op.id, "failed", Some("source_not_removed"))?
+            }
+            // Not sure: keep both and delete nothing.
             (true, true) => set_state(store, op.id, "failed", Some("both_exist"))?,
             _ => set_state(store, op.id, "failed", Some("unverified"))?,
         }

@@ -4,37 +4,208 @@
   "id": "20261217-224403-core-followups",
   "title": "Sửa các lỗi còn lại trong core",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Sửa R21 (hasher O(n²)), R22 (both_exist), R23 (digest đổi tên bền), F2, F4, F5, F6 trong crates/core, mỗi mục có test hồi quy.",
   "nonGoals": [],
   "epicId": "20261217-224402-review-v1-followups",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Sửa các lỗi còn lại trong core",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "R21: câu UPDATE ghi hash_head/hash_tail dùng khoá có index (EXPLAIN QUERY PLAN không còn SCAN bảng files) và kết quả hash y hệt trước; đo trước/sau bằng tests/perf.rs, mục tiêu hash_pending 5.000 file dưới 3 giây (trước 9,4 giây).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-core-1",
+        "ev-chk-fmt-1",
+        "ev-chk-lint-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "R22: sau sập giữa copy và recycle nguồn, recover_moves phân biệt bản sao đã verify (size và mtime khớp) khỏi trạng thái không rõ: trường hợp đầu thành failed/source_not_removed (undo được), trường hợp không chắc giữ nguyên cả hai file và không xóa gì.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-core-1",
+        "ev-chk-fmt-1",
+        "ev-chk-lint-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "R23: digest xem trước đổi tên được lưu bền (kv trong DB), nên sau khi khởi động lại Service mới vẫn trả rename_plan_changed khi dữ liệu đã đổi; digest bị xóa sau khi áp dụng thành công.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-core-1",
+        "ev-chk-fmt-1",
+        "ev-chk-lint-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "F2: thư mục con không đọc được chỉ khiến giữ lại các dòng nằm dưới thư mục đó; dòng của file khác đã biến mất trong cùng root vẫn được dọn.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-core-1",
+        "ev-chk-fmt-1",
+        "ev-chk-lint-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "F4: hủy undo trước khi hoàn tác được file nào để lô ở trạng thái cũ (không partially_undone). F5: lô bị người dùng hủy có trạng thái riêng cancelled, không phải interrupted; dữ liệu cũ vẫn đọc được.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-core-1",
+        "ev-chk-fmt-1",
+        "ev-chk-lint-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "F6: check_exact_dests kiểm tra và truyền cùng một chuỗi đã trim, mã lỗi nhất quán với đích có khoảng trắng đầu/cuối.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-core-1",
+        "ev-chk-fmt-1",
+        "ev-chk-lint-1"
+      ]
     }
   ],
   "validationPlan": [
     {
       "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
+      "description": "Toàn bộ test dự án",
+      "command": "cargo test",
       "scope": "full",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
       ],
       "inputs": [
-        "**"
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "chk-core",
+      "description": "Test lõi bo_core",
+      "command": "cargo test -p bo_core",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy sạch",
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "src-tauri/src/**"
+      ]
+    },
+    {
+      "id": "chk-fmt",
+      "description": "rustfmt sạch",
+      "command": "cargo fmt --check",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "src-tauri/src/**"
       ]
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-chk-core-1",
+      "checkId": "chk-core",
+      "recordedAt": "2026-12-17T23:22:36.649+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "6a1a2a321a45f1a5b10ce335a3faa489274036ba0a37244101c549c6acd50392",
+      "durationMs": 11906
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-17T23:22:52.679+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "333289b1d4b9b0a8e7c8e1d852833a7bf4f1b54519aaaee7db019a292bb079da",
+      "durationMs": 14431
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-17T23:22:54.947+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c37102d6e3357961ff2db8768c3da11b25b148a35f654960d7c29c5c43a37ae4",
+      "durationMs": 1018
+    },
+    {
+      "id": "ev-chk-fmt-1",
+      "checkId": "chk-fmt",
+      "recordedAt": "2026-12-17T23:22:56.384+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "1133aa0d3ff743c08b912c81fe54a4d2d876eddd27d3564cd27077691ecade77",
+      "durationMs": 432
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-17T22:44:03.277+07:00",
-  "updatedAt": "2026-12-17T22:44:15.980+07:00"
+  "updatedAt": "2026-12-17T23:23:10.670+07:00",
+  "completedAt": "2026-12-17T23:23:10.670+07:00"
 }
