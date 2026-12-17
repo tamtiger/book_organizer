@@ -343,6 +343,8 @@ pub struct Service {
     pub(crate) recycler: Arc<dyn Recycler + Send + Sync>,
     /// The last rename preview (request key, plan digest), so apply can refuse a changed plan.
     pub(crate) rename_preview: std::sync::Mutex<Option<(String, String)>>,
+    /// Content vectors reused between suggestion pages, reports and clusters.
+    pub(crate) embed_cache: crate::service_classify::EmbedCache,
 }
 
 impl Service {
@@ -351,7 +353,14 @@ impl Service {
             db,
             recycler,
             rename_preview: std::sync::Mutex::new(None),
+            embed_cache: Default::default(),
         }
+    }
+
+    /// How many content vectors were computed (not reused) so far; for tests and diagnostics.
+    #[doc(hidden)]
+    pub fn embed_computations(&self) -> u64 {
+        self.embed_cache.computed()
     }
 
     /// Cheap synchronous validation so callers can refuse a bad scan request immediately.

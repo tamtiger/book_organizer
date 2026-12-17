@@ -69,7 +69,7 @@ impl Service {
     /// Groups the books that have no topic yet; the user names a group and assigns it in one go.
     pub fn clusters(&self) -> Result<ClustersDto, ErrorDto> {
         let store = self.store()?;
-        let ctx = load_ctx(&store)?;
+        let ctx = load_ctx(&store, &self.embed_cache)?;
         let all: Vec<_> = ctx
             .rows
             .iter()
@@ -116,7 +116,7 @@ impl Service {
 
     pub fn classification_report(&self) -> Result<ClassificationReportDto, ErrorDto> {
         let store = self.store()?;
-        let ctx = load_ctx(&store)?;
+        let ctx = load_ctx(&store, &self.embed_cache)?;
         let mut r = ClassificationReportDto {
             labelled: 0,
             topics_with_examples: ctx

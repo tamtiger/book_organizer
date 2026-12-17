@@ -6,6 +6,7 @@ use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::classify::{
     Facts, Rule, RuleKind, SEM_FLOOR, SEM_MIN_EXAMPLES, Semantic, TEMPLATE_VI, Thresholds, TopicDef, rule_key, suggest,
@@ -163,12 +164,30 @@ pub(crate) struct Ctx {
     pub defs: Vec<TopicDef>,
     pub rules: Vec<Rule>,
     /// Every healthy file with its content vector, in path order.
-    pub rows: Vec<(FileRow, SparseVec)>,
+    pub rows: Vec<(FileRow, Arc<SparseVec>)>,
     /// Content centroid of each topic, from the files assigned to it.
     pub centroids: HashMap<i64, Centroid>,
 }
 
-pub(crate) fn load_ctx(store: &crate::store::Store) -> Result<Ctx, ErrorDto> {
+/// Content vectors remembered between requests, keyed by the exact text they were embedded from.
+/// A change to a title, subject, file name, file move or anything else only changes the key of
+/// that one book, so a hit is always the vector `embed` would compute now: there is nothing to
+/// invalidate by hand. Entries not used by the latest load are dropped, so it never outgrows the
+/// library.
+#[derive(Default)]
+pub(crate) struct EmbedCache {
+    map: std::sync::Mutex<HashMap<String, Arc<SparseVec>>>,
+    computed: std::sync::atomic::AtomicU64,
+}
+
+impl EmbedCache {
+    /// How many vectors were computed (cache misses) so far.
+    pub(crate) fn computed(&self) -> u64 {
+        self.computed.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+pub(crate) fn load_ctx(store: &crate::store::Store, cache: &EmbedCache) -> Result<Ctx, ErrorDto> {
     let settings = Settings::load(store).map_err(store_err)?;
     let thr = Thresholds {
         high: settings.threshold_high,
@@ -222,17 +241,30 @@ pub(crate) fn load_ctx(store: &crate::store::Store) -> Result<Ctx, ErrorDto> {
         .map_err(sqlite_err)?;
     let mut centroids: HashMap<i64, Centroid> = HashMap::new();
     let mut rows = Vec::with_capacity(files.len());
+    // Take the remembered vectors out while loading (no lock is held during the work); a request
+    // running at the same time just starts from an empty map and recomputes.
+    let mut old = std::mem::take(&mut *cache.map.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
+    let mut used: HashMap<String, Arc<SparseVec>> = HashMap::with_capacity(files.len());
     for f in files {
         let stem = Path::new(&f.path)
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let v = embed(&text_of(f.title.as_deref(), f.subject.as_deref(), &stem));
+        let text = text_of(f.title.as_deref(), f.subject.as_deref(), &stem);
+        let v = match used.get(&text).cloned().or_else(|| old.remove(&text)) {
+            Some(v) => v,
+            None => {
+                cache.computed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Arc::new(embed(&text))
+            }
+        };
+        used.entry(text).or_insert_with(|| v.clone());
         if let Some(t) = f.assigned {
             centroids.entry(t).or_default().add(&v);
         }
         rows.push((f, v));
     }
+    *cache.map.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = used;
     Ok(Ctx {
         thr,
         defs,
@@ -490,7 +522,7 @@ impl Service {
         max_limit: usize,
     ) -> Result<SuggestionPageDto, ErrorDto> {
         let store = self.store()?;
-        let ctx = load_ctx(&store)?;
+        let ctx = load_ctx(&store, &self.embed_cache)?;
         let (thr, defs, rules) = (ctx.thr, &ctx.defs, &ctx.rules);
         let limit = if filter.limit == 0 {
             100

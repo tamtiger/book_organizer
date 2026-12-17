@@ -171,7 +171,20 @@ pub fn read_pdf_with_limit(path: &Path, max_bytes: u64) -> Result<BookMeta, Stri
     let path = path.to_path_buf();
     guarded(move || {
         let size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
-        let md = Document::load_metadata(&path).map_err(|e| format!("metadata: {e}"))?;
+        // lopdf's path loaders read the whole file into memory, so a file within the limit is
+        // read once and both the light metadata pass and the full parse work on that buffer
+        // (the same readers as `load_metadata`/`load`, hence identical results). A file over the
+        // limit never reaches the full parse and keeps the path loader.
+        let buffer = if size <= max_bytes {
+            Some(std::fs::read(&path).map_err(|e| e.to_string())?)
+        } else {
+            None
+        };
+        let md = match &buffer {
+            Some(b) => Document::load_metadata_mem(b),
+            None => Document::load_metadata(&path),
+        }
+        .map_err(|e| format!("metadata: {e}"))?;
         let mut meta = BookMeta {
             title: clean(md.title),
             author: clean(md.author),
@@ -183,11 +196,11 @@ pub fn read_pdf_with_limit(path: &Path, max_bytes: u64) -> Result<BookMeta, Stri
             meta.notes.push("encrypted".into());
             return Ok(meta); // page content is unreadable without a password
         }
-        if size > max_bytes {
+        let Some(buffer) = buffer else {
             meta.notes.push("too_large".into());
             return Ok(meta);
-        }
-        let doc = Document::load(&path).map_err(|e| format!("load: {e}"))?;
+        };
+        let doc = Document::load_mem(&buffer).map_err(|e| format!("load: {e}"))?;
         let Some((&num, &id)) = doc.get_pages().iter().next() else {
             return Ok(meta);
         };

@@ -4,37 +4,142 @@
   "id": "20261217-205452-core-perf",
   "title": "Tối ưu hiệu năng kho lớn",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Sửa M4, M5, m6 với số đo trước/sau bằng tests/perf.rs, không đổi kết quả phân loại.",
   "nonGoals": [],
   "epicId": "20261217-205449-review-v1-fixes",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Tối ưu hiệu năng kho lớn",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Ghi hash và metadata theo lô trong transaction với tối đa 1 commit mỗi 500 file (không còn 1 commit mỗi file), kết quả hash/metadata y hệt trước (M4).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-lint-1",
+        "ev-chk-perf-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Các trang gợi ý liên tiếp và báo cáo/cụm dùng chung vector embed đã tính: lần gọi thứ hai không embed lại khi dữ liệu không đổi, và cache bị vô hiệu sau khi quét, gán chủ đề hoặc sửa metadata; kết quả phân loại y hệt (M5).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-lint-1",
+        "ev-chk-perf-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Đọc metadata PDF chỉ đọc file từ đĩa một lần (không còn load_metadata rồi load riêng trên đường dẫn), kết quả metadata y hệt trước (m6).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-lint-1",
+        "ev-chk-perf-1"
+      ]
     }
   ],
   "validationPlan": [
     {
       "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
+      "description": "Toàn bộ test dự án",
+      "command": "cargo test",
       "scope": "full",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3"
       ],
       "inputs": [
-        "**"
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "chk-perf",
+      "description": "Test hiệu năng và hồi quy kết quả",
+      "command": "cargo test -p bo_core --test hasher --test metadata_store --test metadata_formats --test suggestions --test semantic --test perf",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy sạch",
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "src-tauri/src/**"
       ]
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "task-contract-revision-01",
+      "recordedAt": "2026-12-17T21:49:15.729+07:00",
+      "result": "skipped",
+      "summary": "Task contract revised at persisted replan: lopdf load_metadata và load là hai reader khác nhau, gộp thành một lần parse sẽ đổi kết quả với PDF mã hóa/hỏng; chỉ giảm I/O",
+      "artifactPaths": [
+        ".harnix/tasks/20261217-205452-core-perf/task.json"
+      ]
+    },
+    {
+      "id": "ev-chk-perf-1",
+      "checkId": "chk-perf",
+      "recordedAt": "2026-12-17T21:49:21.772+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test hasher --test metadata_store --test metadata_formats --test suggestions --test semantic --test perf — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0e38f41ca1346f5c414d20a92fccf57542674515e6a6c534c525eb0cd18dc630",
+      "durationMs": 1638
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-17T21:49:41.095+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c866dc587d152c224a35d123053678b464c74840b65f2ebd064b16125f2dfe31",
+      "durationMs": 17359
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-17T21:49:43.762+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "cf8f4726e3445d14ba8578c7d9ad5f51c201e51edee4ab03764547e4f443dad1",
+      "durationMs": 1163
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-17T20:54:52.805+07:00",
-  "updatedAt": "2026-12-17T20:55:13.248+07:00"
+  "updatedAt": "2026-12-17T21:49:55.002+07:00",
+  "completedAt": "2026-12-17T21:49:55.002+07:00"
 }

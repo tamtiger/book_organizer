@@ -234,9 +234,71 @@ impl Store {
         &self.conn
     }
 
+    /// Mutable access for tests that install SQLite hooks (for example to count commits).
+    #[doc(hidden)]
+    pub fn conn_mut(&mut self) -> &mut Connection {
+        &mut self.conn
+    }
+
     pub fn schema_version(&self) -> u32 {
         self.conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap_or(0)
+    }
+}
+
+/// Rows per commit when a long job writes one row at a time (hashing, metadata).
+pub(crate) const BATCH_ROWS: u32 = 500;
+/// A batch that stays open longer than this is committed, so other writers are not kept waiting.
+const BATCH_MAX_AGE: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Groups many small writes into few transactions: one commit (one fsync) per `BATCH_ROWS` rows,
+/// per `BATCH_MAX_AGE`, or when the caller asks. Whatever was written before an error or a cancel
+/// is committed on `commit`/drop (each row is a complete, valid result on its own).
+pub(crate) struct WriteBatch<'a> {
+    conn: &'a Connection,
+    opened: Option<std::time::Instant>,
+    rows: u32,
+}
+
+impl<'a> WriteBatch<'a> {
+    pub(crate) fn new(conn: &'a Connection) -> Self {
+        WriteBatch {
+            conn,
+            opened: None,
+            rows: 0,
+        }
+    }
+
+    /// Call before each write: opens the transaction on first use.
+    pub(crate) fn begin(&mut self) -> Result<()> {
+        if self.opened.is_none() {
+            self.conn.execute_batch("BEGIN")?;
+            self.opened = Some(std::time::Instant::now());
+        }
+        Ok(())
+    }
+
+    /// Call after each successful write: commits when the batch is full or old.
+    pub(crate) fn wrote(&mut self) -> Result<()> {
+        self.rows += 1;
+        if self.rows >= BATCH_ROWS || self.opened.is_some_and(|t| t.elapsed() >= BATCH_MAX_AGE) {
+            self.commit()?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn commit(&mut self) -> Result<()> {
+        if self.opened.take().is_some() {
+            self.rows = 0;
+            self.conn.execute_batch("COMMIT")?;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for WriteBatch<'_> {
+    fn drop(&mut self) {
+        let _ = self.commit();
     }
 }

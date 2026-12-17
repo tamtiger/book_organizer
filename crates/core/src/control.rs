@@ -27,6 +27,10 @@ impl ScanControl {
         self.paused.store(false, Ordering::SeqCst);
     }
 
+    pub fn is_paused(&self) -> bool {
+        self.paused.load(Ordering::SeqCst)
+    }
+
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::SeqCst)
     }

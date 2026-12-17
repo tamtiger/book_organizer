@@ -150,6 +150,17 @@ fn large_library_timings() {
         .unwrap()
     });
     assert_eq!(page.items.len(), 100);
+    let computed = svc.embed_computations();
+    let (_, d_warm) = time("suggestions page again (vectors reused)", || {
+        svc.suggestions(&SuggestionFilterDto {
+            limit: 100,
+            offset: 100,
+            ..Default::default()
+        })
+        .unwrap()
+    });
+    assert_eq!(svc.embed_computations(), computed, "the second page embeds nothing");
+    assert!(d_warm < d_sug, "warm {d_warm:?} vs cold {d_sug:?}");
     let (_, d_new) = time("suggestions only new", || {
         svc.suggestions(&SuggestionFilterDto {
             only_new: true,
@@ -216,4 +227,37 @@ fn clustering_stays_fast_when_almost_every_title_is_different() {
         c.considered
     );
     assert!(d < Duration::from_secs(15), "took {d:?}");
+}
+
+/// Write-path timing: hashing and metadata for N same-size files (commit batching, M4).
+///   BO_BENCH_WRITE_FILES=5000 cargo test --release -p bo_core --test perf -- --ignored --nocapture write_path
+#[test]
+#[ignore = "benchmark: run explicitly in release mode"]
+fn write_path_timings() {
+    use bo_core::bookmeta::extract_pending;
+    use bo_core::control::ScanControl;
+    use bo_core::hasher::hash_pending;
+    use bo_core::namehint::NameOrder;
+    use bo_core::scanner::{ScanOptions, scan};
+    let n: usize = std::env::var("BO_BENCH_WRITE_FILES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5_000);
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("lib");
+    std::fs::create_dir_all(&root).unwrap();
+    for i in 0..n {
+        let mut data = format!("book number {i:06}").into_bytes();
+        data.resize(3000, (i % 251) as u8);
+        std::fs::write(root.join(format!("Tac Gia - Sach {i}.bin")), data).unwrap();
+    }
+    let mut store = Store::open(&tmp.path().join("bo.db")).unwrap();
+    let ctl = ScanControl::new();
+    scan(&mut store, &[root], &ScanOptions::default(), &ctl, &mut |_| {}).unwrap();
+    let (s, _) = time("hash_pending", || hash_pending(&mut store, &ctl, &mut |_| {}).unwrap());
+    assert_eq!(s.head_tail_hashed, n as u64);
+    let (m, _) = time("extract_pending", || {
+        extract_pending(&mut store, &ctl, NameOrder::default(), &mut |_| {}).unwrap()
+    });
+    assert_eq!(m.read, n as u64);
 }

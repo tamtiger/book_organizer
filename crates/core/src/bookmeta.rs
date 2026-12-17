@@ -7,7 +7,7 @@ use crate::control::ScanControl;
 use crate::metadata::{BookMeta, read_any};
 use crate::namehint::{NameOrder, parse};
 use crate::scanner::{ScanError, long_path};
-use crate::store::Store;
+use crate::store::{Store, WriteBatch};
 
 type Result<T> = std::result::Result<T, ScanError>;
 
@@ -83,7 +83,12 @@ pub fn extract_pending(
 ) -> Result<ExtractStats> {
     let mut stats = ExtractStats::default();
     let todo = pending(store)?;
+    // One commit per batch instead of one per file; committed on every exit path.
+    let mut batch = WriteBatch::new(store.conn());
     for p in todo {
+        if ctl.is_paused() {
+            batch.commit()?;
+        }
         if !ctl.checkpoint() {
             stats.cancelled = true;
             break;
@@ -116,6 +121,7 @@ pub fn extract_pending(
         if embedded.is_scan == Some(true) {
             stats.scan_pdfs += 1;
         }
+        batch.begin()?;
         store.conn().execute(
             UPSERT,
             rusqlite::params![
@@ -138,8 +144,10 @@ pub fn extract_pending(
                 p.mtime
             ],
         )?;
+        batch.wrote()?;
         stats.read += 1;
         progress(stats.read);
     }
+    batch.commit()?;
     Ok(stats)
 }

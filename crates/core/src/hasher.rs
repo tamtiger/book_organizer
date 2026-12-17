@@ -12,7 +12,7 @@ use std::path::Path;
 
 use crate::control::ScanControl;
 use crate::scanner::{Progress, Result, long_path};
-use crate::store::Store;
+use crate::store::{Store, WriteBatch};
 
 pub const EDGE_BYTES: u64 = 64 * 1024;
 /// Reads run on one thread; more threads are not offered until measured per drive type.
@@ -105,6 +105,9 @@ fn reason_of(e: &std::io::Error) -> &'static str {
 pub fn hash_pending(store: &mut Store, ctl: &ScanControl, progress: &mut dyn FnMut(&Progress)) -> Result<HashStats> {
     let mut stats = HashStats::default();
     let mut prog = Progress::default();
+    // One commit per batch instead of one per file; the batch is committed when this function
+    // returns (finished, cancelled or failed), so no hashed row is lost.
+    let mut batch = WriteBatch::new(store.conn());
 
     // Stage A: head + tail for every size group with at least two physical files.
     let sql_a = format!(
@@ -114,21 +117,29 @@ pub fn hash_pending(store: &mut Store, ctl: &ScanControl, progress: &mut dyn FnM
                         HAVING COUNT(DISTINCT ({IDENT})) >= 2)"
     );
     for c in representatives(store, &sql_a)? {
+        if ctl.is_paused() {
+            batch.commit()?;
+        }
         if !ctl.checkpoint() {
+            batch.commit()?;
             return Ok(stats);
         }
         stats.files_read += 1;
         match head_tail(Path::new(&c.path), c.size as u64) {
             Ok((h, t)) => {
+                batch.begin()?;
                 store.conn().execute(
                     &format!("UPDATE files SET hash_head=?1, hash_tail=?2 WHERE ({IDENT}) = ?3 AND size = ?4"),
                     rusqlite::params![h.as_slice(), t.as_slice(), c.ident, c.size],
                 )?;
+                batch.wrote()?;
                 stats.head_tail_hashed += 1;
                 prog.files_hashed += 1;
             }
             Err(e) => {
+                batch.begin()?;
                 mark_error(store, &c.ident, reason_of(&e))?;
+                batch.wrote()?;
                 stats.errors += 1;
                 prog.errors += 1;
             }
@@ -146,27 +157,37 @@ pub fn hash_pending(store: &mut Store, ctl: &ScanControl, progress: &mut dyn FnM
                          AND (COALESCE(g.volume_id,'?') || ':' || COALESCE(g.file_id, 'id' || g.id))
                              != (COALESCE(files.volume_id,'?') || ':' || COALESCE(files.file_id, 'id' || files.id)))"
     );
+    batch.commit()?;
     for c in representatives(store, &sql_b)? {
+        if ctl.is_paused() {
+            batch.commit()?;
+        }
         if !ctl.checkpoint() {
+            batch.commit()?;
             return Ok(stats);
         }
         stats.files_read += 1;
         match full(Path::new(&c.path)) {
             Ok(h) => {
+                batch.begin()?;
                 store.conn().execute(
                     &format!("UPDATE files SET hash_full=?1 WHERE ({IDENT}) = ?2 AND size = ?3"),
                     rusqlite::params![h.as_slice(), c.ident, c.size],
                 )?;
+                batch.wrote()?;
                 stats.full_hashed += 1;
                 prog.files_hashed += 1;
             }
             Err(e) => {
+                batch.begin()?;
                 mark_error(store, &c.ident, reason_of(&e))?;
+                batch.wrote()?;
                 stats.errors += 1;
                 prog.errors += 1;
             }
         }
         progress(&prog);
     }
+    batch.commit()?;
     Ok(stats)
 }
