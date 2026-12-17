@@ -315,6 +315,7 @@ export const S = {
     status: {
       done: "Hoàn tất",
       interrupted: "Dở dang",
+      cancelled: "Đã hủy giữa chừng",
       applying: "Đang áp dụng",
       undone: "Đã hoàn tác",
       partially_undone: "Hoàn tác một phần",

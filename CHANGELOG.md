@@ -21,6 +21,9 @@
 - Cập nhật tài liệu `docs/02` đến `docs/11` cho khớp code, kể cả rủi ro mở R21 đến R24.
 
 ### Sửa
+- Một lần quét mới không thể chen vào giữa lúc lần quét trước đang phát sự kiện kết thúc: `scan-progress` của lần sau không còn đến trước `scan-finished` của lần trước (lệnh quét lúc đó trả `scan_running`); áp dụng ngay sau khi nhận sự kiện kết thúc vẫn không bị từ chối.
+- Chỉ lượt quét do watcher kết thúc mới giữ dấu chọn xóa của người dùng; quét thủ công hoặc lưu thay đổi luật giữ file (thư mục ưu tiên, thứ tự định dạng) áp lại lựa chọn mặc định.
+- Lịch sử hiển thị lô `cancelled` ("Đã hủy giữa chừng"), cho phép hoàn tác và chỉ cảnh báo "dở dang" cho lô `interrupted`.
 - Băm file không còn O(n²): cập nhật hash theo `id` và chọn nhóm trùng bằng một lượt `GROUP BY` (5.000 file từ 6,77 giây xuống 0,34 giây, kết quả hash không đổi).
 - Khôi phục sau sập giữa lúc copy khác ổ và recycle nguồn ghi `failed/source_not_removed` khi bản sao đã khớp size và mtime, nên hoàn tác được; trường hợp không chắc vẫn không xóa gì.
 - Bản xem trước đổi tên được lưu bền trong cơ sở dữ liệu, nên `rename_plan_changed` còn hiệu lực sau khi khởi động lại ứng dụng.

@@ -4,37 +4,183 @@
   "id": "20261217-224404-shell-followups",
   "title": "Sửa sự kiện quét và lựa chọn giao diện",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Sửa F3 (khe hở sự kiện quét), F7 (mergeSelection) và dịch trạng thái lô mới ở UI, mỗi mục có test hồi quy.",
   "nonGoals": [],
   "epicId": "20261217-224402-review-v1-followups",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Sửa sự kiện quét và lựa chọn giao diện",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "F3: giữa lúc một lần quét kết thúc, một scan_start từ luồng khác không thể chen vào trước khi sự kiện kết thúc của lần cũ được phát: thứ tự quan sát luôn là mọi sự kiện của lần 1, rồi Finished/Failed của lần 1, rồi mới tới sự kiện của lần 2; apply gọi ngay trong lúc nhận Finished vẫn không bị từ chối scan_running (giữ hành vi M3).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-lint-1",
+        "ev-chk-tauri-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "F7: chỉ lượt quét do watcher kết thúc mới giữ dấu chọn xóa cũ của người dùng; quét thủ công và đổi luật giữ file áp lại lựa chọn mặc định cho mọi nhóm.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-build-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Lịch sử hiển thị trạng thái lô cancelled bằng nhãn tiếng Việt trong strings.ts, cho phép hoàn tác lô cancelled, và chỉ hiện cảnh báo dở dang cho lô interrupted.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-build-1",
+        "ev-chk-ui-1"
+      ]
     }
   ],
   "validationPlan": [
     {
       "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
+      "description": "Toàn bộ test dự án",
+      "command": "cargo test",
       "scope": "full",
       "required": true,
-      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "chk-tauri",
+      "description": "Test lớp Tauri",
+      "command": "cargo test -p bo_app",
+      "scope": "focused",
+      "required": true,
       "criterionIds": [
         "ac-1"
       ],
       "inputs": [
-        "**"
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Test UI vitest",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-build",
+      "description": "tsc và vite build",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy sạch",
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "src-tauri/src/**"
       ]
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-chk-tauri-1",
+      "checkId": "chk-tauri",
+      "recordedAt": "2026-12-18T00:08:56.629+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "56bea3b1e6eff6efab64266d68454c4e5d7b70d12c06b995d93384ae1855c83a",
+      "durationMs": 1527
+    },
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-18T00:09:09.777+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7cb40ef1831eb22e05df046886c5d5929a909cf84e9e670543038a8420ca833b",
+      "durationMs": 12256
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-18T00:09:30.251+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "8978d3758f8bce6827c6c210dbaba9195953fb5049e02e34a442ca5b85676e16",
+      "durationMs": 19061
+    },
+    {
+      "id": "ev-chk-build-1",
+      "checkId": "chk-build",
+      "recordedAt": "2026-12-18T00:09:32.476+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "11e692ee0a5e13029432d427e1bf15448892a75757f0f791e3f68e3ad6382a80",
+      "durationMs": 1064
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-18T00:09:35.647+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a75a04e017fdcf1e53a97f030bc9563c389ffd40c166d361188c38f0d730a4a9",
+      "durationMs": 2304
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-17T22:44:04.277+07:00",
-  "updatedAt": "2026-12-17T22:44:16.488+07:00"
+  "updatedAt": "2026-12-18T00:09:44.966+07:00",
+  "completedAt": "2026-12-18T00:09:44.966+07:00"
 }

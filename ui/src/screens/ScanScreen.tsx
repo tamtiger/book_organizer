@@ -7,7 +7,8 @@ import type { ProgressDto, ScanResultDto } from "../types";
 interface Props {
   api: Api;
   onError: (e: unknown) => void;
-  onScanned: () => Promise<void> | void;
+  /** `manual` = the user pressed scan; false for a scan nobody asked for (the folder watcher). */
+  onScanned: (manual: boolean) => Promise<void> | void;
   onViewGroups: () => void;
 }
 
@@ -20,6 +21,8 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
   const [result, setResult] = useState<ScanResultDto | null>(null);
   const cb = useRef({ onError, onScanned });
   cb.current = { onError, onScanned };
+  // set when this screen starts a scan, consumed by the scan's end (finished or failed)
+  const manualScan = useRef(false);
 
   useEffect(() => {
     let off: (() => void) | undefined;
@@ -30,9 +33,12 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
         onFinished: (r) => {
           setRunning(false);
           setResult(r);
-          if (r.status === "completed") void cb.current.onScanned();
+          const manual = manualScan.current;
+          manualScan.current = false;
+          if (r.status === "completed") void cb.current.onScanned(manual);
         },
         onFailed: (e) => {
+          manualScan.current = false;
           setRunning(false);
           cb.current.onError(e);
         },
@@ -60,12 +66,14 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
     setResult(null);
     setProgress(null);
     setRunning(true);
+    manualScan.current = true;
     try {
       await api.scanStart(
         roots,
         excludes.split("\n").map((l) => l.trim()).filter(Boolean),
       );
     } catch (e) {
+      manualScan.current = false;
       setRunning(false);
       onError(e);
     }

@@ -1,0 +1,1 @@
+{"generator":"harnix","schemaVersion":1,"id":"20261217-224404-shell-followups-completion","recordedAt":"2026-12-18T00:09:44.966+07:00","developer":"trait","taskId":"20261217-224404-shell-followups","kind":"completion","summary":"Completed: Sửa sự kiện quét và lựa chọn giao diện","evidenceIds":["ev-check-suite-1","ev-chk-build-1","ev-chk-lint-1","ev-chk-tauri-1","ev-chk-ui-1"]}

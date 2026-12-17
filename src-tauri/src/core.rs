@@ -50,6 +50,11 @@ pub struct Core {
     writer: Mutex<()>,
     busy: Arc<AtomicBool>,
     running: Mutex<Option<Running>>,
+    /// Held by a scan thread from "busy cleared" to "terminal event delivered", and by a starting
+    /// scan from the busy check to the busy flag being set. A scan therefore never starts inside
+    /// that window, so its progress can never overtake the previous scan's terminal event.
+    /// (Taken with `try_lock` only: a write or the watcher never waits on a user callback.)
+    ordering: Arc<Mutex<()>>,
     /// Control of the apply/move/rename/undo batch in flight, so `batch_cancel` can reach it.
     batch: Mutex<Option<ScanControl>>,
     last_watch: Mutex<Instant>,
@@ -69,6 +74,7 @@ impl Core {
             writer: Mutex::new(()),
             busy: Arc::new(AtomicBool::new(false)),
             running: Mutex::new(None),
+            ordering: Arc::new(Mutex::new(())),
             batch: Mutex::new(None),
             // the first automatic scan comes one interval after start-up, not at once
             last_watch: Mutex::new(Instant::now()),
@@ -105,18 +111,24 @@ impl Core {
         // `running` is held from the busy flag to the new control being stored, so a cancel can
         // never reach the control of the previous scan.
         let mut slot = self.running.lock().unwrap_or_else(|e| e.into_inner());
+        let running_err = || ErrorDto::new("scan_running", "Đang có một lần quét chạy, hãy đợi hoặc hủy nó.");
+        let gate = match self.ordering.try_lock() {
+            Ok(g) => g,
+            Err(TryLockError::Poisoned(p)) => p.into_inner(),
+            // the previous scan is still delivering its terminal event
+            Err(TryLockError::WouldBlock) => return Err(running_err()),
+        };
         if self
             .busy
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .is_err()
         {
-            return Err(ErrorDto::new(
-                "scan_running",
-                "Đang có một lần quét chạy, hãy đợi hoặc hủy nó.",
-            ));
+            return Err(running_err());
         }
+        drop(gate);
         let ctl = ScanControl::new();
         let (svc, busy, ctl2) = (self.service.clone(), self.busy.clone(), ctl.clone());
+        let ordering = self.ordering.clone();
         let handle = std::thread::spawn(move || {
             let work = catch_unwind(AssertUnwindSafe(|| {
                 let mut progress = |p: &ProgressDto| emit(ScanEvent::Progress(p.clone()));
@@ -136,6 +148,8 @@ impl Core {
             };
             // Free the scan flag before telling anyone: whoever hears "finished" may act at once
             // (apply, a new scan) and must not be refused as "scan_running".
+            // The ordering lock spans both steps so no other scan can start in between.
+            let _order = ordering.lock().unwrap_or_else(|e| e.into_inner());
             busy.store(false, Ordering::SeqCst);
             emit(event);
         });

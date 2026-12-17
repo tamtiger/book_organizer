@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Api } from "../api";
 import { isErrorDto } from "../api";
 import { S } from "../strings";
@@ -7,18 +7,27 @@ import type { SettingsDto } from "../types";
 interface Props {
   api: Api;
   onError: (e: unknown) => void;
+  /** The rules that choose which copy to keep (preferred folders, format order) were saved with a change. */
+  onKeepRulesChanged?: () => void;
 }
 
-export function SettingsScreen({ api, onError }: Props) {
+export function SettingsScreen({ api, onError, onKeepRulesChanged }: Props) {
   const [form, setForm] = useState<SettingsDto | null>(null);
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // the keep rules as last loaded or saved, to tell whether a save changed them
+  const keepBase = useRef<string | null>(null);
+  const keepKey = (s: SettingsDto) => JSON.stringify([s.preferredRoots, s.formatOrder]);
 
   useEffect(() => {
     let alive = true;
     api
       .settings()
-      .then((s) => alive && setForm(s))
+      .then((s) => {
+        if (!alive) return;
+        keepBase.current = keepKey(s);
+        setForm(s);
+      })
       .catch(onError);
     return () => {
       alive = false;
@@ -65,8 +74,12 @@ export function SettingsScreen({ api, onError }: Props) {
       return;
     }
     try {
-      setForm(await api.saveSettings(form));
+      const next = await api.saveSettings(form);
+      setForm(next);
       setSaved(true);
+      const changed = keepBase.current !== keepKey(next);
+      keepBase.current = keepKey(next);
+      if (changed) onKeepRulesChanged?.();
     } catch (e) {
       if (isErrorDto(e) && e.code === "bad_settings") setProblem(e.message);
       else onError(e);

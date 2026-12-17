@@ -152,6 +152,78 @@ describe("B2: quét xong không đặt lại lựa chọn của người dùng",
   });
 });
 
+// ------------------------------------------------------------------ F7
+
+describe("F7: chỉ quét do watcher mới giữ dấu chọn", () => {
+  const boxName = (i: number) => `Bỏ bản này: D:\\Sach\\${i}\\a.pdf`;
+
+  async function setup() {
+    let handlers: ScanHandlers | null = null;
+    const api = makeApi({
+      groups: async () => [mkGroup("g1", "a.pdf", [1, 2, 3])],
+      onScan: async (h) => {
+        handlers = h;
+        return () => {};
+      },
+    });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await waitFor(() => expect(handlers).not.toBeNull());
+    act(() => handlers!.onFinished(DONE_SCAN)); // first load: watcher-style
+    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    const box = (i: number) => screen.findByRole("checkbox", { name: boxName(i) });
+    await user.click(await box(2)); // the user keeps copy 2
+    expect(await box(2)).not.toBeChecked();
+    return { api, user, box, finish: () => act(() => handlers!.onFinished(DONE_SCAN)) };
+  }
+
+  it("a scan the user started re-applies the default marks", async () => {
+    const { user, box, finish } = await setup();
+    await user.click(screen.getByRole("button", { name: "Thư mục và quét" }));
+    await user.type(screen.getByPlaceholderText(/Dán đường dẫn/), "D:\\Sach{Enter}");
+    await user.click(screen.getByRole("button", { name: "Bắt đầu quét" }));
+    finish();
+    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    expect(await box(2)).toBeChecked();
+  });
+
+  it("a watcher scan after a manual one keeps the marks again", async () => {
+    const { user, box, finish } = await setup();
+    await user.click(screen.getByRole("button", { name: "Thư mục và quét" }));
+    await user.type(screen.getByPlaceholderText(/Dán đường dẫn/), "D:\\Sach{Enter}");
+    await user.click(screen.getByRole("button", { name: "Bắt đầu quét" }));
+    finish();
+    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    await user.click(await box(2));
+    expect(await box(2)).not.toBeChecked();
+    finish(); // the watcher
+    expect(await box(2)).not.toBeChecked();
+  });
+
+  it("saving changed keep rules re-applies the default marks", async () => {
+    const { api, user, box } = await setup();
+    await user.click(screen.getByRole("button", { name: "Cài đặt" }));
+    await user.click(await screen.findByRole("button", { name: "Đưa xuống: epub" }));
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Đã lưu")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    expect(await box(2)).toBeChecked();
+    expect(api).toBeDefined();
+  });
+
+  it("saving settings that do not touch the keep rules keeps the marks", async () => {
+    const { user, box } = await setup();
+    await user.click(screen.getByRole("button", { name: "Cài đặt" }));
+    const input = await screen.findByLabelText(/Tự quét lại sau mỗi/);
+    await user.clear(input);
+    await user.type(input, "30");
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Đã lưu")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    expect(await box(2)).not.toBeChecked();
+  });
+});
+
 // ------------------------------------------------------------------ ac-2 (M6, M8)
 
 describe("M6: kế hoạch di chuyển không bị cũ", () => {

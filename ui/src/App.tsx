@@ -10,7 +10,7 @@ import { RenameScreen } from "./screens/RenameScreen";
 import { ScanScreen } from "./screens/ScanScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { SimilarScreen } from "./screens/SimilarScreen";
-import { mergeSelection, toggle, type Selection } from "./selection";
+import { defaultSelection, mergeSelection, toggle, type Selection } from "./selection";
 import { S } from "./strings";
 import type { GroupDto } from "./types";
 
@@ -27,13 +27,16 @@ export function App({ api }: { api: Api }) {
     setError(isErrorDto(e) ? e.message : S.errors.generic);
   }, []);
 
-  const loadGroups = useCallback(async () => {
+  /**
+   * `keepMarks` is true only for a scan the user did not ask for (the folder watcher): their marks
+   * stay. A manual scan or a change of the keep rules starts over from the default marks.
+   */
+  const loadGroups = useCallback(async (keepMarks: boolean, afterScan = true) => {
     try {
       const gs = await api.groups();
       setGroups(gs);
-      // a scan that finished without the user doing anything (the folder watcher) keeps their marks
-      setSelection((prev) => mergeSelection(prev, gs));
-      setNeedsRescan(false);
+      setSelection((prev) => (keepMarks ? mergeSelection(prev, gs) : defaultSelection(gs)));
+      if (afterScan) setNeedsRescan(false);
     } catch (e) {
       fail(e);
     }
@@ -74,8 +77,8 @@ export function App({ api }: { api: Api }) {
           <ScanScreen
             api={api}
             onError={fail}
-            onScanned={async () => {
-              await loadGroups();
+            onScanned={async (manual) => {
+              await loadGroups(!manual);
             }}
             onViewGroups={() => setScreen("groups")}
           />
@@ -106,7 +109,7 @@ export function App({ api }: { api: Api }) {
           />
         )}
         {screen === "history" && <HistoryScreen api={api} onError={fail} />}
-        {screen === "settings" && <SettingsScreen api={api} onError={fail} />}
+        {screen === "settings" && <SettingsScreen api={api} onError={fail} onKeepRulesChanged={() => groups !== null && void loadGroups(false, false)} />}
       </main>
     </div>
   );

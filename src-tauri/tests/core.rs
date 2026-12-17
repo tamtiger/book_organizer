@@ -639,6 +639,66 @@ fn a_scan_that_panics_still_reports_failed_and_clears_busy_first() {
     e.core.wait_scan();
 }
 
+// ---------------------------------------------------------------- F3: no new scan between busy=false and the terminal event
+
+/// Holds the terminal event of the first scan inside its callback until the test lets it go.
+fn gated_emit(order: &Log) -> (Emit, std::sync::mpsc::Receiver<()>, Sender<()>) {
+    let (in_tx, in_rx) = channel::<()>();
+    let (go_tx, go_rx) = channel::<()>();
+    let (go_rx, in_tx, log) = (Mutex::new(go_rx), Mutex::new(in_tx), order.clone());
+    let emit: Emit = Arc::new(move |ev| {
+        let terminal = !matches!(ev, ScanEvent::Progress(_));
+        log.lock().unwrap().push(ev);
+        if terminal {
+            in_tx.lock().unwrap().send(()).unwrap();
+            go_rx.lock().unwrap().recv().unwrap();
+        }
+    });
+    (emit, in_rx, go_tx)
+}
+
+#[test]
+fn a_new_scan_cannot_start_while_the_previous_terminal_event_is_being_delivered() {
+    let e = env();
+    let (_, log1) = collector();
+    let (emit, in_window, release) = gated_emit(&log1);
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    in_window.recv().unwrap(); // the scan thread is inside its Finished callback
+    // M3 is kept: busy is already clear and a write is not refused as scan_running
+    assert!(!e.core.is_scanning());
+    assert!(e.core.apply(&[]).is_ok());
+    // F3: but a second scan (user or watcher) may not start yet, or its progress could overtake Finished
+    let (emit2, log2) = collector();
+    let err = e.core.scan_start(roots(&e), vec![], emit2.clone()).unwrap_err();
+    assert_eq!(err.code, "scan_running");
+    assert!(!e.core.scan_cancel(), "nothing to cancel in the window");
+    release.send(()).unwrap();
+    e.core.wait_scan();
+    assert!(matches!(log1.lock().unwrap().last().unwrap(), ScanEvent::Finished(_)));
+    // once the callback has returned, a new scan starts normally and all its events come later
+    e.core.scan_start(roots(&e), vec![], emit2).unwrap();
+    e.core.wait_scan();
+    assert!(matches!(log2.lock().unwrap().last().unwrap(), ScanEvent::Finished(_)));
+}
+
+#[test]
+fn watcher_tick_reports_busy_inside_the_terminal_window_and_does_not_block() {
+    let e = env();
+    watch_on(&e, 5);
+    let (_, log1) = collector();
+    let (emit, in_window, release) = gated_emit(&log1);
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    in_window.recv().unwrap();
+    let later = std::time::Instant::now() + std::time::Duration::from_secs(3600);
+    let (emit2, _) = collector();
+    assert_eq!(
+        e.core.watch_tick(later, emit2).unwrap(),
+        bo_app::core::WatchOutcome::Busy
+    );
+    release.send(()).unwrap();
+    e.core.wait_scan();
+}
+
 // ---------------------------------------------------------------- m4: cancelling a write batch
 
 /// Recycler that fires a hook once, after its first recycle or restore (e.g. to cancel).

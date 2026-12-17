@@ -5,7 +5,7 @@ import { S } from "../strings";
 import type { BatchDto } from "../types";
 import { CancelBatch } from "./CancelBatch";
 
-const UNDOABLE = new Set(["done", "partially_undone", "interrupted"]);
+const UNDOABLE = new Set(["done", "partially_undone", "interrupted", "cancelled"]);
 
 export function HistoryScreen({ api, onError }: { api: Api; onError: (e: unknown) => void }) {
   const [batches, setBatches] = useState<BatchDto[] | null>(null);

@@ -304,6 +304,17 @@ describe("history screen", () => {
     { id: 1, createdAtSecs: 1_698_000_000, status: "undone", kind: "delete", total: 2, counts: { undone: 2 } },
   ];
 
+  it("labels a cancelled batch, allows undo and shows the unfinished warning only for interrupted", async () => {
+    const cancelled: BatchDto = { id: 4, createdAtSecs: 1_700_100_000, status: "cancelled", kind: "delete", total: 4, counts: { done: 2, pending: 2 } };
+    const api = fakeApi({ history: [cancelled] });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await goto(user, "Lịch sử");
+    expect(await screen.findByText("Đã hủy giữa chừng")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hoàn tác Lô #4" })).toBeInTheDocument();
+    expect(screen.queryByText(/Lô dở dang/)).toBeNull();
+  });
+
   it("lists batches, flags an unfinished one and warns about an emptied bin", async () => {
     const api = fakeApi({ history: batches });
     const user = userEvent.setup();

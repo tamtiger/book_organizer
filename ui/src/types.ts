@@ -86,6 +86,7 @@ export interface UndoResultDto {
 export interface BatchDto {
   id: number;
   createdAtSecs: number;
+  /** `done`, `applying`, `interrupted` (left by a crash), `cancelled` (stopped by the user, undoable), `undone`, `partially_undone`. */
   status: string;
   /** `delete` or `move`. */
   kind: "delete" | "move";
