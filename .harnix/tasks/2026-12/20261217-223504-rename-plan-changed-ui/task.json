@@ -1,0 +1,83 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261217-223504-rename-plan-changed-ui",
+  "title": "UI xem trước lại khi kế hoạch đổi tên đã thay đổi",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Sau lỗi rename_plan_changed, màn Đổi tên tự xem trước lại để người dùng áp dụng được kế hoạch mới (finding 1 của review epic).",
+  "nonGoals": [],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Khi applyRename trả mã rename_plan_changed, RenameScreen gọi lại renamePreview và hiển thị kế hoạch mới, không để người dùng kẹt.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-rename-ui-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "npm run test",
+      "cwd": "ui",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-rename-ui",
+      "description": "Test màn Đổi tên",
+      "command": "npx vitest run tests/rename.test.tsx",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "ui/src/screens/RenameScreen.tsx",
+        "ui/tests/rename.test.tsx"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-chk-rename-ui-1",
+      "checkId": "chk-rename-ui",
+      "recordedAt": "2026-12-17T22:35:20.757+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npx vitest run tests/rename.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "f86769ccf14523ddc5e269733c1e4b5bef4149506299773c20b363d75aa3c256",
+      "durationMs": 5460
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-17T22:35:34.566+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a20191218bc61f138121b48756d8947415584bbbdfe01aad8a21676101223f43",
+      "durationMs": 12681
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-17T22:35:04.306+07:00",
+  "updatedAt": "2026-12-17T22:35:36.847+07:00",
+  "completedAt": "2026-12-17T22:35:36.847+07:00"
+}

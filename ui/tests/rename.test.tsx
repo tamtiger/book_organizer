@@ -211,6 +211,27 @@ describe("Đổi tên hàng loạt", () => {
     expect(await screen.findByText("Đã trả tên cũ cho 1 file, bỏ qua 0.")).toBeInTheDocument();
   });
 
+  it("re-previews after the backend says the plan changed, so the user can apply the new plan", async () => {
+    let calls = 0;
+    const renamePreview = vi.fn(async () => {
+      calls += 1;
+      return calls === 1 ? plan([row(1, "a_b.pdf", "A B.pdf")]) : plan([row(1, "a_b.pdf", "A B (2).pdf", { suffixed: true })]);
+    });
+    const applyRename = vi.fn(async () => {
+      throw { code: "rename_plan_changed", message: "Dữ liệu đã thay đổi kể từ lúc xem trước. Hãy xem trước lại rồi áp dụng." };
+    });
+    const { user } = await open({ renamePreview, applyRename });
+    await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
+    fake();
+    fireEvent.click(screen.getByRole("button", { name: "+ Hoa/thường" }));
+    await debounce();
+    await screen.findByText("A B.pdf");
+    await user.click(screen.getByRole("button", { name: "Áp dụng đổi tên" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đổi tên" }));
+    expect(await screen.findByText("A B (2).pdf")).toBeInTheDocument();
+    expect(renamePreview).toHaveBeenCalledTimes(2);
+  });
+
   it("cannot apply when every row is unticked or nothing changes", async () => {
     const { user } = await toPreview();
     await user.click(screen.getByRole("checkbox", { name: "Dùng a_b.pdf" }));

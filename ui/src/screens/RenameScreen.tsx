@@ -168,6 +168,14 @@ export function RenameScreen({ api, onError }: Props) {
       await loadFiles();
     } catch (e) {
       onError(e);
+      if (isErrorDto(e) && e.code === "rename_plan_changed") {
+        // the data moved since the preview: show the user the new plan so a second Apply can work
+        try {
+          setPlan(await api.renamePreview({ fileIds: ids, rules }));
+        } catch (e2) {
+          onError(e2);
+        }
+      }
     } finally {
       setBusy(false);
     }
