@@ -7,12 +7,12 @@ Book Organizer giúp bạn dọn kho sách trên nhiều ổ đĩa: tìm file tr
 - Máy cần WebView2 (có sẵn trên Windows 11; trình cài đặt tự tải nếu thiếu).
 - Trình cài đặt **chưa được ký số** (chưa có chứng chỉ), nên Windows SmartScreen có thể cảnh báo "Windows protected your PC": chọn *More info → Run anyway*.
 - Ứng dụng **không tự cập nhật**; muốn lên phiên bản mới, chạy file cài đặt mới (dữ liệu được giữ).
-- Dữ liệu (danh sách đã quét, chủ đề, lịch sử) nằm trong thư mục dữ liệu ứng dụng của người dùng; gỡ cài đặt không xóa sách của bạn.
+- Dữ liệu (danh sách đã quét, chủ đề, lịch sử) nằm trong file `bo.db` ở thư mục dữ liệu ứng dụng của người dùng (`%APPDATA%\com.bookorganizer.app\`); gỡ cài đặt không xóa sách của bạn.
 
 ## Quét thư mục
 1. Mở **Thư mục và quét**, bấm *Chọn thư mục…* (thêm nhiều thư mục, có thể ở nhiều ổ, kể cả ổ cứng rời hoặc thư mục pCloud).
 2. Thêm mẫu loại trừ nếu cần (mỗi dòng một mẫu, ví dụ `**/*.tmp`).
-3. Bấm *Bắt đầu quét*. Quét chỉ đọc. Lần quét lại chỉ xử lý file đã đổi nên nhanh hơn nhiều.
+3. Bấm *Bắt đầu quét*. Quét chỉ đọc. Lần quét lại chỉ xử lý file đã đổi nên nhanh hơn nhiều. Bấm *Hủy quét* để dừng giữa chừng: kết quả đã quét được giữ lại. Nếu một thư mục bị lỗi đọc giữa chừng (ví dụ ổ rớt), app **không** xóa khỏi danh sách các file của thư mục đó.
 4. Quét xong, app đọc metadata (tiêu đề, tác giả, năm, chủ đề nhúng) và phát hiện PDF scan.
 
 ## File trùng chắc chắn
@@ -31,7 +31,7 @@ Mục **Phân loại**:
 - PDF scan có ảnh bìa (trang đầu) để bạn nhận ra sách bằng mắt.
 
 ### Di chuyển file theo chủ đề
-Chọn sách đã có chủ đề, đặt **thư mục đích** (ổ nào cũng được), xem trước kế hoạch *trước → sau* (xung đột, khác ổ đĩa, đường dẫn quá dài), bỏ chọn dòng không muốn, rồi *Áp dụng*. Cùng ổ: đổi tên tức thì. Khác ổ: sao chép, kiểm tra hash, rồi mới đưa bản gốc vào Thùng rác. Không bao giờ ghi đè file có sẵn (tên trùng được thêm ` (2)`).
+Chọn sách đã có chủ đề, đặt **thư mục đích** (ổ nào cũng được), xem trước kế hoạch *trước → sau* (xung đột, khác ổ đĩa, đường dẫn quá dài), bỏ chọn dòng không muốn, rồi *Áp dụng*. Cùng ổ: đổi tên tức thì. Khác ổ: sao chép, kiểm tra hash, rồi mới đưa bản gốc vào Thùng rác. Không bao giờ ghi đè file có sẵn (tên trùng được thêm ` (2)`). Danh sách dòng xem trước dài cũng hiện từng đợt (*Hiện thêm dòng*); dòng chưa hiện vẫn được di chuyển nếu đang được chọn. Nếu bản sao khác ổ đã xong nhưng không đưa được bản gốc vào Thùng rác, cả hai bản còn đó; *Hoàn tác* trong Lịch sử đưa bản sao ở đích vào Thùng rác (chỉ khi bản gốc còn nguyên).
 
 ## Đổi tên hàng loạt
 Mục **Đổi tên**:
@@ -40,6 +40,8 @@ Mục **Đổi tên**:
 3. Mẫu dùng `{title}` `{author}` `{year}` `{isbn}` `{topic}` `{name}`; phần trong `[ ]` bị bỏ nếu thiếu dữ liệu, ví dụ `{title}[ - {author}][ ({year})]`.
 4. Bảng xem trước hiện tên cũ → tên mới, trạng thái (đổi, không đổi, thiếu dữ liệu, bị chặn, thêm hậu tố vì trùng). Bỏ tick dòng nào bạn không muốn.
 5. *Áp dụng đổi tên* (có hộp xác nhận). Tên hoán đổi lẫn nhau và dây chuyền được xử lý an toàn. Lưu bộ quy tắc để dùng lại.
+6. Bảng xem trước dài chỉ hiện từng đợt dòng ("Hiển thị n / t dòng"); bấm *Hiện thêm dòng* để xem tiếp. Các dòng chưa hiện **vẫn được đổi tên** nếu đang được chọn.
+7. Nếu dữ liệu đã thay đổi kể từ lúc xem trước (ví dụ vừa quét lại hoặc sửa metadata), app từ chối và báo "Dữ liệu đã thay đổi kể từ lúc xem trước": hãy xem trước lại rồi áp dụng.
 
 ## Sách mới và theo dõi thư mục
 - Sách xuất hiện sau lần quét đầu tiên được gắn nhãn **mới**; lọc *Sách mới* trong mục Phân loại; bấm *Đã xem hết sách mới* để xóa danh sách.
@@ -49,7 +51,9 @@ Mục **Đổi tên**:
 Nút *Xuất danh sách CSV* (mục Phân loại, theo bộ lọc hiện tại) và *Xuất nhóm trùng CSV* (mục Nhóm trùng) lưu file `.csv` mở được bằng Excel (UTF-8 có BOM). Ô bắt đầu bằng `=`, `+`, `-`, `@` được thêm dấu nháy để Excel không chạy như công thức.
 
 ## Lịch sử và hoàn tác
-Mục **Lịch sử** liệt kê mọi lô đã áp dụng (xóa, di chuyển, đổi tên) và cho *Hoàn tác* cả lô. Nếu app bị tắt đột ngột giữa chừng, lần mở sau tự đối chiếu nhật ký và đưa mọi thứ về trạng thái nhất quán.
+Mục **Lịch sử** liệt kê mọi lô đã áp dụng (xóa, di chuyển, đổi tên) và cho *Hoàn tác* cả lô.
+
+Trong lúc áp dụng, di chuyển, đổi tên hoặc hoàn tác một lô lớn, nút *Hủy lô đang chạy* dừng lô giữa hai file: các file đã xử lý được giữ nguyên và vẫn hoàn tác được trong Lịch sử. Khi một lô đang chạy, lô khác (hoặc quét) bị từ chối cho tới khi nó xong. Nếu app bị tắt đột ngột giữa chừng, lần mở sau tự đối chiếu nhật ký và đưa mọi thứ về trạng thái nhất quán.
 
 ## Hiệu năng đo được
 Đo bằng benchmark trên 50.000 sách nạp sẵn vào cơ sở dữ liệu (bản release, máy phát triển; phần quét và băm file phụ thuộc ổ đĩa nên đo riêng trên máy của bạn): một trang gợi ý khoảng 0,4 giây, gom cụm khoảng 0,4 giây (ca xấu nhất tiêu đề khác nhau hoàn toàn: 0,65 giây), báo cáo độ chính xác khoảng 0,3 giây, nghi trùng khoảng 0,7 giây. Chạy lại: `BO_BENCH_FILES=50000 cargo test --release -p bo_core --test perf -- --ignored --nocapture`.
@@ -59,4 +63,6 @@ Mục **Lịch sử** liệt kê mọi lô đã áp dụng (xóa, di chuyển, �
 - Gợi ý theo nội dung dùng vector băm ký tự (không phải mô hình ngôn ngữ), nên không hiểu đồng nghĩa; bù lại chạy tức thì, không tải gì và không gửi dữ liệu ra ngoài.
 - Chưa tra cứu ISBN trực tuyến, chưa có AI đám mây (dự kiến sau v1).
 - Trình cài đặt chưa ký số và không tự cập nhật.
+- Quét chỉ có *Hủy*, chưa có tạm dừng. App chưa nhận diện riêng thư mục pCloud hay thư viện Calibre và không cảnh báo về chúng: tự loại trừ thư viện Calibre và đừng thêm đồng thời ổ ảo pCloud Drive lẫn thư mục pCloud Sync của cùng tài khoản.
+- Nếu app bị tắt đột ngột đúng lúc đang chuyển file sang ổ khác (đã sao chép nhưng chưa đưa bản gốc vào Thùng rác), cả hai bản còn nguyên nhưng thao tác ghi là lỗi và chưa hoàn tác được trong app; hãy tự xóa bản thừa.
 - Chưa kiểm thử trên nhiều ổ vật lý thật và Thùng rác thật ngoài các bài kiểm thử tự động; hãy thử trên một thư mục nhỏ trước khi áp dụng cho cả kho.

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::control::ScanControl;
 use crate::mover::{MoveOptions, MovePlan, MoveRequest, MoveStatus, apply_moves, plan_moves, sanitize_component};
-use crate::service::{ApplyResultDto, ErrorDto, Service, sqlite_err, store_err};
+use crate::service::{ApplyResultDto, ErrorDto, Service, apply_result_dto, sqlite_err, store_err};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -205,14 +205,7 @@ impl Service {
         };
         let plan = plan_moves(&store, &reqs, &opts).map_err(store_err)?;
         let s = apply_moves(&mut store, &plan, &*self.recycler, ctl, &opts).map_err(store_err)?;
-        Ok(ApplyResultDto {
-            batch_id: s.batch_id,
-            done: s.done,
-            skipped: s.skipped,
-            failed: s.failed,
-            blocked: s.blocked,
-            cancelled: s.cancelled,
-        })
+        Ok(apply_result_dto(&s))
     }
 
     /// Plan for moves to exact paths (renaming and other layouts).
@@ -229,13 +222,6 @@ impl Service {
         let opts = MoveOptions::default();
         let plan = plan_moves(&store, &reqs, &opts).map_err(store_err)?;
         let s = apply_moves(&mut store, &plan, &*self.recycler, ctl, &opts).map_err(store_err)?;
-        Ok(ApplyResultDto {
-            batch_id: s.batch_id,
-            done: s.done,
-            skipped: s.skipped,
-            failed: s.failed,
-            blocked: s.blocked,
-            cancelled: s.cancelled,
-        })
+        Ok(apply_result_dto(&s))
     }
 }

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::control::ScanControl;
 use crate::mover::{MoveOptions, MoveRequest, MoveStatus, apply_moves, plan_moves};
 use crate::rename::{DEFAULT_MAX_PATH, Facts, Rule, apply_rules, fit_stem, validate_all};
-use crate::service::{ApplyResultDto, ErrorDto, Service, sqlite_err, store_err};
+use crate::service::{ApplyResultDto, ErrorDto, Service, apply_result_dto, sqlite_err, store_err};
 use crate::store::Store;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -297,12 +297,8 @@ impl Service {
             )
             .map_err(sqlite_err)? as u64;
         Ok(ApplyResultDto {
-            batch_id: s.batch_id,
             done: s.done.saturating_sub(legs),
-            skipped: s.skipped,
-            failed: s.failed,
-            blocked: s.blocked,
-            cancelled: s.cancelled,
+            ..apply_result_dto(&s)
         })
     }
 

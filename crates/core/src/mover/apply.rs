@@ -1,0 +1,140 @@
+use super::*;
+
+pub fn apply_moves(
+    store: &mut Store,
+    plan: &MovePlan,
+    rec: &dyn Recycler,
+    ctl: &ScanControl,
+    opts: &MoveOptions,
+) -> Result<ApplySummary> {
+    let mut sum = ApplySummary::default();
+    let batch_id = {
+        let tx = store.conn().unchecked_transaction()?;
+        tx.execute(
+            "INSERT INTO batches (created_at, status) VALUES (?1, 'applying')",
+            [now_secs()],
+        )?;
+        let batch_id = tx.last_insert_rowid();
+        for (seq, op) in plan.ops.iter().enumerate() {
+            let (state, reason) = match &op.status {
+                MoveStatus::Planned => ("pending", None),
+                MoveStatus::Blocked(b) => ("blocked", Some(b.code())),
+            };
+            tx.execute(
+                "INSERT INTO ops (batch_id, seq, kind, path, dest, pre_size, pre_mtime, state, reason)
+                 VALUES (?1, ?2, 'move', ?3, ?4, ?5, ?6, ?7, ?8)",
+                rusqlite::params![
+                    batch_id,
+                    seq as i64,
+                    op.from,
+                    op.to,
+                    op.pre_size,
+                    op.pre_mtime,
+                    state,
+                    reason
+                ],
+            )?;
+            if state == "blocked" {
+                sum.blocked += 1;
+            }
+        }
+        tx.commit()?;
+        batch_id
+    };
+    sum.batch_id = batch_id;
+    for op in ops_in_state(store, Some(batch_id), "move", &["pending"])? {
+        if !ctl.checkpoint() {
+            sum.cancelled = true;
+            break;
+        }
+        let to = op.dest.clone().unwrap_or_default();
+        match fs::metadata(long_path(Path::new(&op.path))) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                set_state(store, op.id, "skipped", Some("missing"))?;
+                sum.skipped += 1;
+                continue;
+            }
+            Err(_) => {
+                set_state(store, op.id, "failed", Some("unreadable"))?;
+                sum.failed += 1;
+                continue;
+            }
+            Ok(m) if m.len() as i64 != op.pre_size || mtime_nanos(&m) != op.pre_mtime => {
+                set_state(store, op.id, "skipped", Some("changed"))?;
+                sum.skipped += 1;
+                continue;
+            }
+            Ok(_) => {}
+        }
+        if exists(&to) && !same_file(Path::new(&op.path), Path::new(&to)) {
+            set_state(store, op.id, "skipped", Some("dest_exists"))?;
+            sum.skipped += 1;
+            continue;
+        }
+        set_state(store, op.id, "in_progress", None)?;
+        match move_file(&op.path, &to, opts.force_copy, rec, &op.id.to_string()) {
+            Ok(()) => {
+                finish_op(store, op.id, "done", None, &op.path, &to, opts.dest_root.as_deref())?;
+                sum.done += 1;
+            }
+            Err("source_not_removed") => {
+                // Copy verified and in place but the source could not be recycled: both exist.
+                set_state(store, op.id, "failed", Some("source_not_removed"))?;
+                sum.failed += 1;
+            }
+            Err(reason) => {
+                set_state(store, op.id, "failed", Some(reason))?;
+                sum.failed += 1;
+            }
+        }
+    }
+    refresh_batch_status(store, batch_id)?;
+    Ok(sum)
+}
+
+/// Settles moves left `in_progress` by a crash from what is on disk. Never deletes user data;
+/// only removes our own `.bo-part` temp file.
+pub fn recover_moves(store: &mut Store) -> Result<()> {
+    for op in ops_in_state(store, None, "move", &["in_progress"])? {
+        let to = op.dest.clone().unwrap_or_default();
+        let _ = fs::remove_file(long_path(&temp_path(&to, &op.id.to_string())));
+        let (src, dst) = (exists(&op.path), exists(&to));
+        let size_ok = fs::metadata(long_path(Path::new(&to)))
+            .map(|m| m.len() as i64 == op.pre_size)
+            .unwrap_or(false);
+        let case_only = key(&op.path) == key(&to) && op.path != to;
+        match (src, dst) {
+            (false, true) if size_ok => finish_op(store, op.id, "done", None, &op.path, &to, None)?,
+            // Both spellings resolve to one file: look at the name actually stored on disk.
+            (true, true) if case_only && same_file(Path::new(&op.path), Path::new(&to)) => {
+                if actual_name(&to).as_deref()
+                    == Path::new(&to)
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .as_deref()
+                {
+                    finish_op(store, op.id, "done", None, &op.path, &to, None)?;
+                } else {
+                    set_state(store, op.id, "failed", Some("interrupted"))?;
+                }
+            }
+            (true, false) => set_state(store, op.id, "failed", Some("interrupted"))?,
+            (true, true) if same_file(Path::new(&op.path), Path::new(&to)) => {
+                set_state(store, op.id, "failed", Some("interrupted"))?
+            }
+            (true, true) => set_state(store, op.id, "failed", Some("both_exist"))?,
+            _ => set_state(store, op.id, "failed", Some("unverified"))?,
+        }
+    }
+    let batches: Vec<i64> = {
+        let mut st = store
+            .conn()
+            .prepare("SELECT id FROM batches WHERE status IN ('applying','interrupted')")?;
+        let rows = st.query_map([], |r| r.get(0))?;
+        rows.collect::<std::result::Result<_, _>>()?
+    };
+    for b in batches {
+        refresh_batch_status(store, b)?;
+    }
+    Ok(())
+}

@@ -2,7 +2,7 @@
 
 ## Công việc nền (làm trước v0.1)
 - **Fixture và tập mẫu** (tài liệu 09; bộ sinh fixture `tools/fixtures/generate.py` đã xong, tập mẫu có nhãn thật vẫn cần người dùng gán nhãn): bộ sinh thư mục thử nghiệm tổng hợp và quy trình gán nhãn tập mẫu thật. Không có chúng thì không đo được tiêu chí chấp nhận.
-- **Spike S1 (1–2 ngày) — xong, xem `docs/spikes/s1-metadata.md`**: đọc metadata EPUB/PDF/MOBI/AZW3/DJVU/CHM bằng thư viện Rust. Kết quả quyết định giữ Tauri hay chuyển stack/sidecar. Kết quả ghi vào tài liệu 08.
+- **Spike S1 (1–2 ngày) — xong, xem `docs/spikes/s1-metadata.md`** (mã nguồn đã chuyển sang `spikes/archive/s1-metadata/`, ngoài workspace Cargo): đọc metadata EPUB/PDF/MOBI/AZW3/DJVU/CHM bằng thư viện Rust. Kết quả quyết định giữ Tauri hay chuyển stack/sidecar. Kết quả ghi vào tài liệu 08.
 
 - **Spike S3 (nửa ngày) — xong một phần: ổ external đã đo, pCloud chưa kiểm chứng, xem `docs/spikes/s3-drives-pcloud.md`**: kiểm tra hành vi pCloud Drive/Sync và HDD external trên máy thật (tài liệu 10): file ID, thuộc tính offline, đọc 64 KB đầu có kích hoạt tải nguyên file không, tốc độ đọc 1 luồng trên HDD.
 
@@ -24,7 +24,16 @@ Mọi mốc v0.1 đến v1.0 đã làm xong. Điểm khác kế hoạch ban đ�
 - **v0.5**: theo dõi thư mục bằng quét định kỳ (không dùng sự kiện hệ thống tập tin) vì ổn định hơn với ổ rời và pCloud.
 - **v1.0**: trình cài đặt NSIS cài theo người dùng nhưng **chưa ký số** và **chưa tự cập nhật** (cần chứng chỉ và khóa phát hành). Hướng dẫn sử dụng: tài liệu 11.
 
-Spike S2 (trước v0.4): so 2–3 mô hình embeddings đa ngôn ngữ trên tập mẫu về chất lượng tiếng Việt, kích thước và tốc độ CPU.
+Spike S2 (trước v0.4): so 2–3 mô hình embeddings đa ngôn ngữ trên tập mẫu về chất lượng tiếng Việt, kích thước và tốc độ CPU. Không thực hiện vì v0.4 dùng vector băm (xem trên).
+
+### Sau v1.0: review toàn repo và sửa lỗi
+Review độc lập v1 dẫn tới một đợt sửa, đã làm xong (tài liệu 03 mô tả chi tiết, 08 ghi rủi ro còn lại):
+- **An toàn dữ liệu (`crates/core`)**: quét chỉ dọn dòng đã biến mất ở thư mục gốc duyệt không lỗi; migration V9 gắn hoàn tác/khôi phục xóa với khoảng thời gian của thao tác trong Thùng rác; hoàn tác `failed/source_not_removed` đưa bản sao mồ côi vào Thùng rác; đổi tên từ chối `rename_plan_changed` khi dữ liệu đổi sau lúc xem trước; đích di chuyển được kiểm tra.
+- **Hiệu năng**: ghi hash/metadata theo lô (`WriteBatch`: 500 dòng hoặc 1 giây), cache vector embed trong `Service`, PDF đọc một lần.
+- **Vỏ Tauri**: sự kiện kết thúc quét phát sau khi xóa cờ bận (panic thành `scan_panicked`), tiến độ giới hạn 20 sự kiện/giây, lệnh mới `batch_cancel`, `BO_DATA_DIR` (chỉ bản debug).
+- **Giao diện**: nút Hủy lô, hộp thoại có bẫy tiêu điểm và Escape, chuỗi giao diện tập trung ở `strings.ts`, test hợp đồng `types.ts` với DTO Rust.
+- **Cấu trúc mã**: tách `mover`, `service`, `service_classify` thành thư mục con, thu hẹp phần lớn module `service_*` thành `pub(crate)`, lưu trữ spike S1; README và tài liệu được cập nhật, `tools/check_docs.py` kiểm liên kết.
+Việc còn mở nằm ở tài liệu 08 (hasher O(n²), `both_exist` không hoàn tác được, digest đổi tên chỉ trong bộ nhớ, xác minh Windows/pCloud).
 
 ## Sau v1
 - Tra ISBN trực tuyến, AI cloud tùy chọn (thuộc mục "Kết nối ngoài", mặc định tắt).

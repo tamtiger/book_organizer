@@ -1,0 +1,174 @@
+//! Serde DTOs exchanged with the UI shell (camelCase JSON).
+use super::*;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ErrorDto {
+    pub code: String,
+    pub message: String,
+}
+
+impl ErrorDto {
+    pub fn new(code: &str, message: &str) -> Self {
+        ErrorDto {
+            code: code.to_string(),
+            message: message.to_string(),
+        }
+    }
+}
+
+impl std::fmt::Display for ErrorDto {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.code, self.message)
+    }
+}
+
+impl std::error::Error for ErrorDto {}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProgressDto {
+    /// `scanning`, `hashing`, `reading`, `done` or `cancelled`.
+    pub phase: String,
+    pub files_seen: u64,
+    pub files_hashed: u64,
+    pub errors: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanResultDto {
+    pub status: String,
+    pub files_seen: u64,
+    pub errors: u64,
+    pub reparse: u64,
+    pub cloud_only: u64,
+    pub head_tail_hashed: u64,
+    pub full_hashed: u64,
+    /// Files whose metadata was read or guessed in this scan.
+    pub metadata_read: u64,
+    /// PDFs whose first page is an image only.
+    pub scan_pdfs: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemberDto {
+    pub id: i64,
+    pub path: String,
+    pub size: i64,
+    pub mtime_secs: i64,
+    pub volume_id: Option<String>,
+    /// Lower-case extension without the dot.
+    pub ext: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupDto {
+    pub id: String,
+    pub size: i64,
+    pub members: Vec<MemberDto>,
+    pub keep_index: usize,
+    pub keep_reason: String,
+    pub reclaimable_by_volume: BTreeMap<String, u64>,
+    pub reclaimable_bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SelectionDto {
+    pub group_id: String,
+    pub delete_ids: Vec<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanOpDto {
+    pub id: i64,
+    pub path: String,
+    pub size: i64,
+    pub group_id: String,
+    /// `planned` or `blocked`.
+    pub status: String,
+    pub block_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanDto {
+    pub ops: Vec<PlanOpDto>,
+    pub planned_count: u64,
+    pub blocked_count: u64,
+    pub reclaimable_bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplyResultDto {
+    pub batch_id: i64,
+    pub done: u64,
+    pub skipped: u64,
+    pub failed: u64,
+    pub blocked: u64,
+    pub cancelled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UndoResultDto {
+    pub batch_id: i64,
+    pub restored: u64,
+    pub skipped: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecoverResultDto {
+    pub done: u64,
+    pub failed: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchDto {
+    pub id: i64,
+    pub created_at_secs: i64,
+    pub status: String,
+    /// `delete` or `move`.
+    pub kind: String,
+    pub total: u64,
+    pub counts: BTreeMap<String, u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryDto {
+    pub batches: Vec<BatchDto>,
+}
+
+/// Suspected-duplicate group: for review only, never deletable.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarGroupDto {
+    pub id: String,
+    /// `version`, `format`, `size` or `name`.
+    pub kind: String,
+    pub score: f64,
+    pub reason: String,
+    pub members: Vec<MemberDto>,
+    pub keep_index: usize,
+    pub keep_reason: String,
+    /// True for `version` and `format`: the default is to keep every member.
+    pub keep_all: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimilarReportDto {
+    pub groups: Vec<SimilarGroupDto>,
+    pub comparisons: u64,
+    pub skipped_blocks: u64,
+    pub skipped_files: u64,
+}
+
+pub type SettingsDto = Settings;

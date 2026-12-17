@@ -6,7 +6,7 @@
 - FR-1. Chọn một hoặc nhiều thư mục gốc, có danh sách loại trừ (glob). Mặc định tự loại trừ thư mục hệ thống (`$RECYCLE.BIN`, `System Volume Information`) và thư viện Calibre phát hiện được (có thể bật lại).
 - FR-1b. Thư mục gốc có thể nằm trên **nhiều ổ đĩa khác nhau**, gồm ổ nội bộ, ổ HDD external (USB) và ổ ảo pCloud Drive. Mỗi thư mục gốc được nhận diện theo ổ bằng volume GUID/serial (không theo ký tự ổ, vì ổ external đổi chữ cái khi cắm lại). Tìm trùng hoạt động xuyên ổ.
 - FR-1c. Ổ external bị rút hoặc chưa cắm: thư mục gốc đó chuyển sang trạng thái "ngoại tuyến", dữ liệu cũ giữ nguyên trong DB, không coi file là đã bị xóa; quét lại khi ổ trở lại.
-- FR-2. Quét nền, hiển thị tiến độ, tạm dừng/tiếp tục/hủy.
+- FR-2. Quét nền, hiển thị tiến độ, tạm dừng/tiếp tục/hủy. (v1: giao diện có tiến độ và **Hủy quét**; `ScanControl` trong lõi hỗ trợ tạm dừng/tiếp tục nhưng chưa có lệnh Tauri hay nút nào dùng đến.)
 - FR-3. Cache theo (file ID NTFS, dung lượng, ngày sửa), dự phòng theo đường dẫn khi ổ không có file ID. Chỉ xử lý lại file đổi; file chỉ đổi tên/di chuyển không phải hash lại.
 - FR-4. Xử lý đường dẫn dài (>260 ký tự), Unicode tiếng Việt (chuẩn hóa NFC), file đang bị khóa (bỏ qua và báo cáo).
 - FR-4b. Phát hiện file cloud-only (placeholder OneDrive/Dropbox: thuộc tính offline/recall; file chỉ có trên pCloud Drive): **không đọc nội dung** (tránh kích hoạt tải về), liệt kê riêng và báo cáo. Cảnh báo khi thư mục gốc nằm trong thư mục đồng bộ cloud trước khi áp dụng thay đổi.
@@ -33,7 +33,7 @@
 - FR-16. Nhật ký ghi trước khi thực thi (write-ahead); hoàn tác theo lô, có kiểm tra điều kiện (xem tài liệu 03, mục Thực thi và hoàn tác).
 - FR-21. **Đổi tên hàng loạt** độc lập với phân loại: chọn tập file (theo thư mục, bộ lọc, hoặc chọn tay) rồi áp một hoặc nhiều quy tắc, xem trước trước → sau cho từng file, chỉnh/bỏ chọn từng mục, rồi Áp dụng (cùng cơ chế journal và hoàn tác).
   - Quy tắc làm sạch: bỏ hậu tố sao chép (`(1)`, `- Copy`), thay `_` bằng khoảng trắng, gộp khoảng trắng, chuẩn hóa hoa/thường (Title Case, giữ nguyên chữ viết tắt), chuẩn hóa NFC, bỏ ký tự không hợp lệ trên Windows.
-  - Quy tắc theo mẫu từ metadata: mẫu mặc định `{tieu_de} - {tac_gia} ({nam}).{ext}` và các biến khác (`{isbn}`, `{dinh_dang}`, `{so_thu_tu}`).
+  - Quy tắc theo mẫu từ metadata: mẫu mặc định `{tieu_de} - {tac_gia} ({nam}).{ext}` và các biến khác (`{isbn}`, `{dinh_dang}`, `{so_thu_tu}`). Trong ứng dụng v1 các biến là `{title}`, `{author}`, `{year}`, `{isbn}`, `{topic}`, `{name}` (tên hiện tại); phần trong `[ ... ]` bị bỏ khi thiếu dữ liệu; đánh số là một quy tắc riêng chứ không phải biến.
   - Tìm và thay thế (văn bản thường hoặc regex), thêm tiền tố/hậu tố, đánh số thứ tự.
   - Có thể kết hợp nhiều quy tắc theo thứ tự; lưu thành **bộ quy tắc đặt tên** dùng lại.
   - File thiếu biến cần thiết (ví dụ scan PDF không có metadata) bị đánh dấu "không đủ dữ liệu", mặc định bỏ chọn, không tự đoán.
@@ -42,9 +42,16 @@
 - FR-17b. Điều kiện tiên quyết: mỗi thao tác lưu (size, mtime) lúc lập kế hoạch; nếu lúc áp dụng khác đi thì bỏ qua mục đó và báo cáo.
 
 ### Khác
-- FR-20. Phát hiện PDF scan (không có lớp text: ít ký tự trên trang đầu) và gắn cờ `scan_pdf`. Với PDF scan, hiển thị **ảnh bìa/trang đầu** (thumbnail) ở hàng chờ "Cần xem" và màn hình so sánh trùng, để người dùng nhận ra sách bằng mắt và gán chủ đề nhanh. Ảnh được tạo cục bộ và cache, không gửi ra ngoài.
+- FR-20. Phát hiện PDF scan (không có lớp text: ít ký tự trên trang đầu) và ghi cờ `is_scan` trong `book_meta`. Với PDF scan, hiển thị **ảnh bìa/trang đầu** (thumbnail) ở hàng chờ "Cần xem" và màn hình so sánh trùng, để người dùng nhận ra sách bằng mắt và gán chủ đề nhanh. Ảnh được tạo cục bộ và cache, không gửi ra ngoài.
 - FR-18. Xuất báo cáo CSV (nhóm trùng, kế hoạch phân loại).
 - FR-19. Giao diện tiếng Việt, sẵn sàng thêm ngôn ngữ khác.
+
+### Trạng thái thực hiện ở v1.0
+Các yêu cầu sau đây **chưa có trong code** (đã đối chiếu `crates/`, `src-tauri/`, `ui/src/`), chỉ là thiết kế hoặc để sau v1:
+- Nhận diện thư viện Calibre và cảnh báo/loại trừ mặc định (FR-1, tài liệu 06, 08).
+- Nhận diện riêng pCloud Drive/Sync, cảnh báo khi thêm cả hai, tùy chọn "tải để phân tích", nhãn pCloud trong kế hoạch (FR-4c, tài liệu 10). Hiện app chỉ làm việc với hệ thống file cục bộ; file cloud-only (thuộc tính offline/recall) được phát hiện và không bị đọc nội dung (FR-4b).
+- So sánh từng byte khi xóa hàng loạt (tài liệu 04) và ước lượng thời gian di chuyển khác ổ.
+- Tạm dừng/tiếp tục quét (FR-2), kết nối ngoài (tra ISBN, AI cloud, NFR-3: chưa có mục cài đặt vì chưa có kết nối nào), ký số và tự cập nhật (NFR-5).
 
 ## Yêu cầu phi chức năng
 - NFR-1. Hiệu năng: xem mục tiêu và phần cứng chuẩn ở tài liệu 01; dùng bộ nhớ ổn định, không nạp cả file lớn vào RAM.

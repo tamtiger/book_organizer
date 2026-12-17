@@ -4,8 +4,8 @@
 1. **Metadata nhúng**: EPUB `dc:subject`, PDF Title/Keywords/Subject, header MOBI.
 2. **ISBN**: trích từ metadata hoặc trang đầu. Tra Open Library/Google Books để lấy danh mục là **kết nối ngoài** (mặc định tắt, chỉ gửi ISBN, thuộc mục "Kết nối ngoài" ở NFR-3; triển khai sau v1). Nếu chưa bật, ISBN vẫn dùng được để nhận diện cùng sách.
 3. **Tên file và thư mục hiện có**: parse dạng "Tác giả - Tên sách", dùng tên thư mục cha làm gợi ý.
-4. **Nội dung**: trích tên sách, mục lục, lời nói đầu, vài trang đầu.
-5. **Mô hình AI**: embeddings local (ưu tiên đa ngôn ngữ, có tiếng Việt) hoặc LLM cloud (tùy chọn).
+4. **Nội dung**: trích tên sách, mục lục, lời nói đầu, vài trang đầu. (v1 chỉ dùng tiêu đề và subject trong metadata; chưa trích văn bản trang đầu, chưa có OCR.)
+5. **Tương đồng nội dung**: v1 dùng vector băm từ và n-gram ký tự của tiêu đề + subject (`embed.rs`), so bằng cosine với tâm (centroid) của các sách đã gán vào từng chủ đề; không dùng mô hình thần kinh. LLM cloud là tùy chọn sau v1.
 
 Điểm tin cậy cuối cùng là tổng hợp có trọng số của các tín hiệu; ghi lại tín hiệu nào đóng góp để hiển thị "lý do".
 
@@ -16,8 +16,8 @@ Phân loại tạo ra **đề xuất trong DB** (chủ đề chính, thẻ phụ
 - **Cây cố định**: người dùng định nghĩa hoặc chọn mẫu (Lập trình, Kinh tế, Văn học, Khoa học, Kỹ năng sống...). Sách được gán vào nút gần nhất.
 - **Gom cụm tự động** (từ v0.4): gom theo độ tương đồng embeddings. Tên gợi ý cho cụm lấy từ các từ khóa nổi bật nhất của cụm (c-TF-IDF trên tiêu đề, mục lục, subject), không cần LLM; người dùng đổi tên/gộp/tách. Hợp khi chưa biết nên chia thế nào.
 
-## Mô hình embeddings local
-Chọn mô hình đa ngôn ngữ nhỏ, chạy bằng ONNX Runtime (ứng viên: họ multilingual-e5-small). Tiêu chí chọn: chất lượng tiếng Việt trên tập mẫu, kích thước (mục tiêu ≤ 150 MB), tốc độ trên CPU. Mô hình **tải về khi bật tính năng lần đầu** (không nằm trong file cài đặt) để giữ trình cài đặt gọn; việc tải là kết nối ngoài nên cần người dùng đồng ý. Chọn mô hình qua spike S2 (tài liệu 07) trước v0.4.
+## Embeddings local
+**Thiết kế ban đầu** là mô hình đa ngôn ngữ nhỏ chạy bằng ONNX Runtime (họ multilingual-e5-small), tải về khi bật lần đầu và chọn qua spike S2. **Đã chốt khác khi làm v0.4** (tài liệu 07): dùng vector băm từ và n-gram ký tự học từ chính các sách đã gán, nên không tải gì, không kết nối ngoài, chạy tức thì trên CPU, và hoạt động với tiếng Việt cũng như mọi cây chủ đề của người dùng; đổi lại không hiểu đồng nghĩa và cần ít nhất 3 sách đã gán trong chủ đề. Có thể thay bằng mô hình thần kinh sau mà không đổi nơi gọi (`embed`). Vector được cache trong bộ nhớ giữa các trang gợi ý (tài liệu 03). Spike S2 không còn cần thiết.
 
 ## Độ tin cậy và hàng chờ
 | Điểm tin cậy | Hành vi |
@@ -34,7 +34,7 @@ Ngưỡng A, B cấu hình được. Khi người dùng sửa gợi ý, ghi nh�
 | Riêng tư | Tốt, không rời máy | Gửi tiêu đề/tác giả/đoạn trích ra ngoài |
 | Chi phí | Miễn phí, tốn CPU/RAM | Tính theo lượt gọi |
 | Chất lượng | Khá, tốt với embeddings | Cao hơn với sách ít metadata |
-| Mặc định | **Bật** (mô hình tải về một lần, cần đồng ý) | **Tắt**, bật cần xác nhận và cho xem dữ liệu sẽ gửi (sau v1) |
+| Mặc định | **Bật** (vector băm cục bộ, không tải gì) | **Tắt**, bật cần xác nhận và cho xem dữ liệu sẽ gửi (sau v1, chưa có trong code) |
 
 Khi dùng cloud chỉ gửi trường tối thiểu (tiêu đề, tác giả, đoạn mô tả ngắn), không gửi đường dẫn hay toàn bộ nội dung sách.
 

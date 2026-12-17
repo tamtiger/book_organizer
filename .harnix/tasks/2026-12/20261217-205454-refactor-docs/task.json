@@ -4,37 +4,243 @@
   "id": "20261217-205454-refactor-docs",
   "title": "Refactor cấu trúc và cập nhật tài liệu",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Refactor không đổi hành vi (tách module, thu hẹp pub, lưu trữ spike s1) và cập nhật README cùng docs/01..11 khớp code.",
   "nonGoals": [],
   "epicId": "20261217-205449-review-v1-fixes",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Refactor cấu trúc và cập nhật tài liệu",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Tách mover.rs, service.rs và service_classify.rs thành các module con có tệp nhỏ hơn 500 dòng mỗi tệp; mọi test hiện có chạy xanh mà không đổi hành vi (chỉ được sửa đường dẫn import trong test) và API công khai mà src-tauri dùng không đổi.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-core-1",
+        "ev-chk-fmt-1",
+        "ev-chk-lint-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Thu hẹp pub trong crates/core/src/lib.rs: module chỉ dùng nội bộ chuyển thành pub(crate) hoặc #[doc(hidden)] (testing); src-tauri và test vẫn biên dịch; gộp ánh xạ DTO lặp trong service.rs/service_move.rs thành hàm dùng chung.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-core-1",
+        "ev-chk-fmt-1",
+        "ev-chk-lint-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "spikes/s1-metadata được chuyển sang spikes/archive/s1-metadata, Cargo.toml exclude và mọi liên kết trong docs/ trỏ đúng; spikes/s3-drives giữ nguyên.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-docs-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "README.md phản ánh v1.0: bỏ dòng giai đoạn tài liệu, mục lục có tài liệu 11, có yêu cầu hệ thống, cách build/chạy/test/e2e, cấu trúc thư mục, đóng gói NSIS; mọi lệnh trong README đã chạy thử hoặc đối chiếu với Cargo.toml, package.json, tauri.conf.json.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-docs-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "docs/01..11 khớp code: cập nhật 03-architecture (module sau refactor, migration V9, batch_cancel, cache embed, WriteBatch, BO_DATA_DIR), 07-roadmap (trạng thái), 08-risks (rủi ro review đã xử lý/còn lại) và các chỗ lệch tìm thấy; có script tools/check_docs.py kiểm liên kết tương đối và đường dẫn tệp nhắc trong README/docs, chạy exit 0.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-docs-1"
+      ]
     }
   ],
   "validationPlan": [
     {
       "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
+      "description": "Toàn bộ test dự án",
+      "command": "cargo test",
       "scope": "full",
       "required": true,
-      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "chk-docs",
+      "description": "Kiểm liên kết tài liệu",
+      "command": "python tools/check_docs.py",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "README.md",
+        "docs/**",
+        "tools/check_docs.py"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy sạch",
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "src-tauri/src/**"
+      ]
+    },
+    {
+      "id": "chk-fmt",
+      "description": "Định dạng rustfmt",
+      "command": "cargo fmt --check",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "src-tauri/src/**"
+      ]
+    },
+    {
+      "id": "chk-core",
+      "description": "Test lõi bo_core",
+      "command": "cargo test -p bo_core",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Test UI vitest (contract test đọc Rust sau khi tách module)",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
       "criterionIds": [
         "ac-1"
       ],
       "inputs": [
-        "**"
+        "crates/core/src/**",
+        "ui/src/**",
+        "ui/tests/**"
       ]
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "task-contract-revision-01",
+      "recordedAt": "2026-12-17T22:29:35.133+07:00",
+      "result": "skipped",
+      "summary": "Task contract revised at persisted replan: Test hợp đồng UI đọc nguồn Rust nên phải chạy lại sau khi tách module",
+      "artifactPaths": [
+        ".harnix/tasks/20261217-205454-refactor-docs/task.json"
+      ]
+    },
+    {
+      "id": "ev-chk-docs-1",
+      "checkId": "chk-docs",
+      "recordedAt": "2026-12-17T22:29:48.577+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "6dc428a93e22d070652a06151fb2eb6d71d9429c2fc2bf1df3cc140f1f4774e1",
+      "durationMs": 162
+    },
+    {
+      "id": "ev-chk-core-1",
+      "checkId": "chk-core",
+      "recordedAt": "2026-12-17T22:30:35.738+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a6c3d54c8a666736dbdd39b4e184764a6cf80ea79b7a0d4eef09e0031d1c8716",
+      "durationMs": 45765
+    },
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-17T22:30:50.712+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "ecd19457246fcc61d7424619b757a583d8d30ba727e6187517eb1af844caa1de",
+      "durationMs": 13227
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-17T22:31:07.407+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a55ce2bb02df9021bbf73e650ff1a16f99aaafb1c4b309c08ef72738df45f61f",
+      "durationMs": 14586
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-17T22:31:09.848+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e0d98cc313310d2dec0a12eea80855a4a47d47865101783a390385b450a25e9c",
+      "durationMs": 1021
+    },
+    {
+      "id": "ev-chk-fmt-1",
+      "checkId": "chk-fmt",
+      "recordedAt": "2026-12-17T22:31:11.393+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "39afae25989938d544192ae113fe98756515094dbce8a2c5487e9b4a865f5ab3",
+      "durationMs": 418
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-17T20:54:54.805+07:00",
-  "updatedAt": "2026-12-17T20:55:14.367+07:00"
+  "updatedAt": "2026-12-17T22:31:25.249+07:00",
+  "completedAt": "2026-12-17T22:31:25.249+07:00"
 }

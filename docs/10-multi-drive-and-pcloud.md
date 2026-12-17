@@ -2,6 +2,8 @@
 
 Người dùng chỉ định thư mục ở nhiều ổ khác nhau, gồm ổ nội bộ, HDD external (USB) và pCloud. Tài liệu này gom các quy định riêng cho tình huống đó.
 
+> **Trạng thái ở v1.0**: nhiều thư mục gốc trên nhiều ổ, nhận diện ổ theo `volume_id`, tìm trùng xuyên ổ, di chuyển khác ổ bằng copy-verify, Thùng rác theo ổ và phát hiện file cloud-only (không đọc nội dung) **đã có**. Phần pCloud (mục "pCloud" và các quy định 3, 5 đến 8) là thiết kế: app chưa nhận diện pCloud riêng, chưa cảnh báo khi thêm cả hai kiểu, chưa có "tải để phân tích" hay nhãn pCloud trong kế hoạch, và **hành vi pCloud thật chưa được kiểm chứng** (spike S3 mới đo ổ external, xem `docs/spikes/s3-drives-pcloud.md`). Nên thử trên một thư mục nhỏ trước.
+
 ## Nhận diện ổ đĩa
 - Mỗi thư mục gốc lưu `volume_id` (volume GUID/serial), kèm chữ ổ hiện tại chỉ để hiển thị. Ổ external hay đổi chữ cái giữa các lần cắm; nếu theo chữ ổ thì cache và nhật ký sẽ sai.
 - Ổ ngoại tuyến (rút ra, hoặc ổ mạng không kết nối): đánh dấu "ngoại tuyến". File thuộc ổ đó **không** bị coi là đã xóa và không bị xóa khỏi DB. Các thao tác liên quan bị chặn cho tới khi ổ trở lại.

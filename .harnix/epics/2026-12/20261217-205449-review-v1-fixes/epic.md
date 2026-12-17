@@ -6,7 +6,7 @@ Sửa toàn bộ lỗi từ review v1 và refactor
 
 ## Next task
 
-- `20261217-205454-refactor-docs` — Refactor cấu trúc và cập nhật tài liệu (`planning`)
+Không còn task nào chưa hoàn tất.
 
 ## Members (5 tasks)
 
@@ -16,7 +16,7 @@ Sửa toàn bộ lỗi từ review v1 và refactor
 | 2 | `20261217-205451-tauri-runtime` | Sửa runtime Tauri và tiến trình quét | `full` | `completed` |
 | 3 | `20261217-205452-core-perf` | Tối ưu hiệu năng kho lớn | `full` | `completed` |
 | 4 | `20261217-205453-ui-fixes` | Sửa giao diện và test UI | `full` | `completed` |
-| 5 | `20261217-205454-refactor-docs` | Refactor cấu trúc và cập nhật tài liệu | `full` | `planning` |
+| 5 | `20261217-205454-refactor-docs` | Refactor cấu trúc và cập nhật tài liệu | `full` | `completed` |
 
 ## Task Overview & Scope
 
@@ -46,9 +46,9 @@ Sửa toàn bộ lỗi từ review v1 và refactor
 
 ### 5. `20261217-205454-refactor-docs` — Refactor cấu trúc và cập nhật tài liệu
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Refactor không đổi hành vi (tách module, thu hẹp pub, lưu trữ spike s1) và cập nhật README cùng docs/01..11 khớp code.
-- **Tiêu chí nghiệm thu:** 1 tiêu chí
+- **Tiêu chí nghiệm thu:** 5 tiêu chí
 
 ## Supporting Artifacts
 

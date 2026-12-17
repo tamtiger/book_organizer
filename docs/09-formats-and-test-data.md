@@ -5,7 +5,7 @@ Ký hiệu: ✔ hỗ trợ, ◐ hạn chế/tùy thư viện (xác minh ở spik
 
 | Định dạng | Tìm trùng (hash) | Metadata nhúng | ISBN | Trích văn bản (vài trang đầu) | Ghi chú |
 |---|---|---|---|---|---|
-| `.pdf` | ✔ | ✔ (Title, Author, Subject, Keywords) | ◐ (từ metadata/trang đầu) | ✔ nếu có lớp text | **PDF scan chiếm tỷ lệ lớn**: gắn cờ `scan_pdf`, chỉ dùng tên/thư mục + thumbnail (OCR ngoài v1); PDF mã hóa: bỏ qua nội dung |
+| `.pdf` | ✔ | ✔ (Title, Author, Subject, Keywords) | ◐ (từ metadata/trang đầu) | ✔ nếu có lớp text | **PDF scan chiếm tỷ lệ lớn**: ghi cờ `is_scan`, chỉ dùng tên/thư mục + thumbnail (OCR ngoài v1); PDF mã hóa: bỏ qua nội dung |
 | `.epub` | ✔ | ✔ (OPF: `dc:title`, `dc:creator`, `dc:subject`, `dc:identifier`, `dc:language`) | ✔ | ✔ | EPUB là zip: hash khác dù cùng nội dung nếu đóng gói lại |
 | `.mobi` | ✔ | ✔ (S1: 100% có tiêu đề và tác giả) | ✘ (S1: 0% có ISBN) | ◐ (chưa đo) | Có thể có DRM; không có trong mẫu S1 |
 | `.azw3` | ✔ | ✔ (S1: 100% có tiêu đề và tác giả) | ✘ (S1: 1% có ISBN) | ◐ (chưa đo) | Có thể có DRM (không gặp trong mẫu S1): nội dung không đọc được, vẫn tìm trùng được |
@@ -30,7 +30,7 @@ Bộ sinh tạo thư mục thử nghiệm với kết quả mong đợi (`expect
 - File giả lập cloud-only (thuộc tính offline) .
 - Cặp "cùng sách khác phiên bản" (`... 2nd edition`, `... 3rd edition`) và "khác định dạng" (EPUB + PDF).
 - Kho lớn tổng hợp (10.000–50.000 file nhỏ) cho benchmark và blocking.
-- PDF có lớp text và PDF scan thuần ảnh (kiểm tra cờ `scan_pdf`), PDF rất lớn (vài trăm MB) để kiểm tra hash theo khối và RAM ổn định.
+- PDF có lớp text và PDF scan thuần ảnh (kiểm tra cờ `is_scan`), PDF rất lớn (vài trăm MB) để kiểm tra hash theo khối và RAM ổn định.
 - Đổi tên hàng loạt: hai file cùng tên đích, hoán đổi tên A↔B, tên chỉ khác hoa/thường, tên vượt 260 ký tự, ký tự không hợp lệ trên Windows, regex lỗi, file thiếu metadata.
 - Kịch bản hoàn tác: sửa/xóa file đích giữa lúc áp dụng và hoàn tác.
 

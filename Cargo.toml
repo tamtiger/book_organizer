@@ -1,6 +1,6 @@
 [workspace]
 members = ["crates/core", "src-tauri"]
-exclude = ["spikes/s1-metadata"]
+exclude = ["spikes/archive/s1-metadata"]
 resolver = "3"
 
 # Dependencies are built without debuginfo: far less memory and disk (the `windows` and `tauri`

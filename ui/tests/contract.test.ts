@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { compare, missingLiterals, parseRust, parseTs } from "./contract-lib";
 import typesSource from "../src/types.ts?raw";
 
-const rustFiles = import.meta.glob("../../crates/core/src/*.rs", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const rustFiles = import.meta.glob("../../crates/core/src/**/*.rs", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const rustText = Object.values(rustFiles).join("\n");
 const rust = parseRust(rustText);
 const ts = parseTs(typesSource);
