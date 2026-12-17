@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261217-224404-shell-followups",
+  "title": "Sửa sự kiện quét và lựa chọn giao diện",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Sửa F3 (khe hở sự kiện quét), F7 (mergeSelection) và dịch trạng thái lô mới ở UI, mỗi mục có test hồi quy.",
+  "nonGoals": [],
+  "epicId": "20261217-224402-review-v1-followups",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Sửa sự kiện quét và lựa chọn giao diện",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-17T22:44:04.277+07:00",
+  "updatedAt": "2026-12-17T22:44:16.488+07:00"
+}

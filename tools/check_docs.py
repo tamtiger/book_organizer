@@ -100,6 +100,8 @@ def check_toc(problems: list[str]) -> None:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")  # console Windows mặc định cp1252
     sys.stdout.reconfigure(encoding="utf-8")
     problems: list[str] = []
     if not README.is_file():

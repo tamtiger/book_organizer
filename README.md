@@ -63,6 +63,9 @@ cd ..
 ### Đóng gói NSIS
 `npx tauri build` (chạy trong `ui/`) chạy `beforeBuildCommand` (`npm --prefix ../ui run build` = `tsc --noEmit && vite build`), biên dịch `bo_app` ở chế độ release (`lto = "thin"`, `strip = true`), rồi tạo trình cài đặt theo `bundle.targets = ["nsis"]` trong `src-tauri/tauri.conf.json`. Trình cài đặt cài theo người dùng hiện tại (`installMode = "currentUser"`, không cần quyền quản trị) và nằm trong thư mục `target/release/bundle/nsis/` với tên `Book Organizer_1.0.0_x64-setup.exe`. Build release tốn nhiều đĩa và thời gian; chưa ký số.
 
+### Dọn dung lượng build
+Thư mục `target/` có thể phình lên hàng chục GB: mỗi lần mã nguồn đổi, cargo tạo thêm một bản mới của khoảng 35 file test tích hợp (`.exe` và `.pdb`) mà không xóa bản cũ. Để hạn chế, `Cargo.toml` dùng `debug = "line-tables-only"` cho `[profile.dev]` (vẫn có `file:dòng` trong backtrace; một lần build sạch của `bo_core` và `bo_app` giảm từ 1,64 GB xuống 0,84 GB). Để dọn các bản cũ, chạy `python tools/clean_build.py` (mặc định chỉ xem trước) rồi thêm `--apply`: công cụ chạy `cargo clean -p bo_core -p bo_app` và xóa `target/debug/incremental`, giữ nguyên các dependency lớn (tauri, windows) nên lần build sau vẫn nhanh, và không bao giờ xóa gì ngoài `target/` của repo. Nên chạy sau mỗi đợt làm việc dài.
+
 ### Kiểm thử
 
 | Lệnh | Làm gì |
@@ -94,9 +97,10 @@ crates/core/        Lõi Rust (crate bo_core): quét, hash, trùng, phân loại
   tests/              test tích hợp và benchmark (perf.rs)
 src-tauri/          Vỏ Tauri (crate bo_app): lệnh IPC, sự kiện quét, tauri.conf.json
 ui/                 Giao diện React + TypeScript (Vite); tests/ dùng Vitest
-tools/              fixtures/ (bộ sinh fixture + test), e2e/ (kiểm tra quét và smoke app), check_docs.py
+tools/              fixtures/ (bộ sinh fixture + test), e2e/ (kiểm tra quét và smoke app), clean_build.py (dọn target/), check_docs.py, check_profile.py
 spikes/             s3-drives/ (công cụ đo ổ, Python); archive/s1-metadata/ (spike S1 đã lưu trữ, ngoài workspace)
 docs/               Tài liệu 01 đến 11 và docs/spikes/
+CHANGELOG.md        Nhật ký thay đổi (cập nhật sau mỗi task hoàn tất)
 .harnix/            Trạng thái quy trình làm việc (task, epic); không phải mã sản phẩm
 ```
 

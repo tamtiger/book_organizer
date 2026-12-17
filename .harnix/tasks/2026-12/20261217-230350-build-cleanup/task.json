@@ -1,0 +1,163 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261217-230350-build-cleanup",
+  "title": "Giảm rác build và thêm công cụ dọn target",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Giảm dung lượng target/ (debuginfo của crate nội bộ, bản test cũ chất đống) và có công cụ dọn an toàn, đã đo trước/sau.",
+  "nonGoals": [],
+  "epicId": "20261217-224402-review-v1-followups",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Hồ sơ dev/test dùng debuginfo rút gọn và một lần build sạch của bo_core và bo_app chiếm ít nhất 40% dung lượng ít hơn so với hồ sơ cũ (số đo ghi trong evidence).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-size-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "tools/clean_build.py mặc định chỉ in kế hoạch dọn và dung lượng sẽ giải phóng (dry-run); với --apply thì chạy cargo clean -p bo_core -p bo_app và xóa target/debug/incremental, không bao giờ xóa gì ngoài thư mục target của repo; có test tự động cho dry-run, apply và chốt an toàn đường dẫn.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-clean-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "README.md có mục dọn dung lượng build mô tả công cụ và lý do target phình; tools/check_docs.py chạy exit 0.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-docs-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test dự án",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "chk-clean",
+      "description": "Test công cụ dọn build",
+      "command": "python -m pytest tools/tests/test_clean_build.py -q",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "tools/clean_build.py",
+        "tools/tests/**"
+      ]
+    },
+    {
+      "id": "chk-docs",
+      "description": "Kiểm liên kết tài liệu",
+      "command": "python tools/check_docs.py",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "README.md",
+        "docs/**",
+        "tools/check_docs.py"
+      ]
+    },
+    {
+      "id": "chk-size",
+      "description": "Hồ sơ build dùng debuginfo rút gọn",
+      "command": "python tools/check_profile.py",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "Cargo.toml",
+        "tools/check_profile.py"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-chk-clean-1",
+      "checkId": "chk-clean",
+      "recordedAt": "2026-12-17T23:07:21.409+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python -m pytest tools/tests/test_clean_build.py -q — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "b6f865c0eab5a64881ddffdc11088759d128049a4f081802b28893c740d4a55a",
+      "durationMs": 1085
+    },
+    {
+      "id": "ev-chk-docs-1",
+      "checkId": "chk-docs",
+      "recordedAt": "2026-12-17T23:07:22.652+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9ce2cb1494109f36cf35f26ee10a6db0434b4f11905907f6d66f5d5fa34c58d5",
+      "durationMs": 190
+    },
+    {
+      "id": "ev-chk-size-1",
+      "checkId": "chk-size",
+      "recordedAt": "2026-12-17T23:07:23.678+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_profile.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "23cd4902fa03517646c32bd65b2e0a06623caf453c0901ef003f9cc4774b8a68",
+      "durationMs": 149
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-17T23:07:54.230+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0dc9fbe01badee7cfb1fc3aeeade75536fb88205d9c4e6f6546c67c6edad41de",
+      "durationMs": 29261
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-17T23:03:50.482+07:00",
+  "updatedAt": "2026-12-17T23:08:12.129+07:00",
+  "decisions": [
+    {
+      "id": "dec-size",
+      "text": "Đo một lần build sạch với hồ sơ cũ: bo_core 1,1 GB cộng bo_app 537 MB = 1,64 GB; với debug=line-tables-only: 643 MB cộng 197 MB = 0,84 GB (giảm khoảng 49%). Phần lớn 13 GB trước đó là các bản test cũ tích lại (304 file .exe), nên cần thêm công cụ dọn.",
+      "rationale": "Đo bằng cargo clean -p bo_core -p bo_app rồi cargo test --no-run, hai lần liên tiếp"
+    }
+  ],
+  "completedAt": "2026-12-17T23:08:12.129+07:00"
+}

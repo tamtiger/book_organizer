@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261217-224403-core-followups",
+  "title": "Sửa các lỗi còn lại trong core",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Sửa R21 (hasher O(n²)), R22 (both_exist), R23 (digest đổi tên bền), F2, F4, F5, F6 trong crates/core, mỗi mục có test hồi quy.",
+  "nonGoals": [],
+  "epicId": "20261217-224402-review-v1-followups",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Sửa các lỗi còn lại trong core",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-17T22:44:03.277+07:00",
+  "updatedAt": "2026-12-17T22:44:15.980+07:00"
+}

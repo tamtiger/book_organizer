@@ -1,0 +1,39 @@
+# Nhật ký thay đổi
+
+Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Mỗi lần hoàn tất một task, thêm mục tương ứng vào phần **Chưa phát hành** trước khi commit.
+
+## [Chưa phát hành]
+
+### Thêm
+- Lệnh Tauri `batch_cancel` và nút **Hủy** trên giao diện để dừng giữa chừng một lô áp dụng, di chuyển, đổi tên hoặc hoàn tác; các thao tác đã chạy vẫn hoàn tác được.
+- Công cụ `tools/clean_build.py` dọn dung lượng build (mặc định chỉ xem trước, `--apply` để xóa; chỉ đụng vào `target/` của repo) và `tools/check_profile.py` kiểm tra hồ sơ build.
+- `tools/check_docs.py` kiểm tra liên kết và đường dẫn trong README và `docs/`.
+- Test hợp đồng giữa `ui/src/types.ts` và các DTO Rust; biến `BO_DATA_DIR` (chỉ bản debug) để smoke test không đụng cơ sở dữ liệu thật.
+- Migration V9: cột `ops.started_at` và `ops.ended_at` cho nhật ký thao tác.
+- Mục "Dọn dung lượng build" trong README; README viết lại theo trạng thái v1.0.
+
+### Thay đổi
+- Tách `mover.rs`, `service.rs`, `service_classify.rs` thành các module con dưới 500 dòng; thu hẹp phạm vi `pub` của các module `service_*`; lưu trữ spike S1 sang `spikes/archive/s1-metadata`.
+- Hồ sơ build dev dùng `debug = "line-tables-only"`: một lần build sạch của `bo_core` và `bo_app` giảm từ 1,64 GB xuống 0,84 GB.
+- Ghi hash và metadata theo lô (commit mỗi 500 dòng hoặc 1 giây): `extract_pending` ở 5.000 file từ 2,82 giây xuống 0,44 giây.
+- Gợi ý, báo cáo phân loại và gom cụm dùng chung bộ nhớ đệm vector embed nên không tính lại ở mỗi trang; PDF chỉ đọc từ đĩa một lần.
+- Tiến trình quét bị giới hạn 20 sự kiện mỗi giây (luôn giữ sự kiện cuối).
+- Cập nhật tài liệu `docs/02` đến `docs/11` cho khớp code, kể cả rủi ro mở R21 đến R24.
+
+### Sửa
+- Quét gặp thư mục không đọc được không còn xóa dòng catalog, metadata và phân loại của cả root.
+- Hoàn tác và khôi phục việc xóa khôi phục đúng mục Thùng rác của chính thao tác, không nhầm file cùng tên và cùng dung lượng bị xóa ngoài ứng dụng.
+- Hoàn tác xử lý được bản sao mồ côi khi di chuyển liên ổ không recycle được nguồn.
+- Áp dụng đổi tên từ chối kế hoạch khác bản đã xem trước (`rename_plan_changed`), và giao diện tự xem trước lại sau lỗi này.
+- Kiểm tra đích khi di chuyển tới đường dẫn tùy ý; không còn nuốt lỗi SQLite thành "file không rõ" hoặc tên rỗng; dọn file tạm khi xuất CSV lỗi.
+- Sự kiện kết thúc quét được phát sau khi cờ bận đã xóa; thread quét panic vẫn báo `scan_panicked`; lệnh `scan_start` không còn chặn luồng giao diện.
+- Quét do watcher không còn đặt lại lựa chọn xóa của người dùng; kế hoạch di chuyển cũ không còn áp dụng sau khi đổi danh sách; hàng bị ẩn không còn bị đổi tên ngầm.
+- Cài đặt không gửi `NaN`; phản hồi không theo thứ tự không ghi đè danh sách mới; chặn bấm đúp hoàn tác; không còn màn hình trắng khi khởi động lỗi.
+- Hộp thoại xác nhận có focus trap và phím Escape; checkbox nhóm trùng có tên truy cập phân biệt; mọi chuỗi tiếng Việt nằm trong `ui/src/strings.ts`.
+
+## [1.0.0] - 2026-12-14
+
+### Thêm
+- Phát hành v1.0: trình cài đặt NSIS cài theo người dùng (chưa ký số, chưa tự cập nhật), tối ưu hiệu năng kho 50.000 sách, tài liệu hướng dẫn sử dụng (`docs/11-user-guide.md`).
+
+Các phiên bản v0.1 đến v0.5 (quét và tìm trùng, xóa qua Thùng rác có hoàn tác, nghi trùng, metadata và phân loại, di chuyển và đổi tên có xem trước, gợi ý theo nội dung và gom cụm, theo dõi thư mục, xuất CSV) được mô tả ở `docs/07-roadmap.md`.
