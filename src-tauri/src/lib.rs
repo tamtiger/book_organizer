@@ -13,7 +13,10 @@ use bo_core::service::{
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::core::{Core, ScanEvent};
+use crate::core::{Core, ScanEvent, throttled};
+
+/// At most 20 progress events a second reach the window.
+const PROGRESS_INTERVAL: std::time::Duration = std::time::Duration::from_millis(50);
 
 type Shared<'a> = State<'a, Arc<Core>>;
 
@@ -32,26 +35,42 @@ where
         .map_err(|_| internal())?
 }
 
-#[tauri::command]
-fn scan_start(
-    app: AppHandle,
-    core: Shared<'_>,
-    roots: Vec<String>,
-    excludes: Option<Vec<String>>,
-) -> Result<(), ErrorDto> {
-    let emit: Arc<dyn Fn(ScanEvent) + Send + Sync> = Arc::new(move |ev| {
+/// Forwards scan events to the window, with progress limited to 20 a second.
+fn scan_emitter(app: AppHandle) -> Arc<dyn Fn(ScanEvent) + Send + Sync> {
+    let sink: Arc<dyn Fn(ScanEvent) + Send + Sync> = Arc::new(move |ev| {
         let _ = match ev {
             ScanEvent::Progress(p) => app.emit("scan-progress", p),
             ScanEvent::Finished(r) => app.emit("scan-finished", r),
             ScanEvent::Failed(e) => app.emit("scan-failed", e),
         };
     });
-    core.scan_start(roots, excludes.unwrap_or_default(), emit)
+    throttled(PROGRESS_INTERVAL, Arc::new(std::time::Instant::now), sink)
+}
+
+/// `Core::scan_start` checks the folders first (`is_dir` can stall on an offline network drive),
+/// so it runs on a blocking thread; bad folders still come back as the same error.
+#[tauri::command]
+async fn scan_start(
+    app: AppHandle,
+    core: Shared<'_>,
+    roots: Vec<String>,
+    excludes: Option<Vec<String>>,
+) -> Result<(), ErrorDto> {
+    blocking(&core, move |c| {
+        c.scan_start(roots, excludes.unwrap_or_default(), scan_emitter(app))
+    })
+    .await
 }
 
 #[tauri::command]
 fn scan_cancel(core: Shared<'_>) -> bool {
     core.scan_cancel()
+}
+
+/// Stops the running apply/move/rename/undo batch between files; `false` when none is running.
+#[tauri::command]
+fn batch_cancel(core: Shared<'_>) -> bool {
+    core.batch_cancel()
 }
 
 #[tauri::command]
@@ -222,15 +241,7 @@ fn spawn_watcher(app: AppHandle, core: Arc<Core>) {
     std::thread::spawn(move || {
         loop {
             std::thread::sleep(std::time::Duration::from_secs(60));
-            let handle = app.clone();
-            let emit: Arc<dyn Fn(ScanEvent) + Send + Sync> = Arc::new(move |ev| {
-                let _ = match ev {
-                    ScanEvent::Progress(p) => handle.emit("scan-progress", p),
-                    ScanEvent::Finished(r) => handle.emit("scan-finished", r),
-                    ScanEvent::Failed(e) => handle.emit("scan-failed", e),
-                };
-            });
-            if let Err(e) = core.watch_tick(std::time::Instant::now(), emit) {
+            if let Err(e) = core.watch_tick(std::time::Instant::now(), scan_emitter(app.clone())) {
                 eprintln!("watch: {e}");
             }
         }
@@ -255,6 +266,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             scan_start,
             scan_cancel,
+            batch_cancel,
             groups,
             preview,
             apply,

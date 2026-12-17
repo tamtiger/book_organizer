@@ -6,14 +6,14 @@ Sửa toàn bộ lỗi từ review v1 và refactor
 
 ## Next task
 
-- `20261217-205451-tauri-runtime` — Sửa runtime Tauri và tiến trình quét (`planning`)
+- `20261217-205452-core-perf` — Tối ưu hiệu năng kho lớn (`planning`)
 
 ## Members (5 tasks)
 
 | # | Task ID | Title | Mode | Status |
 |---|---------|-------|------|--------|
 | 1 | `20261217-205450-core-data-safety` | Sửa an toàn dữ liệu trong core | `full` | `completed` |
-| 2 | `20261217-205451-tauri-runtime` | Sửa runtime Tauri và tiến trình quét | `full` | `planning` |
+| 2 | `20261217-205451-tauri-runtime` | Sửa runtime Tauri và tiến trình quét | `full` | `completed` |
 | 3 | `20261217-205452-core-perf` | Tối ưu hiệu năng kho lớn | `full` | `planning` |
 | 4 | `20261217-205453-ui-fixes` | Sửa giao diện và test UI | `full` | `planning` |
 | 5 | `20261217-205454-refactor-docs` | Refactor cấu trúc và cập nhật tài liệu | `full` | `planning` |
@@ -28,9 +28,9 @@ Sửa toàn bộ lỗi từ review v1 và refactor
 
 ### 2. `20261217-205451-tauri-runtime` — Sửa runtime Tauri và tiến trình quét
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Sửa M3, m3, m4, m5 và gộp code lặp ở src-tauri: sự kiện quét đúng thứ tự, không treo UI, có thể hủy, tiến trình có throttle.
-- **Tiêu chí nghiệm thu:** 1 tiêu chí
+- **Tiêu chí nghiệm thu:** 4 tiêu chí
 
 ### 3. `20261217-205452-core-perf` — Tối ưu hiệu năng kho lớn
 

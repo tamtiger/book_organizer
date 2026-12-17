@@ -657,6 +657,11 @@ impl Service {
     }
 
     pub fn undo(&self, batch_id: i64) -> Result<UndoResultDto, ErrorDto> {
+        self.undo_ctl(batch_id, &ScanControl::new())
+    }
+
+    /// [`Service::undo`] that stops between files when `ctl` is cancelled (batch stays partially undone).
+    pub fn undo_ctl(&self, batch_id: i64, ctl: &ScanControl) -> Result<UndoResultDto, ErrorDto> {
         let mut store = self.store()?;
         let known: i64 = store
             .conn()
@@ -665,7 +670,7 @@ impl Service {
         if known == 0 {
             return Err(ErrorDto::new("unknown_batch", "Lô cần hoàn tác không tồn tại."));
         }
-        let u = executor::undo(&mut store, batch_id, &*self.recycler).map_err(store_err)?;
+        let u = executor::undo_ctl(&mut store, batch_id, &*self.recycler, ctl).map_err(store_err)?;
         Ok(UndoResultDto {
             batch_id,
             restored: u.restored,

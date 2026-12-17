@@ -1,9 +1,10 @@
 //! Window-free command layer: everything a Tauri command does lives here so it can be tested.
 
 use std::io;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -25,15 +26,6 @@ pub enum ScanEvent {
 struct Running {
     ctl: ScanControl,
     handle: JoinHandle<()>,
-}
-
-/// Resets the busy flag when the scan thread ends, even if it panics.
-struct BusyGuard(Arc<AtomicBool>);
-
-impl Drop for BusyGuard {
-    fn drop(&mut self) {
-        self.0.store(false, Ordering::SeqCst);
-    }
 }
 
 /// What one tick of the folder watcher did.
@@ -58,6 +50,8 @@ pub struct Core {
     writer: Mutex<()>,
     busy: Arc<AtomicBool>,
     running: Mutex<Option<Running>>,
+    /// Control of the apply/move/rename/undo batch in flight, so `batch_cancel` can reach it.
+    batch: Mutex<Option<ScanControl>>,
     last_watch: Mutex<Instant>,
 }
 
@@ -75,6 +69,7 @@ impl Core {
             writer: Mutex::new(()),
             busy: Arc::new(AtomicBool::new(false)),
             running: Mutex::new(None),
+            batch: Mutex::new(None),
             // the first automatic scan comes one interval after start-up, not at once
             last_watch: Mutex::new(Instant::now()),
         }
@@ -107,6 +102,9 @@ impl Core {
     ) -> Result<(), ErrorDto> {
         let roots: Vec<PathBuf> = roots.into_iter().map(PathBuf::from).collect();
         Service::check_roots(&roots)?;
+        // `running` is held from the busy flag to the new control being stored, so a cancel can
+        // never reach the control of the previous scan.
+        let mut slot = self.running.lock().unwrap_or_else(|e| e.into_inner());
         if self
             .busy
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
@@ -120,19 +118,27 @@ impl Core {
         let ctl = ScanControl::new();
         let (svc, busy, ctl2) = (self.service.clone(), self.busy.clone(), ctl.clone());
         let handle = std::thread::spawn(move || {
-            let _guard = BusyGuard(busy);
-            let mut progress = |p: &ProgressDto| emit(ScanEvent::Progress(p.clone()));
-            let result = if remember {
-                svc.scan(&roots, &excludes, &ctl2, &mut progress)
-            } else {
-                svc.scan_watched(&roots, &excludes, &ctl2, &mut progress)
+            let work = catch_unwind(AssertUnwindSafe(|| {
+                let mut progress = |p: &ProgressDto| emit(ScanEvent::Progress(p.clone()));
+                if remember {
+                    svc.scan(&roots, &excludes, &ctl2, &mut progress)
+                } else {
+                    svc.scan_watched(&roots, &excludes, &ctl2, &mut progress)
+                }
+            }));
+            let event = match work {
+                Ok(Ok(r)) => ScanEvent::Finished(r),
+                Ok(Err(e)) => ScanEvent::Failed(e),
+                Err(_) => ScanEvent::Failed(ErrorDto::new(
+                    "scan_panicked",
+                    "Lần quét gặp lỗi nội bộ và đã dừng, hãy thử quét lại.",
+                )),
             };
-            emit(match result {
-                Ok(r) => ScanEvent::Finished(r),
-                Err(e) => ScanEvent::Failed(e),
-            });
+            // Free the scan flag before telling anyone: whoever hears "finished" may act at once
+            // (apply, a new scan) and must not be refused as "scan_running".
+            busy.store(false, Ordering::SeqCst);
+            emit(event);
         });
-        let mut slot = self.running.lock().unwrap();
         *slot = Some(Running { ctl, handle });
         Ok(())
     }
@@ -195,6 +201,46 @@ impl Core {
         }
     }
 
+    /// Takes the writer lock (so two batches never race), refuses while a scan runs, publishes the
+    /// batch's control for `batch_cancel` and runs `f` with it.
+    fn write_batch<T>(&self, verb: &str, f: impl FnOnce(&ScanControl) -> Result<T, ErrorDto>) -> Result<T, ErrorDto> {
+        let _w: MutexGuard<'_, ()> = match self.writer.try_lock() {
+            Ok(g) => g,
+            // a panic in an earlier batch must not make every later one "busy" for ever
+            Err(TryLockError::Poisoned(p)) => p.into_inner(),
+            Err(TryLockError::WouldBlock) => return Err(busy_err()),
+        };
+        // (the lock comes first: the watcher sets the scan flag while holding it)
+        if self.is_scanning() {
+            return Err(ErrorDto::new(
+                "scan_running",
+                &format!("Đang quét: hãy đợi quét xong hoặc hủy trước khi {verb}."),
+            ));
+        }
+        struct Clear<'a>(&'a Mutex<Option<ScanControl>>);
+        impl Drop for Clear<'_> {
+            fn drop(&mut self) {
+                *self.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            }
+        }
+        let ctl = ScanControl::new();
+        *self.batch.lock().unwrap_or_else(|e| e.into_inner()) = Some(ctl.clone());
+        let _clear = Clear(&self.batch);
+        f(&ctl)
+    }
+
+    /// Ask the running apply/move/rename/undo batch to stop between files. Files already handled
+    /// stay handled (and undoable). Returns `false` when no batch is running.
+    pub fn batch_cancel(&self) -> bool {
+        match self.batch.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            Some(c) => {
+                c.cancel();
+                true
+            }
+            None => false,
+        }
+    }
+
     pub fn is_scanning(&self) -> bool {
         self.busy.load(Ordering::SeqCst)
     }
@@ -216,15 +262,7 @@ impl Core {
     }
 
     pub fn apply(&self, sels: &[SelectionDto]) -> Result<ApplyResultDto, ErrorDto> {
-        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
-        // (the lock comes first: the watcher sets the scan flag while holding it)
-        if self.is_scanning() {
-            return Err(ErrorDto::new(
-                "scan_running",
-                "Đang quét: hãy đợi quét xong hoặc hủy trước khi áp dụng.",
-            ));
-        }
-        self.service.apply(sels, &ScanControl::new())
+        self.write_batch("áp dụng", |ctl| self.service.apply(sels, ctl))
     }
 
     pub fn similar_groups(&self) -> Result<SimilarReportDto, ErrorDto> {
@@ -321,15 +359,7 @@ impl Core {
 
     /// Moves files; refused while a scan runs or another write is in progress, like `apply`.
     pub fn apply_move(&self, dest_root: &str, items: &[MoveItemDto]) -> Result<ApplyResultDto, ErrorDto> {
-        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
-        // (the lock comes first: the watcher sets the scan flag while holding it)
-        if self.is_scanning() {
-            return Err(ErrorDto::new(
-                "scan_running",
-                "Đang quét: hãy đợi quét xong hoặc hủy trước khi di chuyển.",
-            ));
-        }
-        self.service.apply_move(dest_root, items, &ScanControl::new())
+        self.write_batch("di chuyển", |ctl| self.service.apply_move(dest_root, items, ctl))
     }
 
     pub fn rename_preview(&self, req: &RenameRequestDto) -> Result<RenamePlanDto, ErrorDto> {
@@ -338,15 +368,7 @@ impl Core {
 
     /// Renames files; refused while a scan runs or another write is in progress, like `apply`.
     pub fn apply_rename(&self, req: &RenameRequestDto) -> Result<ApplyResultDto, ErrorDto> {
-        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
-        // (the lock comes first: the watcher sets the scan flag while holding it)
-        if self.is_scanning() {
-            return Err(ErrorDto::new(
-                "scan_running",
-                "Đang quét: hãy đợi quét xong hoặc hủy trước khi đổi tên.",
-            ));
-        }
-        self.service.apply_rename(req, &ScanControl::new())
+        self.write_batch("đổi tên", |ctl| self.service.apply_rename(req, ctl))
     }
 
     pub fn rulesets(&self) -> Result<Vec<RulesetDto>, ErrorDto> {
@@ -366,15 +388,7 @@ impl Core {
     }
 
     pub fn undo(&self, batch_id: i64) -> Result<UndoResultDto, ErrorDto> {
-        let _w = self.writer.try_lock().map_err(|_| busy_err())?;
-        // (the lock comes first: the watcher sets the scan flag while holding it)
-        if self.is_scanning() {
-            return Err(ErrorDto::new(
-                "scan_running",
-                "Đang quét: hãy đợi quét xong hoặc hủy trước khi hoàn tác.",
-            ));
-        }
-        self.service.undo(batch_id)
+        self.write_batch("hoàn tác", |ctl| self.service.undo_ctl(batch_id, ctl))
     }
 }
 
@@ -385,4 +399,52 @@ fn explorer_select(path: &Path) -> io::Result<()> {
         .raw_arg(format!("/select,\"{}\"", path.display()))
         .spawn()
         .map(|_| ())
+}
+
+/// Wraps `sink` so scan progress reaches it at most once per `min_interval` (by `clock`).
+///
+/// A phase change goes through at once. A progress event swallowed by the throttle is kept and
+/// delivered just before the next terminal event (`Finished`/`Failed`), so the last progress is
+/// never lost and a terminal event is never dropped or delayed.
+pub fn throttled(
+    min_interval: Duration,
+    clock: Arc<dyn Fn() -> Instant + Send + Sync>,
+    sink: Arc<dyn Fn(ScanEvent) + Send + Sync>,
+) -> Arc<dyn Fn(ScanEvent) + Send + Sync> {
+    #[derive(Default)]
+    struct State {
+        last: Option<Instant>,
+        phase: String,
+        pending: Option<ProgressDto>,
+    }
+    let state = Mutex::new(State::default());
+    Arc::new(move |ev| match ev {
+        ScanEvent::Progress(p) => {
+            let now = clock();
+            let send = {
+                let mut st = state.lock().unwrap_or_else(|e| e.into_inner());
+                let due =
+                    st.phase != p.phase || st.last.is_none_or(|l| now.saturating_duration_since(l) >= min_interval);
+                if due {
+                    st.last = Some(now);
+                    st.phase = p.phase.clone();
+                    st.pending = None;
+                    Some(p)
+                } else {
+                    st.pending = Some(p);
+                    None
+                }
+            };
+            if let Some(p) = send {
+                sink(ScanEvent::Progress(p));
+            }
+        }
+        terminal => {
+            let pending = state.lock().unwrap_or_else(|e| e.into_inner()).pending.take();
+            if let Some(p) = pending {
+                sink(ScanEvent::Progress(p));
+            }
+            sink(terminal);
+        }
+    })
 }

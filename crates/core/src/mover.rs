@@ -889,10 +889,27 @@ fn actual_name(path: &str) -> Option<String> {
 /// Moves a batch's files back. Skips (with a reason, retryable) anything whose destination was
 /// changed or removed, or whose original path is occupied again.
 pub fn undo_moves(store: &mut Store, batch_id: i64, rec: &dyn Recycler, opts: &MoveOptions) -> Result<UndoSummary> {
+    undo_moves_ctl(store, batch_id, rec, opts, &ScanControl::new())
+}
+
+/// Like [`undo_moves`], but stops between files when `ctl` is cancelled (the batch then stays
+/// `partially_undone` and can be undone again).
+pub fn undo_moves_ctl(
+    store: &mut Store,
+    batch_id: i64,
+    rec: &dyn Recycler,
+    opts: &MoveOptions,
+    ctl: &ScanControl,
+) -> Result<UndoSummary> {
     let mut sum = UndoSummary::default();
     let mut ops = ops_in_state(store, Some(batch_id), "move", &["done", "undo_skipped"])?;
     ops.reverse(); // last move first, so chains and swaps unwind in the right order
+    let mut cancelled = false;
     for op in ops {
+        if !ctl.checkpoint() {
+            cancelled = true;
+            break;
+        }
         let to = op.dest.clone().unwrap_or_default();
         let skip = |reason: &str| set_state(store, op.id, "undo_skipped", Some(reason));
         let Ok(m) = fs::metadata(long_path(Path::new(&to))) else {
@@ -927,7 +944,9 @@ pub fn undo_moves(store: &mut Store, batch_id: i64, rec: &dyn Recycler, opts: &M
             }
         }
     }
-    undo_orphan_copies(store, batch_id, rec, &mut sum)?;
+    if !cancelled {
+        undo_orphan_copies(store, batch_id, rec, &mut sum)?;
+    }
     let count = |states: &str| -> Result<i64> {
         Ok(store.conn().query_row(
             &format!("SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state IN ({states})"),

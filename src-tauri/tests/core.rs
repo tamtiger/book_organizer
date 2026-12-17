@@ -5,8 +5,10 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 
+use bo_app::core::throttled;
 use bo_app::core::{Core, ScanEvent};
-use bo_core::service::{SelectionDto, Service};
+use bo_core::executor::{BinEntry, BinWindow, Recycler, RestoreError};
+use bo_core::service::{ProgressDto, SelectionDto, Service};
 use bo_core::testing::DirRecycler;
 
 struct Env {
@@ -22,14 +24,17 @@ fn w(root: &Path, name: &str, data: &[u8]) {
 }
 
 fn env() -> Env {
+    env_with(|dir| Arc::new(DirRecycler::new(dir).unwrap()))
+}
+
+fn env_with(make: impl FnOnce(PathBuf) -> Arc<dyn Recycler + Send + Sync>) -> Env {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("lib");
     for n in ["a.bin", "b.bin", "c.bin"] {
         w(&root, n, &vec![1u8; 50_000]);
     }
     w(&root, "u.bin", b"unique");
-    let rec = DirRecycler::new(tmp.path().join("bin")).unwrap();
-    let svc = Service::new(tmp.path().join("bo.db"), Arc::new(rec));
+    let svc = Service::new(tmp.path().join("bo.db"), make(tmp.path().join("bin")));
     Env {
         tmp,
         root,
@@ -566,4 +571,265 @@ fn watcher_scan_never_narrows_the_remembered_folders_and_scans_do_not_overlap_wr
     e.core.scan_start(roots(&e), vec![], emit).unwrap();
     e.core.wait_scan();
     assert_eq!(e.core.last_scan_roots().unwrap(), roots(&e));
+}
+
+// ---------------------------------------------------------------- M3: busy is cleared before the terminal event
+
+/// Emit callback that records `is_scanning()` as seen from inside terminal events.
+type Seen = Arc<Mutex<Vec<(String, bool)>>>;
+
+fn watching(core: &Arc<Core>) -> (Emit, Seen) {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let (s2, c2) = (seen.clone(), core.clone());
+    let emit: Emit = Arc::new(move |ev| {
+        let name = match ev {
+            ScanEvent::Progress(_) => return,
+            ScanEvent::Finished(_) => "finished",
+            ScanEvent::Failed(e) => {
+                assert_eq!(e.code, "scan_panicked");
+                "failed"
+            }
+        };
+        s2.lock().unwrap().push((name.to_string(), c2.is_scanning()));
+    });
+    (emit, seen)
+}
+
+#[test]
+fn the_scan_is_no_longer_busy_when_the_finished_event_is_delivered() {
+    let e = env();
+    let (emit, seen) = watching(&e.core);
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    assert_eq!(*seen.lock().unwrap(), vec![("finished".to_string(), false)]);
+}
+
+#[test]
+fn apply_right_after_the_finished_event_is_not_refused_as_scan_running() {
+    let e = env();
+    let core = e.core.clone();
+    let result = Arc::new(Mutex::new(None));
+    let r2 = result.clone();
+    let emit: Emit = Arc::new(move |ev| {
+        if matches!(ev, ScanEvent::Finished(_)) {
+            // what the UI does the moment it hears "finished"
+            *r2.lock().unwrap() = Some(core.apply(&[]).map(|_| ()).map_err(|e| e.code));
+        }
+    });
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    assert_eq!(*result.lock().unwrap(), Some(Ok(())));
+}
+
+#[test]
+fn a_scan_that_panics_still_reports_failed_and_clears_busy_first() {
+    let e = env();
+    let (inner, seen) = watching(&e.core);
+    // the scan work panics at its first progress callback (deterministic injection point)
+    let emit: Emit = Arc::new(move |ev| match ev {
+        ScanEvent::Progress(_) => panic!("scan work panics"),
+        other => inner(other),
+    });
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    assert_eq!(*seen.lock().unwrap(), vec![("failed".to_string(), false)]);
+    assert!(!e.core.is_scanning());
+    let (emit2, _) = collector();
+    e.core.scan_start(roots(&e), vec![], emit2).unwrap();
+    e.core.wait_scan();
+}
+
+// ---------------------------------------------------------------- m4: cancelling a write batch
+
+/// Recycler that fires a hook once, after its first recycle or restore (e.g. to cancel).
+struct HookRecycler {
+    inner: DirRecycler,
+    hook: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
+    on: &'static str,
+}
+
+impl HookRecycler {
+    fn fire(&self, which: &str) {
+        if which == self.on
+            && let Some(h) = self.hook.lock().unwrap().take()
+        {
+            h();
+        }
+    }
+}
+
+impl Recycler for HookRecycler {
+    fn recycle(&self, path: &Path) -> std::io::Result<()> {
+        let r = self.inner.recycle(path);
+        self.fire("recycle");
+        r
+    }
+    fn locate(&self, p: &str, size: u64) -> Option<BinEntry> {
+        self.inner.locate(p, size)
+    }
+    fn locate_in(&self, p: &str, size: u64, w: Option<BinWindow>) -> Option<BinEntry> {
+        self.inner.locate_in(p, size, w)
+    }
+    fn restore(&self, entry: &BinEntry, to: &Path) -> Result<(), RestoreError> {
+        let r = self.inner.restore(entry, to);
+        self.fire("restore");
+        r
+    }
+}
+
+/// Env whose recycler cancels the in-flight batch at its first `on` call.
+fn cancelling_env(on: &'static str) -> Env {
+    let slot: Arc<Mutex<Option<Arc<HookRecycler>>>> = Arc::new(Mutex::new(None));
+    let s2 = slot.clone();
+    let e = env_with(move |dir| {
+        let rec = Arc::new(HookRecycler {
+            inner: DirRecycler::new(dir).unwrap(),
+            hook: Mutex::new(None),
+            on,
+        });
+        *s2.lock().unwrap() = Some(rec.clone());
+        rec
+    });
+    let weak = Arc::downgrade(&e.core);
+    let rec = slot.lock().unwrap().clone().unwrap();
+    *rec.hook.lock().unwrap() = Some(Box::new(move || {
+        assert!(weak.upgrade().unwrap().batch_cancel(), "có lô đang chạy để hủy");
+    }));
+    e
+}
+
+fn scan_and_select(e: &Env) -> Vec<SelectionDto> {
+    let (emit, _) = collector();
+    e.core.scan_start(roots(e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    let g = &e.core.groups().unwrap()[0];
+    vec![SelectionDto {
+        group_id: g.id.clone(),
+        delete_ids: g.members.iter().skip(1).map(|m| m.id).collect(),
+    }]
+}
+
+#[test]
+fn batch_cancel_with_nothing_running_returns_false() {
+    let e = env();
+    assert!(!e.core.batch_cancel());
+}
+
+#[test]
+fn cancelling_an_apply_midway_keeps_done_ops_undoable_and_releases_the_writer() {
+    let e = cancelling_env("recycle");
+    let sel = scan_and_select(&e);
+    let r = e.core.apply(&sel).unwrap();
+    assert!(r.cancelled);
+    assert_eq!(r.done, 1, "chỉ thao tác đầu chạy xong");
+    assert!(!e.core.batch_cancel(), "lô đã kết thúc, không còn gì để hủy");
+    let h = e.core.history().unwrap();
+    assert_eq!(h.batches[0].status, "interrupted");
+    assert_eq!(h.batches[0].counts.get("done"), Some(&1));
+    assert_eq!(h.batches[0].counts.get("pending"), Some(&1));
+    // the writer lock is free again: undo works and brings the one deleted file back
+    assert_eq!(e.core.undo(r.batch_id).unwrap().restored, 1);
+    let present = ["a.bin", "b.bin", "c.bin"]
+        .iter()
+        .filter(|n| e.root.join(n).exists())
+        .count();
+    assert_eq!(present, 3);
+}
+
+#[test]
+fn cancelling_an_undo_midway_leaves_a_partially_undone_batch_and_frees_the_writer() {
+    let e = cancelling_env("restore");
+    let sel = scan_and_select(&e);
+    let r = e.core.apply(&sel).unwrap();
+    assert_eq!((r.done, r.cancelled), (2, false));
+    let u = e.core.undo(r.batch_id).unwrap();
+    assert_eq!(u.restored, 1, "hủy sau khi khôi phục một tệp");
+    let h = e.core.history().unwrap();
+    assert_eq!(h.batches[0].status, "partially_undone");
+    // writer released: the rest can be undone by a second undo
+    assert_eq!(e.core.undo(r.batch_id).unwrap().restored, 1);
+    assert_eq!(e.core.history().unwrap().batches[0].status, "undone");
+}
+
+// ---------------------------------------------------------------- m5: progress throttle
+
+fn prog(phase: &str, seen: u64) -> ScanEvent {
+    ScanEvent::Progress(ProgressDto {
+        phase: phase.into(),
+        files_seen: seen,
+        files_hashed: 0,
+        errors: 0,
+    })
+}
+
+fn throttle_fixture() -> (Emit, Log, Arc<Mutex<std::time::Instant>>) {
+    let now = Arc::new(Mutex::new(std::time::Instant::now()));
+    let n2 = now.clone();
+    let (sink, log) = collector();
+    let emit = throttled(
+        std::time::Duration::from_millis(50),
+        Arc::new(move || *n2.lock().unwrap()),
+        sink,
+    );
+    (emit, log, now)
+}
+
+fn seen_of(log: &Log) -> Vec<u64> {
+    log.lock()
+        .unwrap()
+        .iter()
+        .map(|e| match e {
+            ScanEvent::Progress(p) => p.files_seen,
+            _ => u64::MAX,
+        })
+        .collect()
+}
+
+#[test]
+fn throttle_limits_progress_to_one_per_interval_but_keeps_the_latest_for_the_end() {
+    let (emit, log, now) = throttle_fixture();
+    for i in 1..=100 {
+        emit(prog("scanning", i));
+    }
+    assert_eq!(seen_of(&log), vec![1], "cùng một thời điểm: chỉ sự kiện đầu qua");
+    *now.lock().unwrap() += std::time::Duration::from_millis(49);
+    emit(prog("scanning", 101));
+    assert_eq!(seen_of(&log), vec![1]);
+    *now.lock().unwrap() += std::time::Duration::from_millis(1);
+    emit(prog("scanning", 102));
+    assert_eq!(seen_of(&log), vec![1, 102], "đủ 50 ms: phát bản mới nhất");
+    // two more are swallowed, then the terminal event flushes the last one first
+    emit(prog("scanning", 103));
+    emit(prog("scanning", 104));
+    emit(ScanEvent::Failed(bo_core::service::ErrorDto::new("x", "y")));
+    assert_eq!(seen_of(&log), vec![1, 102, 104, u64::MAX]);
+}
+
+#[test]
+fn throttle_never_delays_a_phase_change_and_never_drops_the_terminal_event() {
+    let (emit, log, _now) = throttle_fixture();
+    emit(prog("scanning", 1));
+    emit(prog("scanning", 2));
+    emit(prog("hashing", 3));
+    assert_eq!(seen_of(&log), vec![1, 3], "đổi giai đoạn được phát ngay");
+    emit(ScanEvent::Failed(bo_core::service::ErrorDto::new("x", "y")));
+    assert_eq!(
+        seen_of(&log),
+        vec![1, 3, u64::MAX],
+        "không có tiến trình treo thì không phát thêm"
+    );
+}
+
+#[test]
+fn throttled_emitter_still_delivers_the_finished_event_of_a_real_scan() {
+    let e = env();
+    let (sink, log) = collector();
+    let emit = throttled(
+        std::time::Duration::from_millis(50),
+        Arc::new(std::time::Instant::now),
+        sink,
+    );
+    e.core.scan_start(roots(&e), vec![], emit).unwrap();
+    e.core.wait_scan();
+    assert!(matches!(log.lock().unwrap().last().unwrap(), ScanEvent::Finished(_)));
 }

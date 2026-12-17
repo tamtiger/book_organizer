@@ -4,37 +4,147 @@
   "id": "20261217-205451-tauri-runtime",
   "title": "Sửa runtime Tauri và tiến trình quét",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Sửa M3, m3, m4, m5 và gộp code lặp ở src-tauri: sự kiện quét đúng thứ tự, không treo UI, có thể hủy, tiến trình có throttle.",
   "nonGoals": [],
   "epicId": "20261217-205449-review-v1-fixes",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Sửa runtime Tauri và tiến trình quét",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Sự kiện scan-finished/scan-failed chỉ phát sau khi cờ busy đã xóa; thread quét panic vẫn phát scan-failed và không kẹt UI (M3).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-lint-1",
+        "ev-chk-tauri-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "scan_start không chạy I/O đồng bộ (is_dir) trên luồng lệnh (m3); apply/move/rename/undo có thể hủy giữa lô qua Core mà không để lại trạng thái nửa vời (m4).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-lint-1",
+        "ev-chk-tauri-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Sự kiện tiến trình quét bị giới hạn tần suất (tối đa 20 sự kiện mỗi giây, luôn phát sự kiện cuối) thay vì mỗi file một sự kiện (m5).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-lint-1",
+        "ev-chk-tauri-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Gộp 4 preamble writer-lock/is_scanning trong core.rs và 2 closure emit trong lib.rs thành hàm dùng chung, hành vi không đổi, test hiện có vẫn xanh.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-lint-1",
+        "ev-chk-tauri-1"
+      ]
     }
   ],
   "validationPlan": [
     {
       "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
+      "description": "Toàn bộ test dự án",
+      "command": "cargo test",
       "scope": "full",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
       ],
       "inputs": [
-        "**"
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "chk-tauri",
+      "description": "Test lớp Tauri",
+      "command": "cargo test -p bo_app",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "crates/core/src/service.rs",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy sạch",
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "src-tauri/src/**"
       ]
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-chk-tauri-1",
+      "checkId": "chk-tauri",
+      "recordedAt": "2026-12-17T21:32:25.663+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "2fa29f40665f41cd1b6eb8a223058d6ac9a4d59a6520b2edad7aa02a9af3fc1d",
+      "durationMs": 1884
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-17T21:32:43.249+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "af97aacf39236669d0757e58732c18c3b528fbb725805df22b2aae5cb0bea75e",
+      "durationMs": 12998
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-17T21:32:48.385+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9158ae58cc6ab585baa20b464a90cc5f01f2002b18fc5bc4d62a2421962699ba",
+      "durationMs": 1930
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-17T20:54:51.805+07:00",
-  "updatedAt": "2026-12-17T20:55:12.731+07:00"
+  "updatedAt": "2026-12-17T21:33:04.971+07:00",
+  "completedAt": "2026-12-17T21:33:04.971+07:00"
 }

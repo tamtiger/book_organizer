@@ -339,16 +339,25 @@ pub fn recover(store: &mut Store, rec: &dyn Recycler) -> Result<RecoverSummary> 
 /// Restore what a batch moved to the bin. Never overwrites; items that cannot be restored are
 /// recorded as `undo_skipped` with a reason and can be retried.
 pub fn undo(store: &mut Store, batch_id: i64, rec: &dyn Recycler) -> Result<UndoSummary> {
+    undo_ctl(store, batch_id, rec, &ScanControl::new())
+}
+
+/// Like [`undo`], but stops between files when `ctl` is cancelled. Files already restored stay
+/// restored and the batch is left `partially_undone`, so a second undo continues where it stopped.
+pub fn undo_ctl(store: &mut Store, batch_id: i64, rec: &dyn Recycler, ctl: &ScanControl) -> Result<UndoSummary> {
     let is_move: i64 = store.conn().query_row(
         "SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND kind = 'move'",
         [batch_id],
         |r| r.get(0),
     )?;
     if is_move > 0 {
-        return crate::mover::undo_moves(store, batch_id, rec, &crate::mover::MoveOptions::default());
+        return crate::mover::undo_moves_ctl(store, batch_id, rec, &crate::mover::MoveOptions::default(), ctl);
     }
     let mut sum = UndoSummary::default();
     for op in ops_in_state(store, Some(batch_id), "delete", &["done", "undo_skipped"])? {
+        if !ctl.checkpoint() {
+            break;
+        }
         let path = Path::new(&op.path);
         let skip = |reason: &str| set_state(store, op.id, "undo_skipped", Some(reason));
         if exists(&op.path) {
