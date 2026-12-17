@@ -311,3 +311,45 @@ fn excluded_files_keep_the_numbering_the_preview_showed() {
     );
     assert!(root.join("b.txt").exists());
 }
+
+#[test]
+fn apply_refuses_when_the_data_changed_since_the_preview() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("lib");
+    std::fs::create_dir_all(&root).unwrap();
+    let svc = bo_core::service::Service::new(
+        tmp.path().join("bo.db"),
+        std::sync::Arc::new(bo_core::testing::DirRecycler::new(tmp.path().join("bin")).unwrap()),
+    );
+    std::fs::write(root.join("a.txt"), b"a").unwrap();
+    let rescan = || {
+        svc.scan(std::slice::from_ref(&root), &[], &ScanControl::new(), &mut |_| {})
+            .unwrap()
+    };
+    rescan();
+    let items = svc.suggestions(&Default::default()).unwrap().items;
+    let req = RenameRequestDto {
+        file_ids: vec![items.iter().find(|i| i.path.ends_with("a.txt")).unwrap().file_id],
+        rules: vec![Rule::Numbering {
+            start: 1,
+            step: 1,
+            width: 2,
+            position: bo_core::rename::NumberPosition::Prefix,
+            separator: " ".into(),
+        }],
+        exclude_ids: vec![],
+    };
+    let preview = svc.rename_preview(&req).unwrap();
+    assert_eq!(preview.rows[0].new_name, "01 a.txt");
+    // The name the preview promised is taken afterwards (a new file appears and is scanned).
+    std::fs::write(root.join("01 a.txt"), b"other").unwrap();
+    rescan();
+    let err = svc.apply_rename(&req, &ScanControl::new()).unwrap_err();
+    assert_eq!(err.code, "rename_plan_changed");
+    assert!(root.join("a.txt").exists(), "không đổi tên gì khi kế hoạch đã lệch");
+    assert!(!root.join("01 a (2).txt").exists());
+    // A fresh preview shows the new plan; applying it is allowed.
+    let again = svc.rename_preview(&req).unwrap();
+    assert_ne!(again.rows[0].new_name, "01 a.txt");
+    assert_eq!(svc.apply_rename(&req, &ScanControl::new()).unwrap().done, 1);
+}

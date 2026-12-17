@@ -355,3 +355,70 @@ fn records_creation_time_for_new_files() {
         .as_nanos() as i64;
     assert!(c > 0 && c <= now + 5_000_000_000, "ctime {c} không hợp lý");
 }
+
+/// Denies listing a directory for the current user; restores access on drop so the tempdir can be removed.
+struct DenyList(PathBuf);
+
+impl DenyList {
+    fn new(dir: &Path) -> Self {
+        let user = std::env::var("USERNAME").unwrap();
+        let out = Command::new("icacls")
+            .arg(dir)
+            .args(["/deny", &format!("{user}:(RD)")])
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stdout));
+        DenyList(dir.to_path_buf())
+    }
+}
+
+impl Drop for DenyList {
+    fn drop(&mut self) {
+        let user = std::env::var("USERNAME").unwrap();
+        let _ = Command::new("icacls").arg(&self.0).args(["/remove:d", &user]).output();
+    }
+}
+
+fn count_files(store: &Store) -> i64 {
+    store
+        .conn()
+        .query_row("SELECT COUNT(*) FROM files", [], |r| r.get(0))
+        .unwrap()
+}
+
+#[test]
+fn unreadable_directory_does_not_purge_its_rows_and_a_clean_scan_still_purges() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    fs::create_dir(r.join("sub")).unwrap();
+    fs::write(r.join("sub").join("keep.pdf"), b"keep").unwrap();
+    fs::write(r.join("gone.pdf"), b"gone").unwrap();
+    let mut store = Store::open_in_memory().unwrap();
+    assert_eq!(run_scan(&mut store, r, &[]).errors, 0);
+    assert_eq!(count_files(&store), 2);
+    // A book_meta row hangs off the file row and would be cascade-deleted with it.
+    store
+        .conn()
+        .execute(
+            "INSERT INTO book_meta (file_id, title, format, size, mtime) SELECT id, 't', 'pdf', 4, 0 FROM files WHERE path LIKE '%keep.pdf'",
+            [],
+        )
+        .unwrap();
+    fs::remove_file(r.join("gone.pdf")).unwrap();
+    {
+        let _deny = DenyList::new(&r.join("sub"));
+        let s = run_scan(&mut store, r, &[]);
+        assert_eq!(s.status, RunStatus::Completed);
+        assert!(s.errors >= 1);
+        // Nothing is purged from a root whose scan was partial, not even the vanished file.
+        assert_eq!(count_files(&store), 2);
+        let metas: i64 = store
+            .conn()
+            .query_row("SELECT COUNT(*) FROM book_meta", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(metas, 1);
+    }
+    let s = run_scan(&mut store, r, &[]);
+    assert_eq!(s.errors, 0);
+    assert_eq!(count_files(&store), 1);
+}

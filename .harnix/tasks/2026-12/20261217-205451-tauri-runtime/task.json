@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261217-205451-tauri-runtime",
+  "title": "Sửa runtime Tauri và tiến trình quét",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Sửa M3, m3, m4, m5 và gộp code lặp ở src-tauri: sự kiện quét đúng thứ tự, không treo UI, có thể hủy, tiến trình có throttle.",
+  "nonGoals": [],
+  "epicId": "20261217-205449-review-v1-fixes",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Sửa runtime Tauri và tiến trình quét",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-17T20:54:51.805+07:00",
+  "updatedAt": "2026-12-17T20:55:12.731+07:00"
+}

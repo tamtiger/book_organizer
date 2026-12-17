@@ -155,3 +155,68 @@ fn volume_caps_block_network_paths_and_allow_local_fixed_drives() {
     let tmp = tempfile::tempdir().unwrap();
     assert!(volume_caps(tmp.path()).recycle_ok, "ổ cố định cục bộ có Thùng rác");
 }
+
+#[test]
+fn lookup_is_bound_to_the_time_window_of_the_op() {
+    use bo_core::executor::BinWindow;
+    let tmp = tempfile::tempdir().unwrap();
+    let (p, op) = make(tmp.path(), "bo_recycle_window.bin", b"window bytes");
+    let plan = Plan { ops: vec![op] };
+    let mut store = Store::open_in_memory().unwrap();
+    keeper(&store, tmp.path(), b"x");
+    let s = apply(&mut store, &plan, &WinRecycler, &ScanControl::new()).unwrap();
+    assert_eq!(s.done, 1, "{:?}", state_and_reason(&store));
+    let (a, b): (i64, i64) = store
+        .conn()
+        .query_row("SELECT started_at, ended_at FROM ops", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .unwrap();
+    assert!(a > 0 && b >= a, "nhật ký ghi cửa sổ thời gian của thao tác");
+    let path = p.to_string_lossy();
+    let inside = BinWindow {
+        from: a as u64,
+        to: Some(b as u64),
+    };
+    assert!(WinRecycler.locate_in(&path, 12, Some(inside)).is_some());
+    let before = BinWindow {
+        from: 1,
+        to: Some(a as u64 - 3600),
+    };
+    assert!(
+        WinRecycler.locate_in(&path, 12, Some(before)).is_none(),
+        "mục xóa ngoài cửa sổ bị từ chối"
+    );
+    let after = BinWindow {
+        from: b as u64 + 3600,
+        to: None,
+    };
+    assert!(WinRecycler.locate_in(&path, 12, Some(after)).is_none());
+    purge(&p, 12);
+}
+
+#[test]
+fn path_longer_than_max_path_goes_through_the_recycler_with_a_long_path() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut dir = tmp.path().to_path_buf();
+    while dir.as_os_str().len() < 280 {
+        dir.push("long_segment_for_the_recycle_test_xx");
+    }
+    fs::create_dir_all(bo_core::scanner::long_path(&dir)).unwrap();
+    let p = dir.join("bo_recycle_long.bin");
+    fs::write(bo_core::scanner::long_path(&p), b"long bytes").unwrap();
+    assert!(p.as_os_str().len() > 260);
+    WinRecycler.recycle(&p).expect("đường dẫn dài phải qua được recycler");
+    assert!(
+        fs::symlink_metadata(bo_core::scanner::long_path(&p)).is_err(),
+        "file đã rời chỗ cũ"
+    );
+    let e = WinRecycler
+        .locate(&p.to_string_lossy(), 10)
+        .expect("tìm thấy mục đường dẫn dài trong Thùng rác");
+    WinRecycler.restore(&e, &p).unwrap();
+    assert_eq!(fs::read(bo_core::scanner::long_path(&p)).unwrap(), b"long bytes");
+    let _ = fs::remove_dir_all(bo_core::scanner::long_path(
+        &tmp.path().join("long_segment_for_the_recycle_test_xx"),
+    ));
+}

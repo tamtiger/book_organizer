@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261217-205452-core-perf",
+  "title": "Tối ưu hiệu năng kho lớn",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Sửa M4, M5, m6 với số đo trước/sau bằng tests/perf.rs, không đổi kết quả phân loại.",
+  "nonGoals": [],
+  "epicId": "20261217-205449-review-v1-fixes",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Tối ưu hiệu năng kho lớn",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-17T20:54:52.805+07:00",
+  "updatedAt": "2026-12-17T20:55:13.248+07:00"
+}

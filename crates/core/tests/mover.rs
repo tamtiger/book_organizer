@@ -345,6 +345,51 @@ fn cross_volume_keeps_both_copies_when_the_source_cannot_be_recycled() {
 }
 
 #[test]
+fn undo_removes_the_orphan_copy_left_by_source_not_removed() {
+    let mut e = env(&[("a.bin", b"payload")]);
+    let a = e.root.join("a.bin");
+    let to = e.tmp.path().join("other/a.bin");
+    let opts = MoveOptions {
+        force_copy: true,
+        ..Default::default()
+    };
+    let plan = plan_moves(&e.store, &[req(&e, &a, &to)], &opts).unwrap();
+    let sum = apply_moves(&mut e.store, &plan, &FailingRecycler, &ScanControl::new(), &opts).unwrap();
+    assert!(a.exists() && to.exists());
+    let u = undo(&mut e.store, sum.batch_id, &e.rec).unwrap();
+    assert_eq!(u.restored, 1, "bản sao mồ côi được dọn bằng undo");
+    assert!(a.exists(), "nguồn còn nguyên");
+    assert!(!to.exists(), "bản sao ở đích đã vào Thùng rác");
+    assert!(
+        bo_core::executor::Recycler::locate(&e.rec, &plan.ops[0].to, 7).is_some(),
+        "bản sao đi vào Thùng rác, không xóa vĩnh viễn"
+    );
+    assert_eq!(fs::read(&a).unwrap(), b"payload");
+    assert_eq!(states(&e, sum.batch_id)[0].0, "undone");
+}
+
+#[test]
+fn undo_keeps_the_copy_when_the_source_is_gone_or_changed() {
+    let mut e = env(&[("a.bin", b"payload"), ("b.bin", b"second!")]);
+    let (a, b) = (e.root.join("a.bin"), e.root.join("b.bin"));
+    let (ta, tb) = (e.tmp.path().join("other/a.bin"), e.tmp.path().join("other/b.bin"));
+    let opts = MoveOptions {
+        force_copy: true,
+        ..Default::default()
+    };
+    let plan = plan_moves(&e.store, &[req(&e, &a, &ta), req(&e, &b, &tb)], &opts).unwrap();
+    let sum = apply_moves(&mut e.store, &plan, &FailingRecycler, &ScanControl::new(), &opts).unwrap();
+    fs::remove_file(&a).unwrap();
+    fs::write(&b, b"changed content").unwrap();
+    let u = undo(&mut e.store, sum.batch_id, &e.rec).unwrap();
+    assert_eq!((u.restored, u.skipped), (0, 2));
+    assert!(
+        ta.exists() && tb.exists(),
+        "không bao giờ xóa bản sao khi nguồn không còn khớp"
+    );
+}
+
+#[test]
 fn undo_moves_files_back_and_refuses_to_overwrite_or_touch_changed_files() {
     let mut e = env(&[
         ("a.txt", b"AAA"),
@@ -726,4 +771,15 @@ fn nested_roots_move_every_row_of_the_file_and_destination_root_is_normalized() 
     };
     assert!(roots.contains(&s(&outside)), "{roots:?}");
     assert!(roots.iter().all(|r| !r.ends_with('/') && !r.ends_with('\\')));
+}
+
+#[test]
+fn plan_moves_reports_a_database_error_instead_of_calling_the_file_unknown() {
+    let e = env(&[("a.txt", b"AAA")]);
+    let r = req(&e, &e.root.join("a.txt"), &e.root.join("T/a.txt"));
+    e.store
+        .conn()
+        .execute_batch("ALTER TABLE files RENAME COLUMN flags TO flags_x")
+        .unwrap();
+    assert!(plan_moves(&e.store, &[r], &MoveOptions::default()).is_err());
 }

@@ -6,7 +6,7 @@ use std::path::Path;
 use rusqlite::Connection;
 
 /// Schema version this build understands.
-pub const SCHEMA_VERSION: u32 = 8;
+pub const SCHEMA_VERSION: u32 = 9;
 
 #[derive(Debug)]
 pub enum StoreError {
@@ -177,6 +177,13 @@ pub const MIGRATION_V8: &str = "
 ALTER TABLE files ADD COLUMN first_run INTEGER;
 ";
 
+/// When each delete op started and finished (Unix seconds), so Recycle Bin lookups can be bound
+/// to the op's own time window. NULL for ops from before this version (looked up without a window).
+pub const MIGRATION_V9: &str = "
+ALTER TABLE ops ADD COLUMN started_at INTEGER;
+ALTER TABLE ops ADD COLUMN ended_at INTEGER;
+";
+
 pub struct Store {
     conn: Connection,
 }
@@ -214,6 +221,7 @@ impl Store {
             (6, MIGRATION_V6),
             (7, MIGRATION_V7),
             (8, MIGRATION_V8),
+            (9, MIGRATION_V9),
         ] {
             if found < version {
                 conn.execute_batch(&format!("BEGIN; {sql} PRAGMA user_version = {version}; COMMIT;"))?;

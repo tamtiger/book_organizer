@@ -275,6 +275,9 @@ pub fn scan(
     conn.execute_batch("BEGIN")?;
     let mut stmt = conn.prepare(UPSERT)?;
 
+    // Only roots walked without any read error may purge vanished rows: a partial walk would
+    // otherwise delete rows (and, by cascade, book_meta/assignments) of files that still exist.
+    let mut clean_roots: Vec<PathBuf> = Vec::new();
     'roots: for root in roots {
         let root = std::path::absolute(root)?;
         let vol = identity(&root, true).ok().map(|i| hex_id(i.volume, i.index).0);
@@ -285,16 +288,24 @@ pub fn scan(
             |r| r.get(0),
         )?;
         let mut stack: Vec<(PathBuf, String)> = vec![(root.clone(), String::new())];
+        let mut root_clean = true;
         while let Some((dir, rel_dir)) = stack.pop() {
             let entries = match fs::read_dir(long_path(&dir)) {
                 Ok(e) => e,
                 Err(_) => {
                     sum.errors += 1;
                     prog.errors += 1;
+                    root_clean = false;
                     continue;
                 }
             };
-            for entry in entries.filter_map(|e| e.ok()) {
+            for entry in entries {
+                let Ok(entry) = entry else {
+                    sum.errors += 1;
+                    prog.errors += 1;
+                    root_clean = false;
+                    continue;
+                };
                 if !ctl.checkpoint() {
                     sum.status = RunStatus::Cancelled;
                     break 'roots;
@@ -311,7 +322,12 @@ pub fn scan(
                 if excludes.is_match(&rel) {
                     continue;
                 }
-                let Ok(meta) = entry.metadata() else { continue };
+                let Ok(meta) = entry.metadata() else {
+                    sum.errors += 1;
+                    prog.errors += 1;
+                    root_clean = false;
+                    continue;
+                };
                 let attrs = meta.file_attributes();
                 let path = entry.path();
                 let path_str = plain_path(&path.to_string_lossy());
@@ -407,12 +423,14 @@ pub fn scan(
                 }
             }
         }
+        if root_clean {
+            clean_roots.push(root);
+        }
     }
     drop(stmt);
     if sum.status == RunStatus::Completed {
         // Rows not seen in a completed scan are gone from disk.
-        for root in roots {
-            let root = std::path::absolute(root)?;
+        for root in &clean_roots {
             conn.execute(
                 "DELETE FROM files WHERE last_seen_run != ?1 AND root_id = (SELECT id FROM roots WHERE path = ?2)",
                 rusqlite::params![run_id, root.to_string_lossy()],

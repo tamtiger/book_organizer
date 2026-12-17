@@ -1,0 +1,9 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 1,
+  "id": "20261217-205449-review-v1-fixes",
+  "title": "Sửa toàn bộ lỗi từ review v1 và refactor",
+  "goal": "Sửa toàn bộ lỗi từ review v1 và refactor",
+  "createdAt": "2026-12-17T20:54:49.805+07:00",
+  "updatedAt": "2026-12-17T20:54:49.805+07:00"
+}

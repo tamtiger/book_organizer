@@ -17,15 +17,31 @@ use windows::Win32::UI::Shell::{
 use windows::core::{HSTRING, PCWSTR};
 use windows_sys::Win32::Storage::FileSystem::{GetDriveTypeW, MoveFileExW};
 
-use crate::executor::{BinEntry, Recycler, RestoreError};
+use crate::executor::{BinEntry, BinWindow, Recycler, RestoreError};
 use crate::planner::VolumeCaps;
-use crate::scanner::plain_path;
+use crate::scanner::{long_path, plain_path};
 use crate::store::{Result, Store};
 
 const DRIVE_REMOVABLE: u32 = 2;
 const DRIVE_FIXED: u32 = 3;
 const ERROR_FILE_EXISTS: i32 = 80;
 const ERROR_ALREADY_EXISTS: i32 = 183;
+
+/// Win32 file APIs (`MoveFileExW`) stop at 260 characters unless the path carries the `\\?\`
+/// prefix. The shell (`SHCreateItemFromParsingName`) rejects that prefix (E_INVALIDARG) but accepts
+/// long plain paths, so only restore uses this; recycling passes the plain path.
+fn api_path(p: &Path) -> PathBuf {
+    if p.as_os_str().len() >= 248 {
+        long_path(p)
+    } else {
+        p.to_path_buf()
+    }
+}
+
+/// Seconds since 1970 from a bin entry's Windows FILETIME (100 ns ticks since 1601).
+fn filetime_to_unix_secs(ft: u64) -> u64 {
+    (ft / 10_000_000).saturating_sub(11_644_473_600)
+}
 
 struct ComGuard(bool);
 
@@ -69,6 +85,10 @@ impl Recycler for WinRecycler {
     }
 
     fn locate(&self, original_path: &str, size: u64) -> Option<BinEntry> {
+        self.locate_in(original_path, size, None)
+    }
+
+    fn locate_in(&self, original_path: &str, size: u64, window: Option<BinWindow>) -> Option<BinEntry> {
         let want = plain_path(original_path).to_lowercase();
         let root = drive_root(&want)?;
         let mut best: Option<(u64, BinEntry)> = None;
@@ -85,6 +105,9 @@ impl Recycler for WinRecycler {
                 let Ok(bytes) = fs::read(f.path()) else { continue };
                 let Some(info) = parse_info(&bytes) else { continue };
                 if info.size != size || plain_path(&info.path).to_lowercase() != want {
+                    continue;
+                }
+                if window.is_some_and(|w| !w.contains(filetime_to_unix_secs(info.deleted))) {
                     continue;
                 }
                 let data = sid.path().join(format!("$R{suffix}"));
@@ -108,8 +131,12 @@ impl Recycler for WinRecycler {
     }
 
     fn restore(&self, entry: &BinEntry, to: &Path) -> std::result::Result<(), RestoreError> {
-        let from: Vec<u16> = entry.data_path.as_os_str().encode_wide().chain(Some(0)).collect();
-        let dest: Vec<u16> = to.as_os_str().encode_wide().chain(Some(0)).collect();
+        let from: Vec<u16> = api_path(&entry.data_path)
+            .as_os_str()
+            .encode_wide()
+            .chain(Some(0))
+            .collect();
+        let dest: Vec<u16> = api_path(to).as_os_str().encode_wide().chain(Some(0)).collect();
         // Flags = 0: no MOVEFILE_REPLACE_EXISTING, so an existing file is never overwritten.
         // SAFETY: both buffers are NUL-terminated and outlive the call.
         let ok = unsafe { MoveFileExW(from.as_ptr(), dest.as_ptr(), 0) };

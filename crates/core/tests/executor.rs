@@ -529,3 +529,88 @@ fn a_survivor_that_is_no_longer_a_plain_local_file_does_not_count() {
     let left = ["b.bin", "c.bin"].iter().filter(|n| e.root.join(n).exists()).count();
     assert_eq!(left, 1, "keeper không còn là bản cục bộ nên phải còn một trong b/c");
 }
+
+#[test]
+fn undo_restores_this_ops_bin_entry_and_not_a_later_same_name_same_size_one() {
+    use bo_core::testing::DirRecycler;
+    let (mut e, p) = env();
+    let rec = DirRecycler::new(e.bin.clone()).unwrap();
+    let sum = apply(&mut e.store, &p, &rec, &ScanControl::new()).unwrap();
+    assert_eq!(sum.done, 3);
+    let victim: String = e
+        .store
+        .conn()
+        .query_row(
+            "SELECT path FROM ops WHERE state = 'done' ORDER BY seq LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    // The path is reused by a different file (same size), which the user deletes outside the app later.
+    let mine = rec.locate(&victim, 70_000).unwrap();
+    fs::write(&victim, vec![9u8; 70_000]).unwrap();
+    let later = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        + 3600;
+    rec.recycle_at(Path::new(&victim), later).unwrap();
+    let newest = rec.locate(&victim, 70_000).unwrap();
+    assert_ne!(
+        newest.data_path, mine.data_path,
+        "locate không cửa sổ chọn mục mới nhất (nguy cơ)"
+    );
+    let u = undo(&mut e.store, sum.batch_id, &rec).unwrap();
+    assert_eq!(u.restored, 3);
+    assert_eq!(
+        fs::read(&victim).unwrap(),
+        vec![1u8; 70_000],
+        "khôi phục đúng file của thao tác"
+    );
+}
+
+#[test]
+fn bin_entry_deleted_before_the_op_does_not_make_a_permanent_delete_look_recycled() {
+    use bo_core::testing::DirRecycler;
+    struct Permanent<'a>(&'a DirRecycler);
+    impl Recycler for Permanent<'_> {
+        fn recycle(&self, p: &Path) -> io::Result<()> {
+            fs::remove_file(p)
+        }
+        fn locate(&self, p: &str, s: u64) -> Option<BinEntry> {
+            self.0.locate(p, s)
+        }
+        fn locate_in(&self, p: &str, s: u64, w: Option<bo_core::executor::BinWindow>) -> Option<BinEntry> {
+            self.0.locate_in(p, s, w)
+        }
+        fn restore(&self, e: &BinEntry, t: &Path) -> Result<(), RestoreError> {
+            self.0.restore(e, t)
+        }
+    }
+    let (mut e, p) = env();
+    let rec = DirRecycler::new(e.bin.clone()).unwrap();
+    // Every victim path already has an old same-size entry in the bin (deleted outside the app long ago).
+    for o in p.executable() {
+        let keep = fs::read(&o.path).unwrap();
+        let mtime = fs::metadata(&o.path).unwrap().modified().unwrap();
+        rec.recycle_at(Path::new(&o.path), 1_000_000).unwrap();
+        fs::write(&o.path, keep).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&o.path)
+            .unwrap()
+            .set_modified(mtime)
+            .unwrap();
+    }
+    let sum = apply(&mut e.store, &p, &Permanent(&rec), &ScanControl::new()).unwrap();
+    assert_eq!(
+        (sum.done, sum.failed),
+        (0, 3),
+        "mục cũ trong Thùng rác không được tính là của thao tác"
+    );
+    assert!(
+        states(&e.store)
+            .iter()
+            .all(|(_, st, r)| st == "failed" && r.as_deref() == Some("not_recycled"))
+    );
+}

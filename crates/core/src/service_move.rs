@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 
 use crate::control::ScanControl;
@@ -88,6 +89,26 @@ fn bad_dest() -> ErrorDto {
     ErrorDto::new("bad_dest", "Thư mục đích phải là đường dẫn đầy đủ (ví dụ D:\\Sách).")
 }
 
+/// Exact destinations must be absolute plain paths, as the topic layout's root must be.
+fn check_exact_dests(items: &[MoveToDto]) -> Result<Vec<MoveRequest>, ErrorDto> {
+    items
+        .iter()
+        .map(|i| {
+            let to = i.to.trim();
+            if to.is_empty() || !Path::new(to).is_absolute() || to.starts_with(r"\\?\") {
+                return Err(ErrorDto::new(
+                    "bad_dest",
+                    "Đường dẫn đích phải là đường dẫn đầy đủ (ví dụ D:\\Sách\\tên.pdf).",
+                ));
+            }
+            Ok(MoveRequest {
+                file_id: i.file_id,
+                to: i.to.clone(),
+            })
+        })
+        .collect()
+}
+
 impl Service {
     /// Folder path of every topic below the destination root, names made filesystem-safe.
     fn topic_dirs(&self, store: &crate::store::Store) -> Result<HashMap<i64, Vec<String>>, ErrorDto> {
@@ -139,7 +160,8 @@ impl Service {
             let from: Option<String> = store
                 .conn()
                 .query_row("SELECT path FROM files WHERE id = ?1", [it.file_id], |r| r.get(0))
-                .ok();
+                .optional()
+                .map_err(sqlite_err)?;
             let name = from
                 .as_deref()
                 .and_then(|p| Path::new(p).file_name())
@@ -196,26 +218,14 @@ impl Service {
     /// Plan for moves to exact paths (renaming and other layouts).
     pub fn preview_move_to(&self, items: &[MoveToDto]) -> Result<MovePlanDto, ErrorDto> {
         let store = self.store()?;
-        let reqs: Vec<MoveRequest> = items
-            .iter()
-            .map(|i| MoveRequest {
-                file_id: i.file_id,
-                to: i.to.clone(),
-            })
-            .collect();
+        let reqs = check_exact_dests(items)?;
         let plan = plan_moves(&store, &reqs, &MoveOptions::default()).map_err(store_err)?;
         Ok(plan_dto(&plan))
     }
 
     pub fn apply_move_to(&self, items: &[MoveToDto], ctl: &ScanControl) -> Result<ApplyResultDto, ErrorDto> {
         let mut store = self.store()?;
-        let reqs: Vec<MoveRequest> = items
-            .iter()
-            .map(|i| MoveRequest {
-                file_id: i.file_id,
-                to: i.to.clone(),
-            })
-            .collect();
+        let reqs = check_exact_dests(items)?;
         let opts = MoveOptions::default();
         let plan = plan_moves(&store, &reqs, &opts).map_err(store_err)?;
         let s = apply_moves(&mut store, &plan, &*self.recycler, ctl, &opts).map_err(store_err)?;

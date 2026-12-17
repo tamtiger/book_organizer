@@ -16,6 +16,7 @@ use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Component, Path, PathBuf};
 
+use rusqlite::OptionalExtension;
 use unicode_normalization::UnicodeNormalization;
 use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
 
@@ -355,7 +356,7 @@ fn plan_once(store: &Store, reqs: &[MoveRequest], opts: &MoveOptions, free: &Has
                     })
                 },
             )
-            .ok();
+            .optional()?;
         let blocked = |from: &str, size, mtime, b| MoveOp {
             file_id: r.file_id,
             from: from.to_string(),
@@ -620,7 +621,8 @@ fn relocate(store: &Store, from: &str, to: &str, dest_root: Option<&Path>) -> Re
     let covering: Vec<(i64, usize)> = {
         let mut st = conn.prepare("SELECT id, path FROM roots")?;
         let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
-        rows.filter_map(|x| x.ok())
+        rows.collect::<std::result::Result<Vec<_>, _>>()?
+            .into_iter()
             .filter(|(_, p)| {
                 let pl = normalize_dir(p).to_lowercase();
                 tl.starts_with(&pl) && tl[pl.len()..].starts_with('\\')
@@ -839,6 +841,40 @@ pub fn recover_moves(store: &mut Store) -> Result<()> {
     Ok(())
 }
 
+/// A cross-volume move whose verified copy is in place but whose source could not be recycled is
+/// `failed/source_not_removed`: both files exist and the destination copy is untracked. Undoing it
+/// sends that copy to the Recycle Bin, and only while the source is still there, unchanged, so the
+/// user never loses the last copy. Anything else leaves the op as it was (retryable).
+fn undo_orphan_copies(store: &Store, batch_id: i64, rec: &dyn Recycler, sum: &mut UndoSummary) -> Result<()> {
+    for op in ops_in_state(store, Some(batch_id), "move", &["failed"])? {
+        let tracked: i64 = store.conn().query_row(
+            "SELECT COUNT(*) FROM ops WHERE id = ?1 AND reason = 'source_not_removed'",
+            [op.id],
+            |r| r.get(0),
+        )?;
+        if tracked == 0 {
+            continue;
+        }
+        let to = op.dest.clone().unwrap_or_default();
+        let unchanged = |p: &str| {
+            fs::metadata(long_path(Path::new(p)))
+                .map(|m| m.is_file() && m.len() as i64 == op.pre_size && mtime_nanos(&m) == op.pre_mtime)
+                .unwrap_or(false)
+        };
+        if !unchanged(&op.path) || !unchanged(&to) || same_file(Path::new(&op.path), Path::new(&to)) {
+            sum.skipped += 1;
+            continue;
+        }
+        if rec.recycle(Path::new(&to)).is_ok() && !exists(&to) {
+            set_state(store, op.id, "undone", Some("copy_removed"))?;
+            sum.restored += 1;
+        } else {
+            sum.skipped += 1;
+        }
+    }
+    Ok(())
+}
+
 /// The name a file really has in its folder (its letter case), if the folder can be listed.
 fn actual_name(path: &str) -> Option<String> {
     let p = Path::new(path);
@@ -891,6 +927,7 @@ pub fn undo_moves(store: &mut Store, batch_id: i64, rec: &dyn Recycler, opts: &M
             }
         }
     }
+    undo_orphan_copies(store, batch_id, rec, &mut sum)?;
     let count = |states: &str| -> Result<i64> {
         Ok(store.conn().query_row(
             &format!("SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state IN ({states})"),

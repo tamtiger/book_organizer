@@ -43,9 +43,20 @@ fn check_dest(dest: &str, overwrite: bool) -> Result<&Path, ErrorDto> {
 
 /// Writes through a temporary file so a failure never leaves a half-written export.
 fn write_atomic(dest: &Path, text: &str) -> Result<(), ErrorDto> {
+    write_atomic_with(dest, text, |p, t| std::fs::write(p, t.as_bytes()))
+}
+
+fn write_atomic_with(
+    dest: &Path,
+    text: &str,
+    write: impl FnOnce(&Path, &str) -> std::io::Result<()>,
+) -> Result<(), ErrorDto> {
     let tmp = dest.with_file_name(format!(".bo-export-{}.part", std::process::id()));
     let fail = |_| ErrorDto::new("export_failed", "Không ghi được file CSV.");
-    std::fs::write(&tmp, text.as_bytes()).map_err(fail)?;
+    write(&tmp, text).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        fail(e)
+    })?;
     std::fs::rename(&tmp, dest).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         fail(e)
@@ -141,5 +152,28 @@ impl Service {
             }
         }
         Ok(rows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_write_leaves_no_temp_file_and_no_export() {
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("out.csv");
+        let err = write_atomic_with(&dest, "abc", |p, t| {
+            std::fs::write(p, &t.as_bytes()[..1])?; // a partial write, then the disk "fills up"
+            Err(std::io::Error::other("disk full"))
+        })
+        .unwrap_err();
+        assert_eq!(err.code, "export_failed");
+        assert!(!dest.exists());
+        assert_eq!(
+            std::fs::read_dir(dir.path()).unwrap().count(),
+            0,
+            "file tạm đã được dọn"
+        );
     }
 }

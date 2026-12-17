@@ -176,72 +176,110 @@ pub(crate) fn move_requests(items: &[RenameItem]) -> Vec<MoveRequest> {
         .collect()
 }
 
-impl Service {
-    /// What the rules would do; touches nothing.
-    pub fn rename_preview(&self, req: &RenameRequestDto) -> Result<RenamePlanDto, ErrorDto> {
-        let store = self.store()?;
-        let items = rename_items(&store, &req.file_ids, &req.rules)?;
-        let opts = MoveOptions {
-            allow_chain: true,
-            ..Default::default()
+/// Resolves the rules for `req` and plans the renames; shared by preview and apply.
+fn build_plan(store: &Store, req: &RenameRequestDto) -> Result<(Vec<RenameItem>, RenamePlanDto), ErrorDto> {
+    let items = rename_items(store, &req.file_ids, &req.rules)?;
+    let opts = MoveOptions {
+        allow_chain: true,
+        ..Default::default()
+    };
+    let plan = plan_moves(store, &move_requests(&items), &opts).map_err(store_err)?;
+    let mut rows = Vec::with_capacity(items.len());
+    for it in &items {
+        let mut row = RenameRowDto {
+            file_id: it.file_id,
+            path: it.path.clone(),
+            old_name: it.old_name.clone(),
+            new_name: it.old_name.clone(),
+            status: "unchanged".into(),
+            reason: None,
+            suffixed: false,
         };
-        let plan = plan_moves(&store, &move_requests(&items), &opts).map_err(store_err)?;
-        let mut rows = Vec::with_capacity(items.len());
-        for it in &items {
-            let mut row = RenameRowDto {
-                file_id: it.file_id,
-                path: it.path.clone(),
-                old_name: it.old_name.clone(),
-                new_name: it.old_name.clone(),
-                status: "unchanged".into(),
-                reason: None,
-                suffixed: false,
-            };
-            match &it.outcome {
-                Outcome::Unchanged => {}
-                Outcome::Missing(f) => {
-                    row.status = "missing_data".into();
-                    row.reason = Some(f.clone());
-                }
-                Outcome::Changed(_) => {
-                    // a swapped file has two ops (park, finish); the last one carries the final name
-                    let op = plan.ops.iter().rev().find(|o| o.file_id == it.file_id);
-                    match op.map(|o| &o.status) {
-                        Some(MoveStatus::Planned) => {
-                            let o = op.expect("planned op");
-                            row.status = "changed".into();
-                            row.new_name = Path::new(&o.to)
-                                .file_name()
-                                .map(|n| n.to_string_lossy().into_owned())
-                                .unwrap_or_default();
-                            row.suffixed = o.renamed;
-                        }
-                        Some(MoveStatus::Blocked(b)) => {
-                            row.status = "blocked".into();
-                            row.reason = Some(b.code().to_string());
-                        }
-                        None => {}
+        match &it.outcome {
+            Outcome::Unchanged => {}
+            Outcome::Missing(f) => {
+                row.status = "missing_data".into();
+                row.reason = Some(f.clone());
+            }
+            Outcome::Changed(_) => {
+                // a swapped file has two ops (park, finish); the last one carries the final name
+                let op = plan.ops.iter().rev().find(|o| o.file_id == it.file_id);
+                match op.map(|o| &o.status) {
+                    Some(MoveStatus::Planned) => {
+                        let o = op.expect("planned op");
+                        row.status = "changed".into();
+                        row.new_name = Path::new(&o.to)
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        row.suffixed = o.renamed;
                     }
+                    Some(MoveStatus::Blocked(b)) => {
+                        row.status = "blocked".into();
+                        row.reason = Some(b.code().to_string());
+                    }
+                    None => {}
                 }
             }
-            rows.push(row);
         }
-        let n = |s: &str| rows.iter().filter(|r| r.status == s).count() as u64;
-        Ok(RenamePlanDto {
+        rows.push(row);
+    }
+    let n = |s: &str| rows.iter().filter(|r| r.status == s).count() as u64;
+    Ok((
+        items,
+        RenamePlanDto {
             changed_count: n("changed"),
             unchanged_count: n("unchanged"),
             missing_count: n("missing_data"),
             blocked_count: n("blocked"),
             suffixed_count: rows.iter().filter(|r| r.suffixed).count() as u64,
             rows,
-        })
+        },
+    ))
+}
+
+/// Identifies a rename request (files and rules, not the exclusions) between preview and apply.
+fn request_key(req: &RenameRequestDto) -> String {
+    serde_json::to_string(&(&req.file_ids, &req.rules)).unwrap_or_default()
+}
+
+/// Fingerprint of everything a preview promises: every row's file, name and status.
+fn plan_digest(plan: &RenamePlanDto) -> String {
+    let json = serde_json::to_vec(&plan.rows).unwrap_or_default();
+    blake3::hash(&json).to_hex().to_string()
+}
+
+impl Service {
+    /// What the rules would do; touches nothing. Remembers the plan so [`Service::apply_rename`]
+    /// can refuse to apply a different one if the data changes before the user confirms.
+    pub fn rename_preview(&self, req: &RenameRequestDto) -> Result<RenamePlanDto, ErrorDto> {
+        let store = self.store()?;
+        let (_, plan) = build_plan(&store, req)?;
+        *self.rename_preview.lock().unwrap_or_else(|e| e.into_inner()) = Some((request_key(req), plan_digest(&plan)));
+        Ok(plan)
     }
 
-    /// Renames for real: re-plans from the same inputs (nothing is held between preview and apply)
-    /// and runs through the move journal, so it can be undone like any other batch.
+    /// Renames for real: re-plans from the same inputs, refuses if the plan differs from the last
+    /// preview of the same request, and runs through the move journal, so it can be undone like any
+    /// other batch.
     pub fn apply_rename(&self, req: &RenameRequestDto, ctl: &ScanControl) -> Result<ApplyResultDto, ErrorDto> {
         let mut store = self.store()?;
-        let mut items = rename_items(&store, &req.file_ids, &req.rules)?;
+        let (mut items, current) = build_plan(&store, req)?;
+        {
+            // Bound to the preview the user confirmed: if the data moved since, the plan is not
+            // the one they saw, so refuse instead of applying a different one.
+            let mut last = self.rename_preview.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some((key, digest)) = last.as_ref()
+                && *key == request_key(req)
+                && *digest != plan_digest(&current)
+            {
+                return Err(ErrorDto::new(
+                    "rename_plan_changed",
+                    "Dữ liệu đã thay đổi kể từ lúc xem trước. Hãy xem trước lại rồi áp dụng.",
+                ));
+            }
+            *last = None;
+        }
         items.retain(|i| !req.exclude_ids.contains(&i.file_id));
         let opts = MoveOptions {
             allow_chain: true,

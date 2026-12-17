@@ -26,6 +26,24 @@ pub struct BinEntry {
     pub info_path: Option<PathBuf>,
 }
 
+/// When an op's file may have entered the bin, in Unix seconds. `to` is `None` while the op has
+/// not finished (a crash), so only the start bounds the lookup.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BinWindow {
+    pub from: u64,
+    pub to: Option<u64>,
+}
+
+/// Slack either side of an op's recorded times: the shell stamps bin entries from a coarser clock.
+pub const BIN_WINDOW_SLACK_SECS: u64 = 2;
+
+impl BinWindow {
+    pub fn contains(&self, deleted_unix_secs: u64) -> bool {
+        deleted_unix_secs + BIN_WINDOW_SLACK_SECS >= self.from
+            && self.to.is_none_or(|t| deleted_unix_secs <= t + BIN_WINDOW_SLACK_SECS)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RestoreError {
     Occupied,
@@ -39,6 +57,13 @@ pub trait Recycler {
     fn recycle(&self, path: &Path) -> io::Result<()>;
     /// Newest bin entry with this original path and size.
     fn locate(&self, original_path: &str, size: u64) -> Option<BinEntry>;
+    /// Like [`Recycler::locate`], but only entries deleted inside `window`, so an entry with the
+    /// same path and size that was deleted outside this operation is never mistaken for it.
+    /// The default ignores the window; real recyclers override it.
+    fn locate_in(&self, original_path: &str, size: u64, window: Option<BinWindow>) -> Option<BinEntry> {
+        let _ = window;
+        self.locate(original_path, size)
+    }
     /// Move the entry back to `to`. Must never overwrite an existing file.
     fn restore(&self, entry: &BinEntry, to: &Path) -> std::result::Result<(), RestoreError>;
 }
@@ -65,12 +90,15 @@ pub struct UndoSummary {
     pub skipped: u64,
 }
 
-pub(crate) fn now_secs() -> String {
+pub(crate) fn unix_secs() -> u64 {
     std::time::SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0)
-        .to_string()
+}
+
+pub(crate) fn now_secs() -> String {
+    unix_secs().to_string()
 }
 
 pub(crate) fn set_state(store: &Store, op_id: i64, state: &str, reason: Option<&str>) -> Result<()> {
@@ -88,12 +116,25 @@ pub(crate) struct OpRow {
     group_hash: Option<Vec<u8>>,
     pub(crate) pre_size: i64,
     pub(crate) pre_mtime: i64,
+    started_at: Option<i64>,
+    ended_at: Option<i64>,
+}
+
+impl OpRow {
+    /// The time window in which this op's file was sent to the bin; `None` for ops journalled
+    /// before windows were recorded.
+    fn bin_window(&self) -> Option<BinWindow> {
+        Some(BinWindow {
+            from: u64::try_from(self.started_at?).ok()?,
+            to: self.ended_at.and_then(|t| u64::try_from(t).ok()),
+        })
+    }
 }
 
 pub(crate) fn ops_in_state(store: &Store, batch: Option<i64>, kind: &str, states: &[&str]) -> Result<Vec<OpRow>> {
     let list = states.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
     let mut stmt = store.conn().prepare(&format!(
-        "SELECT id, path, group_hash, pre_size, pre_mtime, dest FROM ops WHERE state IN ({list}) AND kind = ?2 AND (?1 IS NULL OR batch_id = ?1) ORDER BY batch_id, seq"
+        "SELECT id, path, group_hash, pre_size, pre_mtime, dest, started_at, ended_at FROM ops WHERE state IN ({list}) AND kind = ?2 AND (?1 IS NULL OR batch_id = ?1) ORDER BY batch_id, seq"
     ))?;
     let rows = stmt.query_map(rusqlite::params![batch, kind], |r| {
         Ok(OpRow {
@@ -103,6 +144,8 @@ pub(crate) fn ops_in_state(store: &Store, batch: Option<i64>, kind: &str, states
             group_hash: r.get(2)?,
             pre_size: r.get(3)?,
             pre_mtime: r.get(4)?,
+            started_at: r.get(6)?,
+            ended_at: r.get(7)?,
         })
     })?;
     Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -113,13 +156,13 @@ pub(crate) fn exists(path: &str) -> bool {
 }
 
 /// Decide the final state of an operation whose recycle call may have happened.
-fn settle(store: &Store, op: &OpRow, rec: &dyn Recycler, call_failed: bool) -> Result<bool> {
+fn settle(store: &Store, op: &OpRow, rec: &dyn Recycler, call_failed: bool, window: Option<BinWindow>) -> Result<bool> {
     if exists(&op.path) {
         let reason = if call_failed { "recycle_failed" } else { "still_exists" };
         set_state(store, op.id, "failed", Some(reason))?;
         return Ok(false);
     }
-    if rec.locate(&op.path, op.pre_size as u64).is_some() {
+    if rec.locate_in(&op.path, op.pre_size as u64, window).is_some() {
         set_state(store, op.id, "done", None)?;
         Ok(true)
     } else {
@@ -239,9 +282,22 @@ pub fn apply(store: &mut Store, plan: &Plan, rec: &dyn Recycler, ctl: &ScanContr
             sum.skipped += 1;
             continue;
         }
-        set_state(store, op.id, "in_progress", None)?;
+        let started = unix_secs();
+        store.conn().execute(
+            "UPDATE ops SET state = 'in_progress', reason = NULL, started_at = ?1 WHERE id = ?2",
+            rusqlite::params![started as i64, op.id],
+        )?;
         let call_failed = rec.recycle(Path::new(&op.path)).is_err();
-        if settle(store, &op, rec, call_failed)? {
+        let ended = unix_secs();
+        store.conn().execute(
+            "UPDATE ops SET ended_at = ?1 WHERE id = ?2",
+            rusqlite::params![ended as i64, op.id],
+        )?;
+        let window = Some(BinWindow {
+            from: started,
+            to: Some(ended),
+        });
+        if settle(store, &op, rec, call_failed, window)? {
             sum.done += 1;
         } else {
             sum.failed += 1;
@@ -259,7 +315,7 @@ pub fn recover(store: &mut Store, rec: &dyn Recycler) -> Result<RecoverSummary> 
         if exists(&op.path) {
             set_state(store, op.id, "failed", Some("interrupted"))?;
             sum.failed += 1;
-        } else if rec.locate(&op.path, op.pre_size as u64).is_some() {
+        } else if rec.locate_in(&op.path, op.pre_size as u64, op.bin_window()).is_some() {
             set_state(store, op.id, "done", None)?;
             sum.done += 1;
         } else {
@@ -300,7 +356,7 @@ pub fn undo(store: &mut Store, batch_id: i64, rec: &dyn Recycler) -> Result<Undo
             sum.skipped += 1;
             continue;
         }
-        let Some(entry) = rec.locate(&op.path, op.pre_size as u64) else {
+        let Some(entry) = rec.locate_in(&op.path, op.pre_size as u64, op.bin_window()) else {
             skip("not_in_bin")?;
             sum.skipped += 1;
             continue;

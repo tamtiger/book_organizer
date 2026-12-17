@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261217-205454-refactor-docs",
+  "title": "Refactor cấu trúc và cập nhật tài liệu",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Refactor không đổi hành vi (tách module, thu hẹp pub, lưu trữ spike s1) và cập nhật README cùng docs/01..11 khớp code.",
+  "nonGoals": [],
+  "epicId": "20261217-205449-review-v1-fixes",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Refactor cấu trúc và cập nhật tài liệu",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-17T20:54:54.805+07:00",
+  "updatedAt": "2026-12-17T20:55:14.367+07:00"
+}

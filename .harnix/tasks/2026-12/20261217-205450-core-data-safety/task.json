@@ -1,0 +1,265 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261217-205450-core-data-safety",
+  "title": "Sửa an toàn dữ liệu trong core",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Sửa B1, M1, M2, M7, m1, m2, m7, m13 trong crates/core, mỗi lỗi có test hồi quy; không mất dữ liệu phân loại khi quét lỗi một phần.",
+  "nonGoals": [],
+  "epicId": "20261217-205449-review-v1-fixes",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Quét có thư mục con không đọc được hoặc metadata lỗi thì không xóa dòng files/book_meta/assignments của root đó (B1); quét sạch lỗi vẫn dọn dòng đã biến mất.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-lint-1",
+        "ev-chk-scanner-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Undo/recover xóa khôi phục đúng mục Thùng rác do chính thao tác đó tạo, không nhầm file cùng tên/size bị xóa ngoài app (M1); m1: đường dẫn dài dùng tiền tố long-path cho recycler.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-lint-1",
+        "ev-chk-recycle-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Move liên ổ đĩa có bản sao ở đích nhưng không recycle được nguồn thì op được theo dõi và undo được, không để bản sao mồ côi (M2).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-lint-1",
+        "ev-chk-mover-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Áp dụng đổi tên gắn với bản xem trước: nếu metadata/chủ đề đổi sau khi xem thì từ chối hoặc báo lệch, không áp dụng kế hoạch khác (M7).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-lint-1",
+        "ev-chk-rename-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "m2: lỗi SQLite không bị nuốt thành UnknownFile/tên rỗng; m7: apply_move_to/preview_move_to kiểm tra đích; m13: export dọn file tạm khi ghi lỗi.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-lint-1",
+        "ev-chk-service-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test dự án",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "chk-scanner",
+      "description": "Test quét lỗi một phần",
+      "command": "cargo test -p bo_core --test scanner",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "crates/core/src/scanner.rs",
+        "crates/core/src/store.rs",
+        "crates/core/tests/scanner.rs"
+      ]
+    },
+    {
+      "id": "chk-recycle",
+      "description": "Test Thùng rác/undo",
+      "command": "cargo test -p bo_core --test executor --test recycle",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "crates/core/src/executor.rs",
+        "crates/core/src/recycle.rs",
+        "crates/core/tests/executor.rs",
+        "crates/core/tests/recycle.rs"
+      ]
+    },
+    {
+      "id": "chk-mover",
+      "description": "Test move liên ổ",
+      "command": "cargo test -p bo_core --test mover",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/core/src/mover.rs",
+        "crates/core/tests/mover.rs"
+      ]
+    },
+    {
+      "id": "chk-rename",
+      "description": "Test rename gắn preview",
+      "command": "cargo test -p bo_core --test rename_service --test rename_apply",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "crates/core/src/service_rename.rs",
+        "crates/core/tests/rename_apply.rs",
+        "crates/core/tests/rename_service.rs"
+      ]
+    },
+    {
+      "id": "chk-service",
+      "description": "Test service move/export",
+      "command": "cargo test -p bo_core --test move_service --test service --test export",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/core/src/executor.rs",
+        "crates/core/src/service_export.rs",
+        "crates/core/src/service_move.rs",
+        "crates/core/tests/export.rs",
+        "crates/core/tests/move_service.rs"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy sạch",
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-chk-scanner-1",
+      "checkId": "chk-scanner",
+      "recordedAt": "2026-12-17T21:23:58.147+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test scanner — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "24d03f4a4421037e8fc7e93f1b2f3416990f9598b9bed4711a2b8274b279c682",
+      "durationMs": 763
+    },
+    {
+      "id": "ev-chk-recycle-1",
+      "checkId": "chk-recycle",
+      "recordedAt": "2026-12-17T21:24:03.856+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test executor --test recycle — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "66f9ea02e36a1eed032722df56515811fdccfd5cbbc900c500d79dc88c4213c3",
+      "durationMs": 1316
+    },
+    {
+      "id": "ev-chk-mover-1",
+      "checkId": "chk-mover",
+      "recordedAt": "2026-12-17T21:24:07.855+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test mover — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "bb6826d05e246dfcf330f6dec280ea05f0999bc633ae12094753b11a57cc899d",
+      "durationMs": 858
+    },
+    {
+      "id": "ev-chk-rename-1",
+      "checkId": "chk-rename",
+      "recordedAt": "2026-12-17T21:24:12.009+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test rename_service --test rename_apply — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "77b38ff1edc44ee349de2354cb22ea1f967d596eaee5af9aa1015696a849117b",
+      "durationMs": 907
+    },
+    {
+      "id": "ev-chk-service-1",
+      "checkId": "chk-service",
+      "recordedAt": "2026-12-17T21:24:21.074+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test move_service --test service --test export — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "4b79f222608c57cf590310994758a575bac2ddf9b5d389dc3bae9127459fd2f1",
+      "durationMs": 3788
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-17T21:24:41.855+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "f34ebb91f809dab79d2d6b0cb6b4fda9bdfe2b625c55c3126b7cc49176bb4ee7",
+      "durationMs": 13004
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-17T21:24:46.189+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "99899fe9d2ba7cfba4e6077c2b0967bc42d7f580d40fd4a7a07a9ec1ad0f5616",
+      "durationMs": 1262
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-17T20:54:50.805+07:00",
+  "updatedAt": "2026-12-17T21:25:13.929+07:00",
+  "completedAt": "2026-12-17T21:25:13.929+07:00"
+}

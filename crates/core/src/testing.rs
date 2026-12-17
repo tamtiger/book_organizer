@@ -6,11 +6,12 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use crate::executor::{BinEntry, Recycler, RestoreError};
+use crate::executor::{BinEntry, BinWindow, Recycler, RestoreError, unix_secs};
 
 pub struct DirRecycler {
     dir: PathBuf,
-    entries: Mutex<Vec<(String, u64, PathBuf)>>,
+    /// (original path, size, stored copy, deletion time in Unix seconds)
+    entries: Mutex<Vec<(String, u64, PathBuf, u64)>>,
 }
 
 impl DirRecycler {
@@ -23,24 +24,38 @@ impl DirRecycler {
     }
 }
 
-impl Recycler for DirRecycler {
-    fn recycle(&self, path: &Path) -> io::Result<()> {
+impl DirRecycler {
+    /// Recycles `path` as if it had been deleted at `deleted_at` (Unix seconds), e.g. by someone
+    /// else at another time.
+    pub fn recycle_at(&self, path: &Path, deleted_at: u64) -> io::Result<()> {
         let size = fs::metadata(path)?.len();
         let mut e = self.entries.lock().unwrap();
         let dest = self.dir.join(format!("R{}", e.len()));
         fs::rename(path, &dest)?;
-        e.push((path.to_string_lossy().into_owned(), size, dest));
+        e.push((path.to_string_lossy().into_owned(), size, dest, deleted_at));
         Ok(())
+    }
+}
+
+impl Recycler for DirRecycler {
+    fn recycle(&self, path: &Path) -> io::Result<()> {
+        self.recycle_at(path, unix_secs())
     }
 
     fn locate(&self, original_path: &str, size: u64) -> Option<BinEntry> {
+        self.locate_in(original_path, size, None)
+    }
+
+    fn locate_in(&self, original_path: &str, size: u64, window: Option<BinWindow>) -> Option<BinEntry> {
         self.entries
             .lock()
             .unwrap()
             .iter()
             .rev()
-            .find(|(o, s, d)| o == original_path && *s == size && d.exists())
-            .map(|(o, s, d)| BinEntry {
+            .find(|(o, s, d, t)| {
+                o == original_path && *s == size && d.exists() && window.is_none_or(|w| w.contains(*t))
+            })
+            .map(|(o, s, d, _)| BinEntry {
                 original_path: o.clone(),
                 size: *s,
                 data_path: d.clone(),

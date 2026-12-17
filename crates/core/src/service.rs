@@ -341,11 +341,17 @@ fn plan_dto(p: &Plan) -> PlanDto {
 pub struct Service {
     pub(crate) db: PathBuf,
     pub(crate) recycler: Arc<dyn Recycler + Send + Sync>,
+    /// The last rename preview (request key, plan digest), so apply can refuse a changed plan.
+    pub(crate) rename_preview: std::sync::Mutex<Option<(String, String)>>,
 }
 
 impl Service {
     pub fn new(db: PathBuf, recycler: Arc<dyn Recycler + Send + Sync>) -> Self {
-        Service { db, recycler }
+        Service {
+            db,
+            recycler,
+            rename_preview: std::sync::Mutex::new(None),
+        }
     }
 
     /// Cheap synchronous validation so callers can refuse a bad scan request immediately.

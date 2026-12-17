@@ -155,3 +155,38 @@ fn v2_database_with_data_is_upgraded_without_losing_rows() {
         .execute("INSERT INTO dismissals (key) VALUES ('g')", [])
         .unwrap();
 }
+
+#[test]
+fn v8_database_with_ops_gains_the_bin_window_columns_and_keeps_its_rows() {
+    use bo_core::store::{
+        MIGRATION_V2, MIGRATION_V3, MIGRATION_V4, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7, MIGRATION_V8,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("bo.db");
+    {
+        let c = rusqlite::Connection::open(&db).unwrap();
+        c.execute_batch(&format!(
+            "BEGIN; {MIGRATION_V1} {MIGRATION_V2} {MIGRATION_V3} {MIGRATION_V4} {MIGRATION_V5} {MIGRATION_V6} {MIGRATION_V7} {MIGRATION_V8} PRAGMA user_version = 8; COMMIT;"
+        ))
+        .unwrap();
+        c.execute("INSERT INTO batches (created_at, status) VALUES ('1', 'done')", [])
+            .unwrap();
+        c.execute(
+            "INSERT INTO ops (batch_id, seq, kind, path, pre_size, pre_mtime, state) VALUES (1, 0, 'delete', 'C:\\x.pdf', 5, 7, 'done')",
+            [],
+        )
+        .unwrap();
+    }
+    let s = Store::open(&db).unwrap();
+    assert_eq!(s.schema_version(), SCHEMA_VERSION);
+    let (path, state, started, ended): (String, String, Option<i64>, Option<i64>) = s
+        .conn()
+        .query_row("SELECT path, state, started_at, ended_at FROM ops", [], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
+        .unwrap();
+    assert_eq!(
+        (path.as_str(), state.as_str(), started, ended),
+        ("C:\\x.pdf", "done", None, None)
+    );
+}

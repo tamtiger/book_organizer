@@ -255,3 +255,54 @@ fn settings_accept_only_an_absolute_destination_folder() {
     e.svc.save_settings(&s).unwrap();
     assert_eq!(e.svc.settings().unwrap().dest_root, d(&e));
 }
+
+#[test]
+fn preview_move_reports_a_database_error_instead_of_an_empty_name() {
+    let e = env();
+    put(&e, "x/Clean Code.pdf", b"clean");
+    scan(&e);
+    let items = vec![MoveItemDto {
+        file_id: fid(&e, "Clean Code.pdf"),
+        topic_id: topic(&e, "Lập trình"),
+    }];
+    let c = rusqlite::Connection::open(e.tmp.path().join("bo.db")).unwrap();
+    c.execute_batch("ALTER TABLE files RENAME COLUMN path TO path_x")
+        .unwrap();
+    assert_eq!(e.svc.preview_move(&d(&e), &items).unwrap_err().code, "store_error");
+}
+
+#[test]
+fn exact_destinations_must_be_absolute_plain_paths() {
+    let e = env();
+    put(&e, "a.pdf", b"a");
+    scan(&e);
+    let id = fid(&e, "a.pdf");
+    for bad in [
+        "relative\\a.pdf",
+        "a.pdf",
+        "",
+        "\\\\?\\C:\\x\\a.pdf",
+        "C:rel\\a.pdf",
+        "\\rooted\\a.pdf",
+    ] {
+        let items = vec![MoveToDto {
+            file_id: id,
+            to: bad.into(),
+        }];
+        assert_eq!(e.svc.preview_move_to(&items).unwrap_err().code, "bad_dest", "{bad}");
+        assert_eq!(
+            e.svc.apply_move_to(&items, &ScanControl::new()).unwrap_err().code,
+            "bad_dest",
+            "{bad}"
+        );
+    }
+    // traversal through `..` is still refused per file by the planner, and nothing moves
+    let sneaky = e.root.join("..\\..\\escape.pdf").to_string_lossy().into_owned();
+    let items = vec![MoveToDto {
+        file_id: id,
+        to: sneaky,
+    }];
+    let r = e.svc.apply_move_to(&items, &ScanControl::new()).unwrap();
+    assert_eq!((r.done, r.blocked), (0, 1));
+    assert!(e.root.join("a.pdf").exists());
+}
