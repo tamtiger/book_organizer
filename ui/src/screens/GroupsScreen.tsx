@@ -49,7 +49,7 @@ export function GroupsScreen({ groups, selection, needsRescan, onToggle, onToPla
                     return (
                       <li key={m.id}>
                         <label>
-                          <input type="checkbox" checked={marked} disabled={!allowed} onChange={() => onToggle(g, m.id)} />
+                          <input type="checkbox" aria-label={S.groups.markFile(m.path)} checked={marked} disabled={!allowed} onChange={() => onToggle(g, m.id)} />
                           <span>{S.groups.mark}</span>
                         </label>
                         <code>{m.path}</code>

@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "../api";
 import { isErrorDto } from "../api";
+import { Modal } from "../Modal";
 import { S } from "../strings";
+import { CancelBatch } from "./CancelBatch";
 import type { ApplyResultDto, CaseMode, RenamePlanDto, RenameRule, RulesetDto, SuggestionDto } from "../types";
 
 const PAGE = 100;
+const ROWS = 500;
 const STANDARD: RenameRule = { type: "template", pattern: "{title}[ - {author}][ ({year})]" };
 
 const NEW_RULE: Record<string, RenameRule> = {
@@ -35,15 +38,22 @@ export function RenameScreen({ api, onError }: Props) {
   const [undoNote, setUndoNote] = useState<string | null>(null);
   const [sets, setSets] = useState<RulesetDto[]>([]);
   const [setName, setSetName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+  const [undone, setUndone] = useState(false);
+  const [rows, setRows] = useState(ROWS);
   const seq = useRef(0);
+  const filesSeq = useRef(0); // only the newest file-list request may update the list
 
   const loadFiles = useCallback(async () => {
+    const mine = ++filesSeq.current;
     try {
       const p = await api.suggestions({ query, offset: 0, limit: PAGE });
+      if (mine !== filesSeq.current) return;
       setItems(p.items);
       setTotal(p.total);
     } catch (e) {
-      onError(e);
+      if (mine === filesSeq.current) onError(e);
     }
   }, [api, query, onError]);
 
@@ -71,11 +81,13 @@ export function RenameScreen({ api, onError }: Props) {
       setPreviewing(false);
       setPlan(null);
       setRuleError(null);
+      setRows(ROWS);
       return;
     }
     const mine = ++seq.current;
     setPreviewing(true);
     setPlan(null);
+    setRows(ROWS);
     const t = setTimeout(async () => {
       try {
         const p = await api.renamePreview({ fileIds: ids, rules });
@@ -98,8 +110,10 @@ export function RenameScreen({ api, onError }: Props) {
   }, [key, api]);
 
   const more = async () => {
+    const mine = filesSeq.current;
     try {
       const p = await api.suggestions({ query, offset: items.length, limit: PAGE });
+      if (mine !== filesSeq.current) return; // the query changed meanwhile
       setItems((cur) => [...cur, ...p.items]);
     } catch (e) {
       onError(e);
@@ -142,26 +156,35 @@ export function RenameScreen({ api, onError }: Props) {
 
   const apply = async () => {
     setConfirming(false);
+    setBusy(true);
     try {
       // all previewed ids + the unticked ones: the numbering then matches what was previewed
       const r = await api.applyRename({ fileIds: (plan?.rows ?? []).map((x) => x.fileId), rules, excludeIds: [...excluded] });
       setResult(r);
       setUndoNote(null);
+      setUndone(false);
       setSelected(new Set());
       setPlan(null);
       await loadFiles();
     } catch (e) {
       onError(e);
+    } finally {
+      setBusy(false);
     }
   };
 
   const undo = async (id: number) => {
+    if (undoing) return;
+    setUndoing(true);
     try {
       const r = await api.undo(id);
       setUndoNote(S.rename.undone(r.restored, r.skipped));
+      setUndone(true);
       await loadFiles();
     } catch (e) {
       onError(e);
+    } finally {
+      setUndoing(false);
     }
   };
 
@@ -212,7 +235,7 @@ export function RenameScreen({ api, onError }: Props) {
             {items.map((s) => (
               <li key={s.fileId}>
                 <label>
-                  <input type="checkbox" aria-label={`Chọn ${s.path}`} checked={selected.has(s.fileId)} onChange={() => toggleFile(s.fileId)} /> <code>{s.path}</code>
+                  <input type="checkbox" aria-label={S.rename.selectFile(s.path)} checked={selected.has(s.fileId)} onChange={() => toggleFile(s.fileId)} /> <code>{s.path}</code>
                 </label>
               </li>
             ))}
@@ -272,12 +295,12 @@ export function RenameScreen({ api, onError }: Props) {
               </tr>
             </thead>
             <tbody>
-              {plan.rows.slice(0, 500).map((r) => (
+              {plan.rows.slice(0, rows).map((r) => (
                 <tr key={r.fileId}>
                   <td>
                     <input
                       type="checkbox"
-                      aria-label={`Dùng ${r.oldName}`}
+                      aria-label={S.rename.useRow(r.oldName)}
                       disabled={r.status !== "changed"}
                       checked={r.status === "changed" && !excluded.has(r.fileId)}
                       onChange={() =>
@@ -302,15 +325,31 @@ export function RenameScreen({ api, onError }: Props) {
               ))}
             </tbody>
           </table>
-          <button className="primary" disabled={toApply.length === 0} onClick={() => setConfirming(true)}>
+          {plan.rows.length > rows && (
+            <p className="note">
+              {S.rename.rowsShown(rows, plan.rows.length)} <button onClick={() => setRows((n) => n + ROWS)}>{S.rename.moreRows}</button>
+            </p>
+          )}
+          <button className="primary" disabled={toApply.length === 0 || busy} onClick={() => setConfirming(true)}>
             {S.rename.apply}
           </button>
         </div>
       )}
+      {busy && (
+        <p className="note">
+          {S.rename.applying} <CancelBatch api={api} onError={onError} />
+        </p>
+      )}
       {result && (
         <div>
           <p className="positive">{S.rename.result(result.done, result.skipped, result.failed, result.blocked)}</p>
-          <button onClick={() => undo(result.batchId)}>{S.rename.undo}</button>
+          {result.cancelled && <p className="warn">{S.batch.cancelledNote}</p>}
+          {!undone && (
+            <button disabled={undoing} onClick={() => undo(result.batchId)}>
+              {S.rename.undo}
+            </button>
+          )}
+          {undoing && <CancelBatch api={api} onError={onError} />}
           {undoNote && <p className="positive">{undoNote}</p>}
         </div>
       )}
@@ -339,18 +378,18 @@ export function RenameScreen({ api, onError }: Props) {
       </div>
 
       {confirming && (
-        <div className="modal" role="dialog" aria-modal="true" aria-label={S.rename.confirmTitle}>
-          <div className="modal-box">
-            <h3>{S.rename.confirmTitle}</h3>
-            <p>{S.rename.confirmText(toApply.length)}</p>
-            <div className="row">
-              <button onClick={() => setConfirming(false)}>{S.rename.cancel}</button>
-              <button className="primary" onClick={apply}>
-                {S.rename.confirm}
-              </button>
-            </div>
+        <Modal label={S.rename.confirmTitle} onClose={() => setConfirming(false)}>
+          <h3>{S.rename.confirmTitle}</h3>
+          <p>{S.rename.confirmText(toApply.length)}</p>
+          <div className="row">
+            <button data-autofocus onClick={() => setConfirming(false)}>
+              {S.rename.cancel}
+            </button>
+            <button className="primary" onClick={apply}>
+              {S.rename.confirm}
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
     </section>
   );

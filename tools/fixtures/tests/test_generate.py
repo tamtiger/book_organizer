@@ -235,7 +235,7 @@ class Safety(unittest.TestCase):
             f.write_text("x", encoding="utf-8")
             with self.assertRaises(generate.FixtureError):
                 generate.generate(f, seed=1)
-        root = Path(Path.cwd().anchor)
+        root = Path(HERE.anchor)  # the drive root of this file, independent of the working directory
         for bad in (root, Path.home()):
             with self.assertRaises(generate.FixtureError):
                 generate.generate(bad, seed=1)

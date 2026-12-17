@@ -13,11 +13,14 @@ interface Props {
 export function SimilarScreen({ api, onError }: Props) {
   const [report, setReport] = useState<SimilarReportDto | null>(null);
   const [filter, setFilter] = useState<string>("all");
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
+    setFailed(false);
     try {
       setReport(await api.similarGroups());
     } catch (e) {
+      setFailed(true);
       onError(e);
     }
   }, [api, onError]);
@@ -52,7 +55,13 @@ export function SimilarScreen({ api, onError }: Props) {
     return (
       <section>
         <h2>{S.similar.title}</h2>
-        <p className="note">{S.similar.loading}</p>
+        {failed ? (
+          <p className="warn">
+            {S.similar.loadFailed} <button onClick={load}>{S.similar.retry}</button>
+          </p>
+        ) : (
+          <p className="note">{S.similar.loading}</p>
+        )}
       </section>
     );
   }
@@ -66,7 +75,7 @@ export function SimilarScreen({ api, onError }: Props) {
         <p className="positive">{S.similar.empty}</p>
       ) : (
         <>
-          <div className="filters" role="group" aria-label="Lọc theo loại">
+          <div className="filters" role="group" aria-label={S.similar.filterBy}>
             {["all", ...kinds].map((k) => (
               <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>
                 {k === "all" ? S.similar.filterAll : S.similar.kind[k]}

@@ -3,6 +3,7 @@ import type { Api } from "../api";
 import { formatDate } from "../format";
 import { S } from "../strings";
 import type { BatchDto } from "../types";
+import { CancelBatch } from "./CancelBatch";
 
 const UNDOABLE = new Set(["done", "partially_undone", "interrupted"]);
 
@@ -10,11 +11,14 @@ export function HistoryScreen({ api, onError }: { api: Api; onError: (e: unknown
   const [batches, setBatches] = useState<BatchDto[] | null>(null);
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
+    setFailed(false);
     try {
       setBatches((await api.history()).batches);
     } catch (e) {
+      setFailed(true);
       onError(e);
     }
   }, [api, onError]);
@@ -42,7 +46,20 @@ export function HistoryScreen({ api, onError }: { api: Api; onError: (e: unknown
       <h2 id="history-title">{S.history.title}</h2>
       <p className="note">{S.history.undoWarning}</p>
       <p className="note">{S.history.moveWarning}</p>
-      {batches === null ? null : batches.length === 0 ? (
+      {busy && (
+        <p className="note">
+          {S.batch.undoing} <CancelBatch api={api} onError={onError} />
+        </p>
+      )}
+      {batches === null ? (
+        failed ? (
+          <p className="warn">
+            {S.history.loadFailed} <button onClick={load}>{S.history.retry}</button>
+          </p>
+        ) : (
+          <p className="note">{S.history.loading}</p>
+        )
+      ) : batches.length === 0 ? (
         <p className="note">{S.history.empty}</p>
       ) : (
         <ul className="batches">
@@ -56,7 +73,7 @@ export function HistoryScreen({ api, onError }: { api: Api; onError: (e: unknown
               </header>
               <p className="note">
                 {Object.entries(b.counts)
-                  .map(([k, v]) => `${k}: ${v}`)
+                  .map(([k, v]) => `${S.history.counts[k] ?? k}: ${v}`)
                   .join(" · ")}
               </p>
               {b.status === "interrupted" && <p className="warn">{S.history.unfinished}</p>}

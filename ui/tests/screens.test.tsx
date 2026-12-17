@@ -55,6 +55,7 @@ function fakeApi(
     calls,
     scanStart: async (...a) => void rec("scanStart", ...a),
     scanCancel: async () => (rec("scanCancel"), true),
+    batchCancel: async () => (rec("batchCancel"), true),
     onScan: async (h) => {
       api.handlers = h;
       return () => {};

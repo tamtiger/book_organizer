@@ -1,7 +1,9 @@
-"""Smoke test: build the UI and bo_app, launch it, find the main window, check it stays alive.
+"""Smoke test: build the UI and bo_app, launch it, find the main window, wait for its database, check it did not crash.
 
 Usage: python -B tools/e2e/smoke_app.py   (opens the app window for a few seconds)
-Uses a throwaway WebView2 profile dir so nothing of the user's is touched.
+Uses a throwaway WebView2 profile dir and a throwaway data dir (BO_DATA_DIR, honoured by debug
+builds only) so nothing of the user's is touched. It waits for conditions (window shown, database
+created) instead of sleeping for a fixed time.
 """
 import ctypes
 import shutil
@@ -41,6 +43,18 @@ def windows_of(pid):
     return found
 
 
+def wait_for(proc, cond, timeout, what, step=0.1):
+    """Polls `cond` until it holds. Returns an error text if the app exits first or time runs out."""
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if proc.poll() is not None:
+            return f"ứng dụng thoát sớm, mã {proc.returncode}"
+        if cond():
+            return None
+        time.sleep(step)
+    return f"hết {timeout:g} giây mà chưa thấy {what}"
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     env = dict(os.environ, PATH=str(Path.home() / ".cargo" / "bin") + os.pathsep + os.environ["PATH"])
@@ -53,26 +67,27 @@ def main():
             return 1
     exe = ROOT / "target" / "debug" / "bo_app.exe"
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        env["WEBVIEW2_USER_DATA_FOLDER"] = tmp
+        profile = Path(tmp) / "webview"
+        data = Path(tmp) / "data"
+        profile.mkdir()
+        data.mkdir()
+        env["WEBVIEW2_USER_DATA_FOLDER"] = str(profile)
+        env["BO_DATA_DIR"] = str(data)
         p = subprocess.Popen([str(exe)], env=env, cwd=tmp)
         try:
-            title = None
-            for _ in range(40):
-                time.sleep(0.5)
-                if p.poll() is not None:
-                    print("ứng dụng thoát sớm, mã", p.returncode)
-                    return 1
-                if TITLE in windows_of(p.pid):
-                    title = TITLE
-                    break
-            if not title:
-                print("không thấy cửa sổ chính 'Book Organizer'")
+            err = wait_for(p, lambda: TITLE in windows_of(p.pid), 20, "cửa sổ chính 'Book Organizer'")
+            if err:
+                print(err)
                 return 1
-            time.sleep(3)
-            if p.poll() is not None:
-                print("ứng dụng chết sau khi mở cửa sổ, mã", p.returncode)
+            # the backend is up once it has created its database in the throwaway folder
+            err = wait_for(p, lambda: (data / "bo.db").exists(), 20, "cơ sở dữ liệu trong thư mục dữ liệu tạm")
+            if err:
+                print(err)
                 return 1
-            print("smoke: cửa sổ 'Book Organizer' đã mở và vẫn chạy sau 3 giây")
+            if p.poll() is not None:  # it must not have crashed right after start-up
+                print("ứng dụng chết sau khi tạo DB, mã", p.returncode)
+                return 1
+            print("smoke: cửa sổ 'Book Organizer' đã mở, DB tạm đã được tạo và ứng dụng vẫn chạy")
             return 0
         finally:
             if p.poll() is None:

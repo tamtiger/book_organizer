@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Api } from "../api";
+import { isErrorDto } from "../api";
 import { S } from "../strings";
 import type { ProgressDto, ScanResultDto } from "../types";
 
@@ -39,6 +40,9 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
       .then((unsub) => {
         if (disposed) unsub();
         else off = unsub;
+      })
+      .catch((e: unknown) => {
+        if (!disposed) cb.current.onError(isErrorDto(e) ? e : { code: "scan_listen", message: S.errors.scanListen });
       });
     return () => {
       disposed = true;

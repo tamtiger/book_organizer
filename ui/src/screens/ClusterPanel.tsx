@@ -39,15 +39,22 @@ export function ClusterPanel({ api, onError, onChanged }: Props) {
       onError({ code: "bad_topic_name", message: S.clusters.nameRequired });
       return;
     }
+    let t;
     try {
-      const t = await api.addTopic(name, null);
+      t = await api.addTopic(name, null);
+    } catch (e) {
+      onError(e);
+      return;
+    }
+    try {
       const r = await api.assign({ fileIds: c.fileIds, topicId: t.id });
       setNote(S.clusters.done(r.assigned, name));
-      onChanged();
-      await load();
     } catch (e) {
       onError(e);
     }
+    // the topic exists now, even if assigning failed: show it and refresh the groups
+    onChanged();
+    await load();
   };
 
   return (
@@ -55,7 +62,8 @@ export function ClusterPanel({ api, onError, onChanged }: Props) {
       <h3>{S.clusters.title}</h3>
       <p className="note">{S.clusters.intro}</p>
       {report && (
-        <p className="note" aria-label={S.clusters.reportTitle}>
+        <p className="note">
+          <strong>{S.clusters.reportTitle}:</strong>{" "}
           {report.labelled === 0 ? S.clusters.reportEmpty : S.clusters.report(report.labelled, report.predicted, pct(report.accuracy), pct(report.coverage))}
         </p>
       )}

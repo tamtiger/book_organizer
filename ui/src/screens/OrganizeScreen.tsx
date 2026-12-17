@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "../api";
 import { baseName } from "../format";
 import { S } from "../strings";
@@ -56,9 +56,12 @@ export function OrganizeScreen({ api, onError }: Props) {
     }
   }, [api, onError]);
 
+  const seq = useRef(0); // only the newest list request may update the screen
   const reload = useCallback(async () => {
+    const mine = ++seq.current;
     try {
       const p = await api.suggestions(filter(0, PAGE));
+      if (mine !== seq.current) return;
       setItems(p.items);
       setTotal(p.total);
       setCounts(p.counts);
@@ -66,7 +69,7 @@ export function OrganizeScreen({ api, onError }: Props) {
       setNewCount(p.newCount);
       setLoaded(true);
     } catch (e) {
-      onError(e);
+      if (mine === seq.current) onError(e);
     }
   }, [api, filter, onError]);
 
@@ -78,8 +81,10 @@ export function OrganizeScreen({ api, onError }: Props) {
   }, [reload]);
 
   const more = async () => {
+    const mine = seq.current;
     try {
       const p = await api.suggestions(filter(items.length, PAGE));
+      if (mine !== seq.current) return; // the filter changed meanwhile
       setItems((cur) => [...cur, ...p.items]);
     } catch (e) {
       onError(e);
@@ -120,8 +125,8 @@ export function OrganizeScreen({ api, onError }: Props) {
       setSelected(new Map(all.map((s) => [s.fileId, s.topicId])));
     });
 
-  const done = async (n: number, rules: number) => {
-    setNote(S.organize.assignedNote(n, rules));
+  const done = async (n: number, rules: number, note = S.organize.assignedNote(n, rules)) => {
+    setNote(note);
     setSelected(new Map());
     await Promise.all([reload(), loadTopics()]);
   };
@@ -147,11 +152,19 @@ export function OrganizeScreen({ api, onError }: Props) {
 
   const acceptHigh = () =>
     guard(async () => {
-      const all = await fetchAll((o, l) => ({ level: "high", onlyScans, offset: o, limit: l }));
+      // the same filter as the list (topic, scans, new books), only the level is forced
+      const all = await fetchAll((o, l) => ({ ...filter(o, l), level: "high" }));
       const byTopic = new Map<number, number[]>();
       for (const s of all) if (s.topicId !== null) byTopic.set(s.topicId, [...(byTopic.get(s.topicId) ?? []), s.fileId]);
       let n = 0;
-      for (const [t, ids] of byTopic) n += (await api.assign({ fileIds: ids, topicId: t })).assigned;
+      try {
+        for (const [t, ids] of byTopic) n += (await api.assign({ fileIds: ids, topicId: t })).assigned;
+      } catch (e) {
+        // some topics are already assigned: show the real state and say how far it got
+        onError(e);
+        await done(n, 0, S.organize.acceptPartial(n));
+        return;
+      }
       await done(n, 0);
     });
 
@@ -259,7 +272,7 @@ export function OrganizeScreen({ api, onError }: Props) {
           </div>
         </aside>
         <div className="organize-main">
-          <div className="filters" role="group" aria-label="Lọc theo mức">
+          <div className="filters" role="group" aria-label={S.organize.levelFilter}>
             {LEVELS.map((l) => (
               <button key={l} aria-pressed={level === l} onClick={() => setLevel(l)}>
                 {S.organize.levels[l]} ({tabCount(l)})
@@ -307,7 +320,7 @@ export function OrganizeScreen({ api, onError }: Props) {
                     <code>{s.path}</code>
                     {s.isScan &&
                       (thumbs[s.fileId] ? (
-                        <img alt={`Bìa ${baseName(s.path)}`} src={thumbs[s.fileId] ?? ""} />
+                        <img alt={S.organize.coverAlt(baseName(s.path))} src={thumbs[s.fileId] ?? ""} />
                       ) : thumbs[s.fileId] === null ? (
                         <span className="note">{S.organize.coverFail}</span>
                       ) : (

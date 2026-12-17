@@ -1,8 +1,12 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Api } from "../api";
+import { Modal } from "../Modal";
 import { baseName, formatBytes } from "../format";
 import { S } from "../strings";
 import type { ApplyResultDto, MoveItemDto, MovePlanDto } from "../types";
+import { CancelBatch } from "./CancelBatch";
+
+const ROWS = 200;
 
 interface Props {
   api: Api;
@@ -20,6 +24,19 @@ export function MovePanel({ api, items, selectedCount, onError, onMoved }: Props
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ApplyResultDto | null>(null);
   const [undoNote, setUndoNote] = useState<string | null>(null);
+  const [undoing, setUndoing] = useState(false);
+  const [undone, setUndone] = useState(false);
+  const [rows, setRows] = useState(ROWS);
+
+  // A plan belongs to the exact files it was made for: a different selection makes it stale.
+  const itemsKey = JSON.stringify(items);
+  const seq = useRef(0); // a preview still in flight when the selection or folder changes is dropped
+  useEffect(() => {
+    seq.current++;
+    setPlan(null);
+    setConfirming(false);
+    setRows(ROWS);
+  }, [itemsKey]);
 
   // The saved folder is loaded lazily the first time the panel needs it.
   const destRoot = async (): Promise<string> => {
@@ -34,6 +51,7 @@ export function MovePanel({ api, items, selectedCount, onError, onMoved }: Props
       const d = await api.pickFolder();
       if (!d) return;
       setDest(d);
+      seq.current++;
       setPlan(null);
       const s = await api.settings();
       await api.saveSettings({ ...s, destRoot: d });
@@ -45,13 +63,17 @@ export function MovePanel({ api, items, selectedCount, onError, onMoved }: Props
   const preview = async () => {
     setResult(null);
     setUndoNote(null);
+    setUndone(false);
+    setRows(ROWS);
+    const mine = ++seq.current;
     try {
       const d = await destRoot();
       if (!d) {
         onError({ code: "bad_dest", message: S.organize.noDest });
         return;
       }
-      setPlan(await api.previewMove(d, items));
+      const p = await api.previewMove(d, items);
+      if (mine === seq.current) setPlan(p);
     } catch (e) {
       onError(e);
     }
@@ -73,12 +95,17 @@ export function MovePanel({ api, items, selectedCount, onError, onMoved }: Props
   };
 
   const undo = async (id: number) => {
+    if (undoing) return;
+    setUndoing(true);
     try {
       const r = await api.undo(id);
       setUndoNote(S.organize.undone(r.restored, r.skipped));
+      setUndone(true);
       onMoved();
     } catch (e) {
       onError(e);
+    } finally {
+      setUndoing(false);
     }
   };
 
@@ -92,7 +119,8 @@ export function MovePanel({ api, items, selectedCount, onError, onMoved }: Props
         <code>{dest || S.organize.noDest}</code>
         <button onClick={pick}>{S.organize.pick}</button>
       </div>
-      <p className="note">{S.organize.previewFor(selectedCount)}</p>
+      <p className="note">{S.organize.previewFor(items.length)}</p>
+      {selectedCount > items.length && <p className="warn">{S.organize.unassignedSkipped(selectedCount - items.length)}</p>}
       <button disabled={items.length === 0 || busy} onClick={preview}>
         {S.organize.preview}
       </button>
@@ -112,7 +140,7 @@ export function MovePanel({ api, items, selectedCount, onError, onMoved }: Props
                 </tr>
               </thead>
               <tbody>
-                {planned.slice(0, 200).map((o) => (
+                {planned.slice(0, rows).map((o) => (
                   <tr key={o.fileId}>
                     <td title={o.from}>{baseName(o.from)}</td>
                     <td>
@@ -123,6 +151,12 @@ export function MovePanel({ api, items, selectedCount, onError, onMoved }: Props
                 ))}
               </tbody>
             </table>
+          )}
+          {planned.length > rows && (
+            <p className="note">
+              {S.organize.rowsShown(rows, planned.length)}{" "}
+              <button onClick={() => setRows((n) => n + ROWS)}>{S.organize.moreRows}</button>
+            </p>
           )}
           {blocked.length > 0 && (
             <ul className="blocked">
@@ -138,27 +172,37 @@ export function MovePanel({ api, items, selectedCount, onError, onMoved }: Props
           </button>
         </div>
       )}
-      {busy && <p className="note">{S.organize.moving}</p>}
+      {busy && (
+        <p className="note">
+          {S.organize.moving} <CancelBatch api={api} onError={onError} />
+        </p>
+      )}
       {result && (
         <div>
           <p className="positive">{S.organize.result(result.done, result.skipped, result.failed, result.blocked)}</p>
-          <button onClick={() => undo(result.batchId)}>{S.organize.undo}</button>
+          {result.cancelled && <p className="warn">{S.batch.cancelledNote}</p>}
+          {!undone && (
+            <button disabled={undoing} onClick={() => undo(result.batchId)}>
+              {S.organize.undo}
+            </button>
+          )}
+          {undoing && <CancelBatch api={api} onError={onError} />}
         </div>
       )}
       {undoNote && <p className="positive">{undoNote}</p>}
       {confirming && plan && (
-        <div className="modal" role="dialog" aria-modal="true" aria-label={S.organize.confirmTitle}>
-          <div className="modal-box">
-            <h3>{S.organize.confirmTitle}</h3>
-            <p>{S.organize.confirmText(plan.plannedCount)}</p>
-            <div className="row">
-              <button onClick={() => setConfirming(false)}>{S.organize.cancel}</button>
-              <button className="primary" onClick={apply}>
-                {S.organize.confirm}
-              </button>
-            </div>
+        <Modal label={S.organize.confirmTitle} onClose={() => setConfirming(false)}>
+          <h3>{S.organize.confirmTitle}</h3>
+          <p>{S.organize.confirmText(plan.plannedCount)}</p>
+          <div className="row">
+            <button data-autofocus onClick={() => setConfirming(false)}>
+              {S.organize.cancel}
+            </button>
+            <button className="primary" onClick={apply}>
+              {S.organize.confirm}
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
     </section>
   );

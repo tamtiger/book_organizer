@@ -2,7 +2,65 @@
 // looked at without the Tauri shell. It is never used inside the desktop app.
 
 import type { Api, ScanHandlers } from "./api";
-import type { BatchDto, GroupDto, PlanDto, SelectionDto, SettingsDto, RulesetDto, SimilarGroupDto, SuggestionDto, TopicDto } from "./types";
+import type {
+  BatchDto,
+  ErrorDto,
+  GroupDto,
+  MoveOpDto,
+  PlanDto,
+  RenameRowDto,
+  RenameRule,
+  RulesetDto,
+  SelectionDto,
+  SettingsDto,
+  SimilarGroupDto,
+  SuggestionDto,
+  SuggestionFilterDto,
+  TopicDto,
+} from "./types";
+
+const fail = (code: string, message: string): Promise<never> => Promise.reject({ code, message } satisfies ErrorDto);
+const baseOf = (p: string) => p.slice(p.lastIndexOf("\\") + 1);
+const dirOf = (p: string) => p.slice(0, p.lastIndexOf("\\"));
+const stemOf = (n: string) => (n.includes(".") ? n.slice(0, n.lastIndexOf(".")) : n);
+const extOf = (n: string) => (n.includes(".") ? n.slice(n.lastIndexOf(".") + 1) : "");
+const ABSOLUTE = /^[A-Za-z]:[\\/]/;
+
+/** Mirrors `rename.rs`: the rules are checked first, then applied to the file stem in order. */
+function ruleError(rules: RenameRule[]): string | null {
+  if (rules.length === 0) return "Cần ít nhất một quy tắc.";
+  for (const [i, r] of rules.entries()) {
+    const at = (m: string) => `Quy tắc ${i + 1}: ${m}`;
+    if (r.type === "find_replace") {
+      if (r.find === "") return at("Ô “Tìm” không được để trống.");
+      if (r.regex) {
+        try {
+          new RegExp(r.find);
+        } catch {
+          return at("Biểu thức chính quy không hợp lệ.");
+        }
+      }
+    } else if (r.type === "numbering") {
+      if (r.step === 0 || r.step > 1_000_000 || r.start > 1_000_000_000 || r.width > 12) return at("Đánh số: bước từ 1 đến 1.000.000, độ rộng tối đa 12, bắt đầu tối đa 1.000.000.000.");
+    } else if (r.type === "template") {
+      const unknown = [...r.pattern.matchAll(/\{(\w*)\}/g)].find((m) => !["title", "author", "year", "isbn", "topic", "name"].includes(m[1] as string));
+      if (unknown) return at(`Trường {${unknown[1]}} không tồn tại.`);
+    }
+  }
+  return null;
+}
+
+function checkSettings(s: SettingsDto): string | null {
+  if (!(s.nameThreshold >= 0.5 && s.nameThreshold <= 1)) return "Ngưỡng giống tên phải từ 0,5 đến 1.";
+  if (!(s.sizePct >= 0 && s.sizePct <= 50)) return "Ngưỡng chênh dung lượng phải từ 0 đến 50%.";
+  if (!(Number.isInteger(s.maxBlock) && s.maxBlock >= 10 && s.maxBlock <= 5000)) return "Giới hạn khối phải từ 10 đến 5000.";
+  const ok = (v: number) => v > 0 && v <= 1;
+  if (!(ok(s.thresholdHigh) && ok(s.thresholdLow) && s.thresholdLow <= s.thresholdHigh)) return "Ngưỡng tin cậy phải trong khoảng (0; 1] và ngưỡng thấp không lớn hơn ngưỡng cao.";
+  if (s.watchMinutes !== 0 && !(Number.isInteger(s.watchMinutes) && s.watchMinutes >= 5 && s.watchMinutes <= 1440)) return "Chu kỳ theo dõi phải là 0 (tắt) hoặc từ 5 đến 1440 phút.";
+  if (s.destRoot.trim() !== "" && !ABSOLUTE.test(s.destRoot.trim())) return "Thư mục đích phải là đường dẫn đầy đủ (ví dụ D:\\Sách).";
+  return null;
+}
+
 
 const MB = 1024 * 1024;
 
@@ -67,6 +125,8 @@ export function createMockApi(): Api {
   let similar = sampleSimilar();
   let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0 };
   const batches: BatchDto[] = [];
+  /** What each batch moved, so undo can put it back (delete batches have nothing to restore). */
+  const moved = new Map<number, { id: number; from: string; to: string }[]>();
   let topics: TopicDto[] = [];
   let rulesets: RulesetDto[] = [];
   let nextTopic = 1;
@@ -89,17 +149,155 @@ export function createMockApi(): Api {
     assigned: false,
     reasons: level === "low" ? [] : [{ signal: "title", text: `tiêu đề chứa “${topic}”` }],
   }));
-  let handlers: ScanHandlers | null = null;
+  const handlers = new Set<ScanHandlers>();
   let timer: number | undefined;
+  let batchRunning = false;
+
+  const emit = (f: (h: ScanHandlers) => void) => [...handlers].forEach(f);
+  const nextBatch = (kind: BatchDto["kind"], total: number, done: number, ops: { id: number; from: string; to: string }[] = []) => {
+    const id = batches.length + 1;
+    batches.unshift({ id, createdAtSecs: Math.floor(Date.now() / 1000), status: "done", kind, total, counts: { done } });
+    moved.set(id, ops);
+    return id;
+  };
+
+  /** Same order as the backend: scans, query, new, (topic counts), topic, (level counts), level. */
+  const page = (f: SuggestionFilterDto, maxLimit = 500) => {
+    const q = (f.query ?? "").trim().toLowerCase();
+    const limit = f.limit ? Math.min(f.limit, maxLimit) : 100;
+    const counts = { high: 0, medium: 0, low: 0, assigned: 0 };
+    const topicCounts: Record<string, number> = {};
+    let newCount = 0;
+    let total = 0;
+    const items: SuggestionDto[] = [];
+    for (const x of files) {
+      if (f.onlyScans && !x.isScan) continue;
+      if (q && !x.path.toLowerCase().includes(q)) continue;
+      if (x.isNew) newCount++;
+      if (f.onlyNew && !x.isNew) continue;
+      if (x.topicId !== null) topicCounts[x.topicId] = (topicCounts[x.topicId] ?? 0) + 1;
+      if (f.topicId != null && x.topicId !== f.topicId) continue;
+      counts[x.level]++;
+      if (f.level && f.level !== x.level) continue;
+      if (total >= (f.offset ?? 0) && items.length < limit) items.push(x);
+      total++;
+    }
+    return { total, counts, topicCounts, newCount, items };
+  };
+
+  const cleanName = (name: string) => {
+    const n = name.trim();
+    return n === "" || [...n].length > 80 ? null : n;
+  };
+  const badTopic = () => fail("bad_topic", "Tên chủ đề không được để trống và tối đa 80 ký tự.");
+  const unique = (name: string, parentId: number | null, except: number | null) =>
+    topics.some((t) => t.parentId === parentId && t.id !== except && t.name.toLowerCase() === name.toLowerCase());
+  const topicPath = (id: number): string => {
+    const t = topics.find((x) => x.id === id);
+    return t ? (t.parentId === null ? t.name : `${topicPath(t.parentId)}\\${t.name}`) : "";
+  };
+
+  /** Rules over the selected files, in path order (numbering follows it). */
+  function renameRows(ids: number[], rules: RenameRule[]): Promise<RenameRowDto[]> {
+    const bad = ruleError(rules);
+    if (bad) return fail("bad_rule", bad);
+    const picked = files.filter((f) => ids.includes(f.fileId)).sort((a, b) => a.path.toLowerCase().localeCompare(b.path.toLowerCase()));
+    const seen = new Set<string>();
+    const rows = picked.map((f, index): RenameRowDto => {
+      const old = baseOf(f.path);
+      const ext = extOf(old);
+      let stem = stemOf(old);
+      const missing: string[] = [];
+      for (const r of rules) {
+        if (r.type === "cleanup") {
+          if (r.underscores_to_spaces) stem = stem.replace(/_/g, " ");
+          if (r.strip_copy_markers) stem = stem.replace(/\s*\(\d+\)$/, "").replace(/\s*-\s*Copy$/i, "").replace(/^Copy of\s+/i, "");
+          if (r.strip_brackets) stem = stem.replace(/\[[^\]]*\]/g, "");
+          if (r.collapse_spaces) stem = stem.replace(/\s+/g, " ");
+          if (r.trim) stem = stem.trim().replace(/\.+$/, "");
+        } else if (r.type === "case") {
+          stem = r.mode === "lower" ? stem.toLowerCase() : r.mode === "upper" ? stem.toUpperCase() : r.mode === "sentence" ? stem.charAt(0).toUpperCase() + stem.slice(1).toLowerCase() : stem.toLowerCase().replace(/(^|\s)(\S)/g, (_m, a: string, b: string) => a + b.toUpperCase());
+        } else if (r.type === "find_replace") {
+          stem = stem.replace(r.regex ? new RegExp(r.find, r.case_sensitive ? "g" : "gi") : new RegExp(r.find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), r.case_sensitive ? "g" : "gi"), r.replace);
+        } else if (r.type === "template") {
+          const facts: Record<string, string | null> = { title: f.title, author: f.author, year: f.year === null ? null : String(f.year), isbn: null, topic: f.topicId === null ? null : (topics.find((t) => t.id === f.topicId)?.name ?? null), name: stemOf(old) };
+          const fill = (text: string, optional: boolean): string | null => {
+            let ok = true;
+            const out = text.replace(/\{(\w+)\}/g, (_m, k: string) => {
+              const v = facts[k];
+              if (v === null || v === undefined || v === "") {
+                ok = false;
+                if (!optional) missing.push(k);
+                return "";
+              }
+              return v;
+            });
+            return ok ? out : null;
+          };
+          stem = r.pattern.replace(/\[([^\]]*)\]/g, (_m, inner: string) => fill(inner, true) ?? "").replace(/\{(\w+)\}|[^[\]]+/g, (m) => (m.startsWith("{") ? (fill(m, false) ?? "") : m));
+        } else {
+          const n = String(r.start + index * r.step).padStart(r.width, "0");
+          stem = r.position === "prefix" ? `${n}${r.separator}${stem}` : `${stem}${r.separator}${n}`;
+        }
+      }
+      const row: RenameRowDto = { fileId: f.fileId, path: f.path, oldName: old, newName: old, status: "unchanged", reason: null, suffixed: false };
+      if (missing.length > 0) return { ...row, status: "missing_data", reason: [...new Set(missing)].join(", ") };
+      let name = ext ? `${stem}.${ext}` : stem;
+      if (name === old) return row;
+      if (/[<>:"/\\|?*]/.test(name) || stem.trim() === "") return { ...row, status: "blocked", reason: "bad_name" };
+      if (dirOf(f.path).length + 1 + name.length > 259) return { ...row, status: "blocked", reason: "path_too_long" };
+      let suffixed = false;
+      for (let n = 2; seen.has(`${dirOf(f.path)}\\${name}`.toLowerCase()); n++) {
+        name = `${stem} (${n})${ext ? `.${ext}` : ""}`;
+        suffixed = true;
+      }
+      seen.add(`${dirOf(f.path)}\\${name}`.toLowerCase());
+      return { ...row, newName: name, status: "changed", suffixed };
+    });
+    return Promise.resolve(rows);
+  }
+  const renamePlan = (rows: RenameRowDto[]) => ({
+    rows,
+    changedCount: rows.filter((r) => r.status === "changed").length,
+    unchangedCount: rows.filter((r) => r.status === "unchanged").length,
+    missingCount: rows.filter((r) => r.status === "missing_data").length,
+    blockedCount: rows.filter((r) => r.status === "blocked").length,
+    suffixedCount: rows.filter((r) => r.suffixed).length,
+  });
+
+  const movePlan = (destRoot: string, items: { fileId: number; topicId: number }[]): Promise<{ ops: MoveOpDto[]; plannedCount: number; blockedCount: number; renamedCount: number; crossVolumeCount: number; totalBytes: number }> => {
+    if (!ABSOLUTE.test(destRoot.trim())) return fail("bad_dest", "Thư mục đích phải là đường dẫn đầy đủ (ví dụ D:\\Sách).");
+    if (items.some((i) => !topics.some((t) => t.id === i.topicId))) return fail("unknown_topic", "Chủ đề không tồn tại.");
+    const ops = items.map((i): MoveOpDto => {
+      const f = files.find((x) => x.fileId === i.fileId);
+      if (!f) return { fileId: i.fileId, from: "", to: "", size: 0, renamed: false, crossVolume: false, status: "blocked", reason: "unknown_file" };
+      const to = `${destRoot.trim().replace(/[\\/]+$/, "")}\\${topicPath(i.topicId)}\\${baseOf(f.path)}`;
+      const same = to.toLowerCase() === f.path.toLowerCase();
+      return { fileId: i.fileId, from: f.path, to, size: 1024, renamed: false, crossVolume: false, status: same ? "blocked" : "planned", reason: same ? "same_location" : null };
+    });
+    const planned = ops.filter((o) => o.status === "planned");
+    return Promise.resolve({ ops, plannedCount: planned.length, blockedCount: ops.length - planned.length, renamedCount: 0, crossVolumeCount: 0, totalBytes: planned.reduce((n, o) => n + o.size, 0) });
+  };
+  const runMoves = (kind: BatchDto["kind"], moves: { id: number; from: string; to: string }[], total: number) => {
+    for (const m of moves) {
+      const f = files.find((x) => x.fileId === m.id);
+      if (f) f.path = m.to;
+    }
+    const id = nextBatch(kind, total, moves.length, moves);
+    return { batchId: id, done: moves.length, skipped: total - moves.length, failed: 0, blocked: 0, cancelled: false };
+  };
+
   return {
     async scanStart() {
+      if (timer !== undefined) return fail("scan_running", "Đang quét: hãy đợi quét xong hoặc hủy.");
       let seen = 0;
       timer = window.setInterval(() => {
         seen += 250;
-        handlers?.onProgress({ phase: seen < 1000 ? "scanning" : "hashing", filesSeen: seen, filesHashed: Math.max(0, seen - 1000), errors: 0 });
+        emit((h) => h.onProgress({ phase: seen < 1000 ? "scanning" : "hashing", filesSeen: seen, filesHashed: Math.max(0, seen - 1000), errors: 0 }));
         if (seen >= 1500) {
           window.clearInterval(timer);
-          handlers?.onFinished({ status: "completed", filesSeen: seen, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 12, fullHashed: 5, metadataRead: 0, scanPdfs: 0 });
+          timer = undefined;
+          emit((h) => h.onFinished({ status: "completed", filesSeen: seen, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 12, fullHashed: 5, metadataRead: 0, scanPdfs: 0 }));
         }
       }, 300);
     },
@@ -107,13 +305,16 @@ export function createMockApi(): Api {
       if (timer === undefined) return false;
       window.clearInterval(timer);
       timer = undefined;
-      handlers?.onFinished({ status: "cancelled", filesSeen: 0, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0, metadataRead: 0, scanPdfs: 0 });
+      emit((h) => h.onFinished({ status: "cancelled", filesSeen: 0, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0, metadataRead: 0, scanPdfs: 0 }));
       return true;
     },
+    async batchCancel() {
+      return batchRunning; // the mock batches finish at once
+    },
     async onScan(h) {
-      handlers = h;
+      handlers.add(h);
       return () => {
-        handlers = null;
+        handlers.delete(h); // only this listener: another one (StrictMode mounts twice) stays
       };
     },
     async groups() {
@@ -131,8 +332,7 @@ export function createMockApi(): Api {
     },
     async apply(sels) {
       const n = sels.reduce((c, s) => c + s.deleteIds.length, 0);
-      const id = batches.length + 1;
-      batches.unshift({ id, createdAtSecs: Math.floor(Date.now() / 1000), status: "done", kind: "delete", total: n, counts: { done: n } });
+      const id = nextBatch("delete", n, n);
       return { batchId: id, done: n, skipped: 0, failed: 0, blocked: 0, cancelled: false };
     },
     async history() {
@@ -140,6 +340,11 @@ export function createMockApi(): Api {
     },
     async undo(batchId) {
       const b = batches.find((x) => x.id === batchId);
+      const back = moved.get(batchId) ?? [];
+      for (const m of back) {
+        const f = files.find((x) => x.fileId === m.id);
+        if (f) f.path = m.from;
+      }
       if (b) {
         b.status = "undone";
         b.counts = { undone: b.total };
@@ -149,10 +354,15 @@ export function createMockApi(): Api {
     async pickSaveFile(name) {
       return `E:\\${name}`;
     },
-    async exportCsv() {
-      return { rows: 0 };
+    async exportCsv(kind, dest, filter) {
+      if (kind !== "books" && kind !== "duplicates") return fail("bad_export", "Loại xuất không hợp lệ (books hoặc duplicates).");
+      if (!ABSOLUTE.test(dest) || !dest.toLowerCase().endsWith(".csv")) return fail("bad_export", "File xuất phải có đuôi .csv và là đường dẫn đầy đủ.");
+      if (kind === "duplicates") return { rows: groups.reduce((n, g) => n + g.members.length, 0) };
+      return { rows: page({ ...(filter ?? {}), offset: 0, limit: Number.MAX_SAFE_INTEGER }, Number.MAX_SAFE_INTEGER).total };
     },
-    async markNewReviewed() {},
+    async markNewReviewed() {
+      for (const f of files) f.isNew = false;
+    },
     async pickFolder() {
       return "D:\\Sach";
     },
@@ -166,8 +376,10 @@ export function createMockApi(): Api {
       return settings;
     },
     async saveSettings(s) {
-      settings = s;
-      return s;
+      const bad = checkSettings(s);
+      if (bad) return fail("bad_settings", bad);
+      settings = { ...s };
+      return settings;
     },
     async reveal() {},
     async topics() {
@@ -180,70 +392,74 @@ export function createMockApi(): Api {
       return topics;
     },
     async addTopic(name, parentId) {
-      const t = { id: nextTopic++, name, parentId, keywords: [], position: topics.length };
+      const n = cleanName(name);
+      if (n === null) return badTopic();
+      if (parentId !== null && !topics.some((t) => t.id === parentId)) return fail("unknown_topic", "Chủ đề không tồn tại.");
+      if (unique(n, parentId, null)) return fail("topic_exists", "Đã có chủ đề cùng tên ở cấp này.");
+      const t = { id: nextTopic++, name: n, parentId, keywords: [], position: topics.length };
       topics = [...topics, t];
       return t;
     },
     async renameTopic(id, name) {
-      topics = topics.map((t) => (t.id === id ? { ...t, name } : t));
+      const t = topics.find((x) => x.id === id);
+      if (!t) return fail("unknown_topic", "Chủ đề không tồn tại.");
+      const n = cleanName(name);
+      if (n === null) return badTopic();
+      if (unique(n, t.parentId, id)) return fail("topic_exists", "Đã có chủ đề cùng tên ở cấp này.");
+      topics = topics.map((x) => (x.id === id ? { ...x, name: n } : x));
     },
     async deleteTopic(id) {
-      topics = topics.filter((t) => t.id !== id);
+      if (!topics.some((t) => t.id === id)) return fail("unknown_topic", "Chủ đề không tồn tại.");
+      const gone = new Set([id]);
+      for (let grew = true; grew; ) {
+        grew = false;
+        for (const t of topics) if (t.parentId !== null && gone.has(t.parentId) && !gone.has(t.id)) (gone.add(t.id), (grew = true));
+      }
+      topics = topics.filter((t) => !gone.has(t.id));
+      for (const f of files) if (f.topicId !== null && gone.has(f.topicId)) Object.assign(f, { topicId: null, assigned: false, level: "low", confidence: 0 });
     },
     async assign(r) {
+      if (r.topicId !== null && !topics.some((t) => t.id === r.topicId)) return fail("unknown_topic", "Chủ đề không tồn tại.");
+      if (r.fileIds.some((id) => !files.some((f) => f.fileId === id))) return fail("unknown_file", "File không còn trong danh sách đã quét.");
       for (const f of files) {
         if (r.fileIds.includes(f.fileId)) Object.assign(f, r.topicId === null ? { topicId: null, assigned: false, level: "low", confidence: 0 } : { topicId: r.topicId, assigned: true, level: "assigned", confidence: 1 });
       }
       return { assigned: r.fileIds.length, rulesAdded: 0 };
     },
     async assignFolder(fileId, topicId) {
-      return this.assign({ fileIds: [fileId], topicId });
+      const f = files.find((x) => x.fileId === fileId);
+      if (!f) return fail("unknown_file", "File không còn trong danh sách đã quét.");
+      return this.assign({ fileIds: files.filter((x) => dirOf(x.path) === dirOf(f.path)).map((x) => x.fileId), topicId });
     },
     async suggestions(f) {
-      const limit = f.limit ?? 100;
-      const base = files.filter((x) => (!f.onlyScans || x.isScan) && (f.topicId == null || x.topicId === f.topicId));
-      const shown = base.filter((x) => !f.level || x.level === f.level);
-      const count = (l: string) => base.filter((x) => x.level === l).length;
-      const topicCounts: Record<string, number> = {};
-      for (const x of files) if (x.topicId !== null) topicCounts[x.topicId] = (topicCounts[x.topicId] ?? 0) + 1;
-      return {
-        total: shown.length,
-        counts: { high: count("high"), medium: count("medium"), low: count("low"), assigned: count("assigned") },
-        topicCounts,
-        newCount: 0,
-        items: shown.slice(f.offset ?? 0, (f.offset ?? 0) + limit),
-      };
+      return page(f);
     },
-    async thumbnail() {
+    async thumbnail(id) {
+      if (!files.some((f) => f.fileId === id)) return fail("unknown_file", "File không còn trong danh sách đã quét.");
       return "data:image/png;base64,iVBORw0KGgo=";
     },
     async previewMove(destRoot, items) {
-      const ops = items.map((i) => {
-        const f = files.find((x) => x.fileId === i.fileId);
-        const name = f ? f.path.slice(f.path.lastIndexOf("\\") + 1) : "";
-        return { fileId: i.fileId, from: f?.path ?? "", to: `${destRoot}\\${topics.find((t) => t.id === i.topicId)?.name ?? ""}\\${name}`, size: 1024, renamed: false, crossVolume: false, status: "planned" as const, reason: null };
-      });
-      return { ops, plannedCount: ops.length, blockedCount: 0, renamedCount: 0, crossVolumeCount: 0, totalBytes: ops.length * 1024 };
+      return movePlan(destRoot, items);
     },
     async renamePreview(r) {
-      const rows = r.fileIds.map((id) => {
-        const f = files.find((x) => x.fileId === id);
-        const old = f ? f.path.slice(f.path.lastIndexOf("\\") + 1) : "";
-        return { fileId: id, path: f?.path ?? "", oldName: old, newName: old.toUpperCase(), status: "changed" as const, reason: null, suffixed: false };
-      });
-      return { rows, changedCount: rows.length, unchangedCount: 0, missingCount: 0, blockedCount: 0, suffixedCount: 0 };
+      return renamePlan(await renameRows(r.fileIds, r.rules));
     },
     async applyRename(r) {
-      const id = batches.length + 1;
-      batches.unshift({ id, createdAtSecs: Math.floor(Date.now() / 1000), status: "done", kind: "move", total: r.fileIds.length, counts: { done: r.fileIds.length } });
-      return { batchId: id, done: r.fileIds.length, skipped: 0, failed: 0, blocked: 0, cancelled: false };
+      const rows = await renameRows(r.fileIds, r.rules);
+      const todo = rows.filter((x) => x.status === "changed" && !(r.excludeIds ?? []).includes(x.fileId));
+      return runMoves("move", todo.map((x) => ({ id: x.fileId, from: x.path, to: `${dirOf(x.path)}\\${x.newName}` })), todo.length);
     },
     async rulesets() {
       return rulesets;
     },
     async saveRuleset(name, rules) {
-      const s = { id: rulesets.length + 1, name, rules };
-      rulesets = [...rulesets, s];
+      const n = name.trim();
+      if (n === "" || [...n].length > 80) return fail("bad_ruleset_name", "Tên bộ quy tắc không được để trống và tối đa 80 ký tự.");
+      const bad = ruleError(rules);
+      if (bad) return fail("bad_rule", bad);
+      const old = rulesets.find((x) => x.name.toLowerCase() === n.toLowerCase());
+      const s = { id: old?.id ?? Math.max(0, ...rulesets.map((x) => x.id)) + 1, name: n, rules };
+      rulesets = old ? rulesets.map((x) => (x === old ? s : x)) : [...rulesets, s];
       return s;
     },
     async deleteRuleset(id) {
@@ -255,10 +471,10 @@ export function createMockApi(): Api {
     async classificationReport() {
       return { labelled: 0, topicsWithExamples: 0, predicted: 0, correct: 0, accuracy: null, coverage: null, byLevel: {} };
     },
-    async applyMove(_destRoot, items) {
-      const id = batches.length + 1;
-      batches.unshift({ id, createdAtSecs: Math.floor(Date.now() / 1000), status: "done", kind: "move", total: items.length, counts: { done: items.length } });
-      return { batchId: id, done: items.length, skipped: 0, failed: 0, blocked: 0, cancelled: false };
+    async applyMove(destRoot, items) {
+      const plan = await movePlan(destRoot, items);
+      const todo = plan.ops.filter((o) => o.status === "planned");
+      return { ...runMoves("move", todo.map((o) => ({ id: o.fileId, from: o.from, to: o.to })), todo.length), blocked: plan.blockedCount };
     },
   };
 }

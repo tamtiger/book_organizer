@@ -10,7 +10,7 @@ import { RenameScreen } from "./screens/RenameScreen";
 import { ScanScreen } from "./screens/ScanScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { SimilarScreen } from "./screens/SimilarScreen";
-import { defaultSelection, toggle, type Selection } from "./selection";
+import { mergeSelection, toggle, type Selection } from "./selection";
 import { S } from "./strings";
 import type { GroupDto } from "./types";
 
@@ -31,7 +31,8 @@ export function App({ api }: { api: Api }) {
     try {
       const gs = await api.groups();
       setGroups(gs);
-      setSelection(defaultSelection(gs));
+      // a scan that finished without the user doing anything (the folder watcher) keeps their marks
+      setSelection((prev) => mergeSelection(prev, gs));
       setNeedsRescan(false);
     } catch (e) {
       fail(e);
@@ -53,7 +54,7 @@ export function App({ api }: { api: Api }) {
     <div className="app">
       <header>
         <h1>{S.appName}</h1>
-        <nav aria-label="Màn hình">
+        <nav aria-label={S.nav.label}>
           {nav.map(([id, label]) => (
             <button key={id} aria-current={screen === id ? "page" : undefined} onClick={() => setScreen(id)}>
               {label}

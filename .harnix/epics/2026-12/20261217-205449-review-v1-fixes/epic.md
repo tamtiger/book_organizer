@@ -6,7 +6,7 @@ Sửa toàn bộ lỗi từ review v1 và refactor
 
 ## Next task
 
-- `20261217-205453-ui-fixes` — Sửa giao diện và test UI (`planning`)
+- `20261217-205454-refactor-docs` — Refactor cấu trúc và cập nhật tài liệu (`planning`)
 
 ## Members (5 tasks)
 
@@ -15,7 +15,7 @@ Sửa toàn bộ lỗi từ review v1 và refactor
 | 1 | `20261217-205450-core-data-safety` | Sửa an toàn dữ liệu trong core | `full` | `completed` |
 | 2 | `20261217-205451-tauri-runtime` | Sửa runtime Tauri và tiến trình quét | `full` | `completed` |
 | 3 | `20261217-205452-core-perf` | Tối ưu hiệu năng kho lớn | `full` | `completed` |
-| 4 | `20261217-205453-ui-fixes` | Sửa giao diện và test UI | `full` | `planning` |
+| 4 | `20261217-205453-ui-fixes` | Sửa giao diện và test UI | `full` | `completed` |
 | 5 | `20261217-205454-refactor-docs` | Refactor cấu trúc và cập nhật tài liệu | `full` | `planning` |
 
 ## Task Overview & Scope
@@ -40,9 +40,9 @@ Sửa toàn bộ lỗi từ review v1 và refactor
 
 ### 4. `20261217-205453-ui-fixes` — Sửa giao diện và test UI
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Sửa B2, M6, M8, m8-m12 ở ui/ và tools/, thêm test hồi quy và kiểm tra hợp đồng types.ts với DTO Rust.
-- **Tiêu chí nghiệm thu:** 1 tiêu chí
+- **Tiêu chí nghiệm thu:** 6 tiêu chí
 
 ### 5. `20261217-205454-refactor-docs` — Refactor cấu trúc và cập nhật tài liệu
 

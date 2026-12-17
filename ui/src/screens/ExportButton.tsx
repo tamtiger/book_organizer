@@ -16,7 +16,7 @@ export function ExportButton({ api, kind, filter = null, onError }: Props) {
   const run = async () => {
     setNote(null);
     try {
-      const dest = await api.pickSaveFile(S.exportCsv.defaultName[kind] ?? "xuat.csv");
+      const dest = await api.pickSaveFile(S.exportCsv.defaultName[kind] ?? S.exportCsv.fallbackName);
       if (!dest) return;
       const r = await api.exportCsv(kind, dest, filter, true);
       setNote(S.exportCsv.done(r.rows));

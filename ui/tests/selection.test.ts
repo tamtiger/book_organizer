@@ -5,6 +5,7 @@ import {
   defaultSelection,
   estimateReclaim,
   isMarked,
+  mergeSelection,
   markedCount,
   plannedBytes,
   toDtos,
@@ -93,5 +94,25 @@ describe("apply gating", () => {
 
   it("blocked operations never count toward reclaimed bytes", () => {
     expect(plannedBytes(plan(2, 5))).toBe(20);
+  });
+});
+
+describe("mergeSelection", () => {
+  it("keeps the marks of groups that are still there and defaults only the new ones", () => {
+    const g1 = group("g1", [1, 2, 3]);
+    const g2 = group("g2", [4, 5]);
+    const prev = { g1: [2], g2: [] as number[], gone: [9] };
+    const next = mergeSelection(prev, [g1, g2, group("g3", [7, 8])]);
+    expect(next).toEqual({ g1: [2], g2: [], g3: [8] });
+  });
+
+  it("falls back to the default for a group whose members changed under the old marks", () => {
+    const next = mergeSelection({ g1: [2, 3] }, [group("g1", [1, 2])]);
+    expect(next).toEqual({ g1: [2] });
+  });
+
+  it("never keeps marks that would leave no copy unmarked", () => {
+    const next = mergeSelection({ g1: [1, 2] }, [group("g1", [1, 2])]);
+    expect(next).toEqual({ g1: [2] });
   });
 });

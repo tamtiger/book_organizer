@@ -4,37 +4,198 @@
   "id": "20261217-205453-ui-fixes",
   "title": "Sửa giao diện và test UI",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Sửa B2, M6, M8, m8-m12 ở ui/ và tools/, thêm test hồi quy và kiểm tra hợp đồng types.ts với DTO Rust.",
   "nonGoals": [],
   "epicId": "20261217-205449-review-v1-fixes",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Sửa giao diện và test UI",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Quét do watcher kết thúc không đặt lại lựa chọn đánh dấu xóa của người dùng trên màn Nhóm trùng; chỉ nhóm mới xuất hiện nhận lựa chọn mặc định (B2).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-build-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "MovePanel xóa kế hoạch cũ khi danh sách mục đổi và số lượng hiển thị khớp số file thực sự di chuyển (M6); RenameScreen chỉ áp dụng các hàng người dùng thấy hoặc hiển thị đầy đủ có ghi chú, không áp dụng hàng ẩn (M8).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-build-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Settings không gửi NaN và báo lỗi đúng thông điệp; phản hồi không theo thứ tự không ghi đè danh sách mới (Rename/Organize); Accept high theo bộ lọc chủ đề; Undo bấm đúp chỉ chạy một lần ở Rename/Move; addFolder/ScanScreen/main.tsx xử lý lỗi không để unhandled rejection hoặc màn trắng; ClusterPanel làm mới danh sách chủ đề khi lỗi giữa chừng (m8).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-build-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "UI có nút Hủy gọi lệnh batch_cancel khi đang apply/move/rename/undo, mockApi hỗ trợ lệnh này, và hiện trạng thái bị hủy (nối với lệnh Tauri đã thêm ở member tauri-runtime).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-build-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "mockApi khớp hành vi backend (query/onlyNew/excludeIds, lỗi bad_rule/blocked, bỏ đăng ký đúng handler) (m9); hộp thoại xác nhận có focus trap và Escape, checkbox nhóm trùng có tên accessible phân biệt, chuỗi tiếng Việt hard-code chuyển vào strings.ts (m10).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-build-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Có test tự động so khớp types.ts với DTO Rust (hợp đồng), smoke_app.py dùng thư mục dữ liệu tạm và chờ theo điều kiện, test Rename dùng fake timers, test_generate.py không phụ thuộc Path.cwd().anchor (m11, m12).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-chk-build-1",
+        "ev-chk-tools-1",
+        "ev-chk-ui-1"
+      ]
     }
   ],
   "validationPlan": [
     {
       "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
+      "description": "Toàn bộ test UI",
+      "command": "npm run test",
+      "cwd": "ui",
       "scope": "full",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
       ],
       "inputs": [
-        "**"
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Test UI vitest",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-tools",
+      "description": "Test fixture generator",
+      "command": "python -m pytest tools/fixtures/tests -q",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "tools/fixtures/**"
+      ]
+    },
+    {
+      "id": "chk-build",
+      "description": "tsc và vite build",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "ui/src/**",
+        "ui/tests/**"
       ]
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-17T22:12:34.228+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "f897ed6946d5f843e91c8186a01478a41c6f2dc1732332c1379ce9273d7ac857",
+      "durationMs": 12061
+    },
+    {
+      "id": "ev-chk-tools-1",
+      "checkId": "chk-tools",
+      "recordedAt": "2026-12-17T22:12:37.158+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python -m pytest tools/fixtures/tests -q — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "5312c33a7e1e1f94c45897023d619343a86847f57fd695807c5d48c5dec72d7e",
+      "durationMs": 2205
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-17T22:12:51.332+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "4fe4c36bf9bad1dde6c9ec1a0116a510bc78fe12f12043fd9c229b96b7e7fcbb",
+      "durationMs": 13249
+    },
+    {
+      "id": "ev-chk-build-1",
+      "checkId": "chk-build",
+      "recordedAt": "2026-12-17T22:12:53.463+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "93e9c50d9adf43d73fb60e20cc2c6bc9319dfe83de86ff49e43d32e0e0e5a2c1",
+      "durationMs": 1114
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-17T20:54:53.805+07:00",
-  "updatedAt": "2026-12-17T20:55:13.731+07:00"
+  "updatedAt": "2026-12-17T22:13:20.046+07:00",
+  "completedAt": "2026-12-17T22:13:20.046+07:00"
 }

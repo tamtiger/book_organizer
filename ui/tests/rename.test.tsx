@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import type { Api } from "../src/api";
 import type { RenamePlanDto, RenameRow, SuggestionDto } from "./rename-types";
@@ -47,12 +47,24 @@ function plan(rows: RenameRow[]): RenamePlanDto {
   };
 }
 
+// The preview is debounced by 300 ms. `fake()` installs fake timers just before an edit that starts
+// the debounce, `debounce()` moves the clock past it and goes back to real timers (findBy and
+// waitFor need them), so the tests never sleep for the real 300 ms.
+const fake = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+const debounce = async () => {
+  await act(async () => void (await vi.advanceTimersByTimeAsync(300)));
+  vi.useRealTimers();
+};
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 async function open(over: Partial<Api> = {}, first = "D:\\Sach\\a_b.pdf") {
   const api = makeApi({
     suggestions: async () => ({ total: 3, counts: { high: 0, medium: 0, low: 3, assigned: 0 }, topicCounts: {}, newCount: 0, items: FILES }),
     ...over,
   });
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   render(<App api={api} />);
   await user.click(screen.getByRole("button", { name: "Đổi tên" }));
   await screen.findByText(first);
@@ -99,7 +111,10 @@ describe("Đổi tên hàng loạt", () => {
     const { user } = await open({ renamePreview });
     expect(renamePreview).not.toHaveBeenCalled();
     await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
-    await user.click(screen.getByRole("button", { name: "Mẫu chuẩn: Tên sách - Tác giả (năm)" }));
+    fake();
+    fireEvent.click(screen.getByRole("button", { name: "Mẫu chuẩn: Tên sách - Tác giả (năm)" }));
+    expect(renamePreview).not.toHaveBeenCalled(); // still inside the debounce window
+    await debounce();
     expect(await screen.findByText("A B.pdf")).toBeInTheDocument();
     expect(renamePreview).toHaveBeenLastCalledWith({ fileIds: [1], rules: [{ type: "template", pattern: "{title}[ - {author}][ ({year})]" }] });
     expect(screen.getByText("2 sẽ đổi tên; 1 không đổi; 1 thiếu dữ liệu; 1 bị chặn; 1 thêm hậu tố vì trùng.")).toBeInTheDocument();
@@ -112,16 +127,22 @@ describe("Đổi tên hàng loạt", () => {
     const renamePreview = vi.fn(async (_r: RenameRequestDto) => plan([]));
     const { user } = await open({ renamePreview });
     await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
-    await user.click(screen.getByRole("button", { name: "+ Làm sạch" }));
-    await user.click(screen.getByRole("button", { name: "+ Hoa/thường" }));
-    await user.click(screen.getByRole("button", { name: "+ Đánh số" }));
-    await waitFor(() => expect(renamePreview).toHaveBeenCalled());
-    await user.click(screen.getByRole("button", { name: "Lên 3" }));
+    fake();
+    fireEvent.click(screen.getByRole("button", { name: "+ Làm sạch" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ Hoa/thường" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ Đánh số" }));
+    await debounce();
+    expect(renamePreview).toHaveBeenCalledTimes(1); // one call for the three quick edits
+    fake();
+    fireEvent.click(screen.getByRole("button", { name: "Lên 3" }));
+    await debounce();
     await waitFor(() => {
       const last = renamePreview.mock.calls.at(-1)?.[0] as unknown as { rules: { type: string }[] };
       expect(last.rules.map((r) => r.type)).toEqual(["cleanup", "numbering", "case"]);
     });
-    await user.click(screen.getByRole("button", { name: "Xóa quy tắc 1" }));
+    fake();
+    fireEvent.click(screen.getByRole("button", { name: "Xóa quy tắc 1" }));
+    await debounce();
     await waitFor(() => {
       const last = renamePreview.mock.calls.at(-1)?.[0] as unknown as { rules: { type: string }[] };
       expect(last.rules.map((r) => r.type)).toEqual(["numbering", "case"]);
@@ -132,11 +153,13 @@ describe("Đổi tên hàng loạt", () => {
     const renamePreview = vi.fn(async (_r: RenameRequestDto) => plan([]));
     const { user } = await open({ renamePreview });
     await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
-    await user.click(screen.getByRole("button", { name: "+ Tìm và thay" }));
-    await user.type(screen.getByLabelText("Tìm"), "a+");
-    await user.type(screen.getByLabelText("Thay bằng"), "x");
-    await user.click(screen.getByLabelText("Biểu thức chính quy"));
-    await user.click(screen.getByLabelText("Phân biệt hoa thường"));
+    fake();
+    fireEvent.click(screen.getByRole("button", { name: "+ Tìm và thay" }));
+    fireEvent.change(screen.getByLabelText("Tìm"), { target: { value: "a+" } });
+    fireEvent.change(screen.getByLabelText("Thay bằng"), { target: { value: "x" } });
+    fireEvent.click(screen.getByLabelText("Biểu thức chính quy"));
+    fireEvent.click(screen.getByLabelText("Phân biệt hoa thường"));
+    await debounce();
     await waitFor(() => {
       const last = renamePreview.mock.calls.at(-1)?.[0] as unknown as { rules: unknown[] };
       expect(last.rules).toEqual([{ type: "find_replace", find: "a+", replace: "x", regex: true, case_sensitive: true }]);
@@ -149,7 +172,9 @@ describe("Đổi tên hàng loạt", () => {
     });
     const { user } = await open({ renamePreview });
     await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
-    await user.click(screen.getByRole("button", { name: "+ Mẫu từ metadata" }));
+    fake();
+    fireEvent.click(screen.getByRole("button", { name: "+ Mẫu từ metadata" }));
+    await debounce();
     expect(await screen.findByText(/Quy tắc 1: Trường “\{nope\}” không tồn tại/)).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
@@ -160,7 +185,9 @@ describe("Đổi tên hàng loạt", () => {
       ...over,
     });
     await ctx.user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
-    await ctx.user.click(screen.getByRole("button", { name: "+ Hoa/thường" }));
+    fake();
+    fireEvent.click(screen.getByRole("button", { name: "+ Hoa/thường" }));
+    await debounce();
     await screen.findByText("A B.pdf");
     return ctx;
   }
@@ -200,7 +227,9 @@ describe("Đổi tên hàng loạt", () => {
     const { user } = await open({ rulesets: async () => [saved as never], saveRuleset, deleteRuleset, renamePreview });
     await screen.findByText("Chuẩn");
     await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
-    await user.click(screen.getByRole("button", { name: "Nạp Chuẩn" }));
+    fake();
+    fireEvent.click(screen.getByRole("button", { name: "Nạp Chuẩn" }));
+    await debounce();
     await waitFor(() => expect(renamePreview).toHaveBeenLastCalledWith({ fileIds: [1], rules: [{ type: "case", mode: "upper" }] }));
     // empty name is refused in Vietnamese without calling the backend
     await user.click(screen.getByRole("button", { name: "Lưu bộ quy tắc" }));
@@ -224,8 +253,10 @@ describe("Xem trước cũ không quay lại", () => {
     const renamePreview = vi.fn(() => new Promise<RenamePlanDto>((res) => (release = res)));
     const { user } = await open({ renamePreview });
     await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
-    await user.click(screen.getByRole("button", { name: "+ Hoa/thường" }));
-    await waitFor(() => expect(renamePreview).toHaveBeenCalled());
+    fake();
+    fireEvent.click(screen.getByRole("button", { name: "+ Hoa/thường" }));
+    await debounce();
+    expect(renamePreview).toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Bỏ chọn" }));
     release(plan([row(1, "a_b.pdf", "A B.pdf")]));
     await waitFor(() => expect(screen.queryByText("Đang xem trước…")).not.toBeInTheDocument());

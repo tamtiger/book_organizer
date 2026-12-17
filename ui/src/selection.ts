@@ -12,6 +12,20 @@ export function defaultSelection(groups: GroupDto[]): Selection {
   return sel;
 }
 
+/** Keeps the marks of groups that are still listed; only new (or changed) groups get the default. */
+export function mergeSelection(prev: Selection, groups: GroupDto[]): Selection {
+  const fresh = defaultSelection(groups);
+  const out: Selection = {};
+  for (const g of groups) {
+    const old = prev[g.id];
+    const ids = new Set(g.members.map((m) => m.id));
+    // the old marks stay only if every marked file is still a member and one copy remains unmarked
+    const valid = old !== undefined && old.every((id) => ids.has(id)) && old.length < g.members.length;
+    out[g.id] = valid ? old : (fresh[g.id] ?? []);
+  }
+  return out;
+}
+
 export function isMarked(sel: Selection, g: GroupDto, memberId: number): boolean {
   return (sel[g.id] ?? []).includes(memberId);
 }

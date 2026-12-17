@@ -57,6 +57,7 @@ export function makeApi(over: Partial<Api> = {}): Api & { calls: Record<string, 
   const base: Api = {
     scanStart: rec("scanStart", async () => {}),
     scanCancel: rec("scanCancel", async () => true),
+    batchCancel: rec("batchCancel", async () => true),
     onScan: async () => () => {},
     groups: rec("groups", async () => []),
     preview: rec("preview", async () => ({ ops: [], plannedCount: 0, blockedCount: 0, reclaimableBytes: 0 })),

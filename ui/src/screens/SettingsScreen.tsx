@@ -49,11 +49,21 @@ export function SettingsScreen({ api, onError }: Props) {
     change({ formatOrder: order });
   };
   const addFolder = async () => {
-    const p = await api.pickFolder();
-    if (p && !form.preferredRoots.includes(p)) change({ preferredRoots: [...form.preferredRoots, p] });
+    try {
+      const p = await api.pickFolder();
+      if (p && !form.preferredRoots.includes(p)) change({ preferredRoots: [...form.preferredRoots, p] });
+    } catch (e) {
+      onError(e);
+    }
   };
   const save = async () => {
     setProblem(null);
+    // an empty or non-numeric box is NaN, which would reach the backend as null
+    const numbers = [form.nameThreshold, form.sizePct, form.maxBlock, form.watchMinutes, form.thresholdHigh, form.thresholdLow];
+    if (!numbers.every(Number.isFinite)) {
+      setProblem(S.settings.invalidNumber);
+      return;
+    }
     try {
       setForm(await api.saveSettings(form));
       setSaved(true);

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Api } from "../api";
+import { Modal } from "../Modal";
 import { formatBytes } from "../format";
 import { canApply, plannedBytes, toDtos, type Selection } from "../selection";
 import { S } from "../strings";
 import type { ApplyResultDto, PlanDto, UndoResultDto } from "../types";
+import { CancelBatch } from "./CancelBatch";
 
 interface Props {
   api: Api;
@@ -89,6 +91,8 @@ export function PlanScreen({ api, selection, onError, onApplied, onGoHistory }: 
       <section aria-labelledby="plan-title">
         <h2 id="plan-title">{S.plan.result}</h2>
         <p>{S.plan.resultLine(result.done, result.skipped, result.failed, result.blocked)}</p>
+        {result.cancelled && <p className="warn">{S.batch.cancelledNote}</p>}
+        {undoing && <CancelBatch api={api} onError={onError} />}
         {undone ? (
           <p className="positive">{S.history.undone(undone.restored, undone.skipped)}</p>
         ) : (
@@ -153,23 +157,24 @@ export function PlanScreen({ api, selection, onError, onApplied, onGoHistory }: 
         </>
       )}
       <div className="row">
+        {applying && <CancelBatch api={api} onError={onError} />}
         <button className="primary" disabled={!canApply(plan, stale) || applying} onClick={() => setConfirming(true)}>
           {applying ? S.plan.applying : S.plan.apply}
         </button>
       </div>
       {confirming && plan && (
-        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-          <div className="modal-box">
-            <h3 id="confirm-title">{S.plan.confirmTitle}</h3>
-            <p>{S.plan.confirmText(plan.plannedCount)}</p>
-            <div className="row">
-              <button className="primary" onClick={apply}>
-                {S.plan.confirm}
-              </button>
-              <button onClick={() => setConfirming(false)}>{S.plan.cancel}</button>
-            </div>
+        <Modal labelledBy="confirm-title" onClose={() => setConfirming(false)}>
+          <h3 id="confirm-title">{S.plan.confirmTitle}</h3>
+          <p>{S.plan.confirmText(plan.plannedCount)}</p>
+          <div className="row">
+            <button className="primary" onClick={apply}>
+              {S.plan.confirm}
+            </button>
+            <button data-autofocus onClick={() => setConfirming(false)}>
+              {S.plan.cancel}
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
     </section>
   );

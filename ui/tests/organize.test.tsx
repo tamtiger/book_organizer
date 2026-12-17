@@ -140,7 +140,7 @@ describe("Phân loại", () => {
       f.level === "high" ? { ...page(highs, 3), items: highs.slice(f.offset ?? 0) } : page(),
     );
     const { user } = await open({ assign, suggestions });
-    await user.click(screen.getByRole("button", { name: "Chấp nhận mọi đề xuất mức cao" }));
+    await user.click(screen.getByRole("button", { name: "Chấp nhận mọi đề xuất mức cao trong bộ lọc" }));
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(2));
     expect(assign).toHaveBeenCalledWith({ fileIds: [1, 3], topicId: 1 });
     expect(assign).toHaveBeenCalledWith({ fileIds: [2], topicId: 2 });

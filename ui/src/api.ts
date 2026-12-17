@@ -36,6 +36,8 @@ export interface ScanHandlers {
 export interface Api {
   scanStart(roots: string[], excludes: string[]): Promise<void>;
   scanCancel(): Promise<boolean>;
+  /** Asks the running apply/move/rename/undo batch to stop between files; `false` when none runs. */
+  batchCancel(): Promise<boolean>;
   onScan(h: ScanHandlers): Promise<() => void>;
   groups(): Promise<GroupDto[]>;
   preview(selections: SelectionDto[]): Promise<PlanDto>;
@@ -89,6 +91,7 @@ export async function createTauriApi(): Promise<Api> {
   return {
     scanStart: (roots, excludes) => invoke("scan_start", { roots, excludes }),
     scanCancel: () => invoke<boolean>("scan_cancel"),
+    batchCancel: () => invoke<boolean>("batch_cancel"),
     onScan: async (h) => {
       const offs = await Promise.all([
         listen<ProgressDto>("scan-progress", (e) => h.onProgress(e.payload)),

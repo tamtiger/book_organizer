@@ -252,7 +252,12 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let dir = app.path().app_data_dir()?;
+            // Debug builds only: `BO_DATA_DIR` points the database elsewhere (tools/e2e/smoke_app.py
+            // uses a throwaway folder so the smoke test never touches the user's data).
+            let dir = match std::env::var_os("BO_DATA_DIR") {
+                Some(d) if cfg!(debug_assertions) => std::path::PathBuf::from(d),
+                _ => app.path().app_data_dir()?,
+            };
             std::fs::create_dir_all(&dir)?;
             let service = Service::new(dir.join("bo.db"), Arc::new(WinRecycler));
             let core = Arc::new(Core::new(Arc::new(service)));
