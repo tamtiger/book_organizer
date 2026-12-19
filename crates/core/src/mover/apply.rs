@@ -100,8 +100,9 @@ fn matches_recorded(path: &str, op: &crate::executor::OpRow) -> bool {
 }
 
 /// Settles moves left `in_progress` by a crash from what is on disk. Never deletes user data;
-/// only removes our own `.bo-part` temp file.
-pub fn recover_moves(store: &mut Store) -> Result<()> {
+/// only removes our own `.bo-part` temp file. Returns how many ops became `(done, failed)`.
+pub fn recover_moves(store: &mut Store) -> Result<(u64, u64)> {
+    let (mut done, mut failed) = (0u64, 0u64);
     for op in ops_in_state(store, None, "move", &["in_progress"])? {
         let to = op.dest.clone().unwrap_or_default();
         let _ = fs::remove_file(long_path(&temp_path(&to, &op.id.to_string())));
@@ -138,6 +139,14 @@ pub fn recover_moves(store: &mut Store) -> Result<()> {
             (true, true) => set_state(store, op.id, "failed", Some("both_exist"))?,
             _ => set_state(store, op.id, "failed", Some("unverified"))?,
         }
+        let state: String = store
+            .conn()
+            .query_row("SELECT state FROM ops WHERE id = ?1", [op.id], |r| r.get(0))?;
+        match state.as_str() {
+            "done" => done += 1,
+            "failed" => failed += 1,
+            _ => {}
+        }
     }
     let batches: Vec<i64> = {
         let mut st = store
@@ -149,5 +158,5 @@ pub fn recover_moves(store: &mut Store) -> Result<()> {
     for b in batches {
         refresh_batch_status(store, b)?;
     }
-    Ok(())
+    Ok((done, failed))
 }

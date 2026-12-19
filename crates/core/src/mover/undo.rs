@@ -65,6 +65,7 @@ pub fn undo_moves_ctl(
     opts: &MoveOptions,
     ctl: &ScanControl,
 ) -> Result<UndoSummary> {
+    let before = crate::executor::batch_status(store, batch_id)?;
     let mut sum = UndoSummary::default();
     let mut ops = ops_in_state(store, Some(batch_id), "move", &["done", "undo_skipped"])?;
     ops.reverse(); // last move first, so chains and swaps unwind in the right order
@@ -115,6 +116,7 @@ pub fn undo_moves_ctl(
     if !cancelled {
         undo_orphan_copies(store, batch_id, rec, &mut sum)?;
     }
+    crate::executor::skip_unrun_ops(store, batch_id, before.as_deref())?;
     let count = |states: &str| -> Result<i64> {
         Ok(store.conn().query_row(
             &format!("SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state IN ({states})"),

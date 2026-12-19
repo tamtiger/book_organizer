@@ -32,6 +32,7 @@ const row = (id: number, o: string, n: string, over: Partial<RenameRow> = {}): R
   status: "changed",
   reason: null,
   suffixed: false,
+  truncated: false,
   ...over,
 });
 

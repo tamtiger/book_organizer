@@ -241,12 +241,12 @@ export function createMockApi(): Api {
           stem = r.position === "prefix" ? `${n}${r.separator}${stem}` : `${stem}${r.separator}${n}`;
         }
       }
-      const row: RenameRowDto = { fileId: f.fileId, path: f.path, oldName: old, newName: old, status: "unchanged", reason: null, suffixed: false };
+      const row: RenameRowDto = { fileId: f.fileId, path: f.path, oldName: old, newName: old, status: "unchanged", reason: null, suffixed: false, truncated: false };
       if (missing.length > 0) return { ...row, status: "missing_data", reason: [...new Set(missing)].join(", ") };
       let name = ext ? `${stem}.${ext}` : stem;
       if (name === old) return row;
       if (/[<>:"/\\|?*]/.test(name) || stem.trim() === "") return { ...row, status: "blocked", reason: "bad_name" };
-      if (dirOf(f.path).length + 1 + name.length > 259) return { ...row, status: "blocked", reason: "path_too_long" };
+      if (dirOf(f.path).length + 1 + name.length > Math.max(259, f.path.length)) return { ...row, status: "blocked", reason: "path_too_long" };
       let suffixed = false;
       for (let n = 2; seen.has(`${dirOf(f.path)}\\${name}`.toLowerCase()); n++) {
         name = `${stem} (${n})${ext ? `.${ext}` : ""}`;

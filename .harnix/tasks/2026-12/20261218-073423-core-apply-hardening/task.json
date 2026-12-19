@@ -4,37 +4,372 @@
   "id": "20261218-073423-core-apply-hardening",
   "title": "Cứng hóa áp dụng: kiểm bản giữ bằng băm, đổi tên NFC, chủ đề trùng, trạng thái lô, tên dài",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Sửa L3, L4, L5, L6, L7, L8, L11, L12 trong lõi áp dụng theo spec.md của epic: xác minh bản giữ bằng băm, tên trùng sau NFC, chủ đề trùng, trạng thái lô chính xác, đổi tên đường dẫn dài, chặn thư mục hệ thống.",
   "nonGoals": [],
   "epicId": "20261218-073421-explore-v1-improvements",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Cứng hóa áp dụng: kiểm bản giữ bằng băm, đổi tên NFC, chủ đề trùng, trạng thái lô, tên dài",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Trước khi đưa bản trùng vào Thùng rác, bản giữ còn sống được xác minh bằng băm toàn bộ khớp `hash_full` của nhóm (không chỉ size và mtime): bản giữ bị sửa nội dung nhưng khôi phục cùng size và mtime thì op bị `skipped` hoặc `blocked`, bản trùng không bị recycle; trường hợp bản giữ nguyên vẹn vẫn áp dụng bình thường.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Đổi tên coi tên đích trùng sau chuẩn hóa NFC (và không phân biệt hoa thường như NTFS) với file đang có hoặc file khác cùng lô là xung đột và thêm hậu tố ` (2)` như các xung đột khác; không còn hai file có tên trông giống hệt nhau trong cùng thư mục.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Tạo hoặc đổi tên chủ đề từ chối tên trùng ở cùng cấp khi so sánh sau chuẩn hóa NFC và hạ chữ Unicode (ví dụ `LẬP TRÌNH`, `Lập trình` ở dạng NFD) bằng lỗi `topic_exists`; chủ đề khác tên vẫn tạo được.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "`recover` báo cả các op di chuyển đã đối soát: `RecoverSummary` (và DTO nếu có) đếm op move chuyển sang `done` hoặc `failed`; kịch bản kill giữa lô di chuyển rồi recover không còn trả `done 0, failed 0` khi đã có op được đối soát.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Trạng thái lô phản ánh kết quả thật: lô còn op `done` kèm op `failed`, `skipped` hoặc `blocked` có trạng thái `done_with_issues` (hoàn tác được); lô không có op nào `done` mà có op không thành công có trạng thái `nothing_done` (không hoàn tác được); lô không có vấn đề vẫn là `done`; hoàn tác xong lô `interrupted` hoặc `cancelled` còn op `pending` thì các op đó chuyển `skipped` với lý do `not_run`. Giao diện dịch nhãn hai trạng thái mới và `HistoryScreen` xử lý khả năng hoàn tác đúng; dữ liệu cũ vẫn tương thích.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1",
+        "ev-check-2-1",
+        "ev-check-3-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Đổi tên không còn bị chặn `path_too_long` khi đường dẫn mới không dài hơn đường dẫn hiện có; `RenameRowDto` có cờ `truncated` khi tên bị cắt ngắn, và `types.ts`, `mockApi.ts` đồng bộ.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1",
+        "ev-check-2-1",
+        "ev-check-3-1"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "`preview_move` chặn thư mục đích nằm dưới thư mục hệ thống Windows (`%SystemRoot%`, Program Files, Program Files (x86), ProgramData) bằng lỗi `dest_system_dir` kèm thông báo tiếng Việt; thư mục đích bình thường vẫn dùng được.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-8",
+      "text": "Không hồi quy: test Rust toàn workspace, clippy, rustfmt, kiểm tra tài liệu và test giao diện đều sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-4-1",
+        "ev-check-5-1",
+        "ev-check-6-1",
+        "ev-check-7-1",
+        "ev-check-8-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Test cứng hóa áp dụng (ac-1..ac-7, phần lõi)",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6",
+        "ac-7"
       ],
       "inputs": [
-        "**"
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test apply_hardening"
+    },
+    {
+      "id": "check-2",
+      "description": "Lệnh Tauri và DTO (ac-5, ac-6)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test -p bo_app"
+    },
+    {
+      "id": "check-3",
+      "description": "Test hợp đồng giao diện và Rust (ac-5, ac-6)",
+      "command": "npm run test -- contract",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
       ]
+    },
+    {
+      "id": "check-4",
+      "description": "Toàn bộ test giao diện (ac-8)",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-8"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-5",
+      "description": "clippy không cảnh báo (ac-8)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-8"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo clippy --workspace --all-targets -- -D warnings"
+    },
+    {
+      "id": "check-6",
+      "description": "rustfmt (ac-8)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-8"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-7",
+      "description": "Tài liệu khớp code (ac-8)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-8"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "python tools/check_docs.py"
+    },
+    {
+      "id": "check-8",
+      "description": "Toàn bộ test workspace (ac-8)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-8"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-19T16:54:44.996+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test apply_hardening — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d882fdac737b93464735820b62fbb1dc1d7cb98e8dd7ffdcae4a47d899550821",
+      "durationMs": 1446
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-19T16:54:51.019+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d7a2e4f8e03d4e9257d432bff86907dce3a740779b0914549b5ad8d3ba4f12e8",
+      "durationMs": 1735
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-19T16:54:56.432+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- contract — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "519d9c986ba9311f80c4b9be96c7bc28b47364da6a343c3162bc033aacbb1496",
+      "durationMs": 2254
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-19T16:55:13.269+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "8ce027e112561821148af3aca415e54f4ba49afbca35d119a80030242d8f7ff9",
+      "durationMs": 13731
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-19T16:55:18.192+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "144c5cbbb2aca76d7edecba2e55433da51e894489f39735251cd789f97065320",
+      "durationMs": 1037
+    },
+    {
+      "id": "ev-check-6-1",
+      "checkId": "check-6",
+      "recordedAt": "2026-12-19T16:55:21.646+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "2cc4f52c3315dc50df3ac864747a443317760517c960f6aa8f402c13eaf611a1",
+      "durationMs": 440
+    },
+    {
+      "id": "ev-check-7-1",
+      "checkId": "check-7",
+      "recordedAt": "2026-12-19T16:55:25.297+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "b7bcd2192373c67bfc71cc8d519d49b9d47b9b3cb72c301f1b2be8080fcc0547",
+      "durationMs": 169
+    },
+    {
+      "id": "ev-check-8-1",
+      "checkId": "check-8",
+      "recordedAt": "2026-12-19T16:56:00.658+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "b5734b046b502736ecfc09f9e51d13dc1854c23e25bcb6cd5dbbb57afa6122cf",
+      "durationMs": 31323
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-18T07:34:23.566+07:00",
-  "updatedAt": "2026-12-18T07:35:00.645+07:00"
+  "updatedAt": "2026-12-19T16:56:26.566+07:00",
+  "decisions": [
+    {
+      "id": "d-l3-hash",
+      "text": "Xác minh bản giữ bằng băm toàn bộ blake3 ngay trước khi recycle, cache theo đường dẫn trong một lần apply",
+      "rationale": "Size và mtime có thể bị giả lập; đọc bản giữ một lần mỗi nhóm là chi phí chấp nhận được, thất bại thì fail-closed"
+    },
+    {
+      "id": "d-statuses",
+      "text": "Thêm trạng thái lô done_with_issues và nothing_done; nothing_done không hoàn tác được; trạng thái cũ giữ nguyên",
+      "rationale": "Người dùng cần biết lô xong có vấn đề hay không làm được gì; UI chỉ thêm nhãn và quy tắc UNDOABLE, màn Lịch sử hoàn thiện để member ui-polish-a11y"
+    },
+    {
+      "id": "d-l6-out",
+      "text": "L6 (apply đồng thời cùng một lựa chọn) không làm: chưa tái hiện qua UI/Tauri, chỉ qua gọi service song song; ghi vào docs/08 nếu thấy cần",
+      "rationale": "Không sửa mù; giữ test bất biến cho an toàn dữ liệu (không mất hoặc ghi đè file)"
+    },
+    {
+      "id": "d-system-dirs",
+      "text": "Thư mục hệ thống lấy từ biến môi trường SystemRoot, ProgramFiles, ProgramFiles(x86), ProgramData kèm giá trị C:\\Windows dự phòng, so khớp không phân biệt hoa thường theo ranh giới thư mục",
+      "rationale": "Không phụ thuộc ổ C: cố định; test dùng đường dẫn chữ nghĩa, không ghi gì ra đĩa"
+    }
+  ],
+  "completedAt": "2026-12-19T16:56:26.566+07:00"
 }

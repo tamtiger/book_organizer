@@ -89,6 +89,35 @@ fn bad_dest() -> ErrorDto {
     ErrorDto::new("bad_dest", "Thư mục đích phải là đường dẫn đầy đủ (ví dụ D:\\Sách).")
 }
 
+/// Windows folders no library should be moved into: `%SystemRoot%`, `%ProgramFiles%`,
+/// `%ProgramFiles(x86)%`, `%ProgramData%` (and `C:\Windows` when the variables are missing).
+fn system_dirs() -> Vec<String> {
+    let mut dirs: Vec<String> = [
+        "SystemRoot",
+        "windir",
+        "ProgramFiles",
+        "ProgramFiles(x86)",
+        "ProgramW6432",
+        "ProgramData",
+    ]
+    .iter()
+    .filter_map(|v| std::env::var(v).ok())
+    .collect();
+    dirs.push(r"C:\Windows".into());
+    dirs.into_iter()
+        .map(|d| crate::mover::normalize_dir(&d).to_lowercase())
+        .filter(|d| !d.is_empty())
+        .collect()
+}
+
+/// True when `dir` is a system folder or inside one (case-insensitive, on folder boundaries).
+fn under_system_dir(dir: &str) -> bool {
+    let d = crate::mover::normalize_dir(dir).to_lowercase();
+    system_dirs()
+        .iter()
+        .any(|s| d == *s || d.strip_prefix(s.as_str()).is_some_and(|rest| rest.starts_with('\\')))
+}
+
 /// Exact destinations must be absolute plain paths, as the topic layout's root must be.
 fn check_exact_dests(items: &[MoveToDto]) -> Result<Vec<MoveRequest>, ErrorDto> {
     items
@@ -150,6 +179,12 @@ impl Service {
         let root = root.as_str();
         if root.is_empty() || !Path::new(root).is_absolute() || root.starts_with(r"\\?\") {
             return Err(bad_dest());
+        }
+        if under_system_dir(root) {
+            return Err(ErrorDto::new(
+                "dest_system_dir",
+                "Không thể di chuyển vào thư mục hệ thống của Windows (Windows, Program Files, ProgramData). Hãy chọn thư mục khác.",
+            ));
         }
         let dirs = self.topic_dirs(store)?;
         let mut reqs = Vec::with_capacity(items.len());

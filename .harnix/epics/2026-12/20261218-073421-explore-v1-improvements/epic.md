@@ -6,14 +6,14 @@ Sửa lỗi và cải tiến sau khi dùng thử thực tế, thêm dark theme m
 
 ## Next task
 
-- `20261218-073423-core-apply-hardening` — Cứng hóa áp dụng: kiểm bản giữ bằng băm, đổi tên NFC, chủ đề trùng, trạng thái lô, tên dài (`planning`)
+- `20261218-073424-ui-flow-fixes` — Luồng nhóm trùng và kế hoạch trên giao diện: đổi bản giữ, tải lại sau áp dụng, giữ lựa chọn (`planning`)
 
 ## Members (5 tasks)
 
 | # | Task ID | Title | Mode | Status |
 |---|---------|-------|------|--------|
 | 1 | `20261218-073422-core-scan-hardening` | Cứng hóa quét: lọc đuôi file, gộp thư mục gốc chồng nhau, thư mục offline, tốc độ quét | `full` | `completed` |
-| 2 | `20261218-073423-core-apply-hardening` | Cứng hóa áp dụng: kiểm bản giữ bằng băm, đổi tên NFC, chủ đề trùng, trạng thái lô, tên dài | `full` | `planning` |
+| 2 | `20261218-073423-core-apply-hardening` | Cứng hóa áp dụng: kiểm bản giữ bằng băm, đổi tên NFC, chủ đề trùng, trạng thái lô, tên dài | `full` | `completed` |
 | 3 | `20261218-073424-ui-flow-fixes` | Luồng nhóm trùng và kế hoạch trên giao diện: đổi bản giữ, tải lại sau áp dụng, giữ lựa chọn | `full` | `planning` |
 | 4 | `20261218-073425-ui-polish-a11y` | Hoàn thiện giao diện: bố cục hẹp, lỗi theo màn, focus và trợ năng, tóm tắt quét, cài đặt | `full` | `planning` |
 | 5 | `20261218-073426-ui-dark-theme` | Dark theme mặc định với công tắc Tối, Sáng, Theo hệ thống | `full` | `planning` |
@@ -28,9 +28,9 @@ Sửa lỗi và cải tiến sau khi dùng thử thực tế, thêm dark theme m
 
 ### 2. `20261218-073423-core-apply-hardening` — Cứng hóa áp dụng: kiểm bản giữ bằng băm, đổi tên NFC, chủ đề trùng, trạng thái lô, tên dài
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Sửa L3, L4, L5, L6, L7, L8, L11, L12 trong lõi áp dụng theo spec.md của epic: xác minh bản giữ bằng băm, tên trùng sau NFC, chủ đề trùng, trạng thái lô chính xác, đổi tên đường dẫn dài, chặn thư mục hệ thống.
-- **Tiêu chí nghiệm thu:** 1 tiêu chí
+- **Tiêu chí nghiệm thu:** 8 tiêu chí
 
 ### 3. `20261218-073424-ui-flow-fixes` — Luồng nhóm trùng và kế hoạch trên giao diện: đổi bản giữ, tải lại sau áp dụng, giữ lựa chọn
 

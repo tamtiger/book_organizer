@@ -5,6 +5,7 @@
 //! touched, and each operation is `in_progress` (committed) before the Recycler is called, so
 //! after a crash [`recover`] can tell what happened by looking at the disk and the bin.
 
+use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -176,32 +177,62 @@ pub(crate) fn refresh_batch_status(store: &Store, batch: i64) -> Result<()> {
     settle_batch_status(store, batch, false)
 }
 
-/// Sets `done` when no op is left to run. Otherwise `cancelled` if the user stopped the apply
-/// (`user_cancelled`), or `interrupted` for unfinished work left by a crash.
+/// When no op is left to run: `done`, `done_with_issues` (something done, something failed,
+/// skipped or blocked) or `nothing_done` (nothing done and something not). Otherwise `cancelled`
+/// if the user stopped the apply (`user_cancelled`), or `interrupted` for unfinished work left by
+/// a crash.
 pub(crate) fn settle_batch_status(store: &Store, batch: i64, user_cancelled: bool) -> Result<()> {
-    let open: i64 = store.conn().query_row(
-        "SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state IN ('pending','in_progress')",
-        [batch],
-        |r| r.get(0),
-    )?;
+    let count = |cond: &str| -> Result<i64> {
+        Ok(store.conn().query_row(
+            &format!("SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND ({cond})"),
+            [batch],
+            |r| r.get(0),
+        )?)
+    };
+    let status = if count("state IN ('pending','in_progress')")? > 0 {
+        if user_cancelled { "cancelled" } else { "interrupted" }
+    } else {
+        // A verified copy whose source could not be recycled is work undo can still clean up.
+        let work = count("state = 'done' OR (state = 'failed' AND reason = 'source_not_removed')")? > 0;
+        match (work, count("state IN ('failed','skipped','blocked')")? > 0) {
+            (true, true) => "done_with_issues",
+            (false, true) => "nothing_done",
+            _ => "done",
+        }
+    };
     store.conn().execute(
         "UPDATE batches SET status = ?1 WHERE id = ?2",
-        rusqlite::params![
-            match (open > 0, user_cancelled) {
-                (false, _) => "done",
-                (true, true) => "cancelled",
-                (true, false) => "interrupted",
-            },
-            batch
-        ],
+        rusqlite::params![status, batch],
     )?;
+    Ok(())
+}
+
+/// The status of a batch (`None` when unknown).
+pub(crate) fn batch_status(store: &Store, batch: i64) -> Result<Option<String>> {
+    use rusqlite::OptionalExtension;
+    Ok(store
+        .conn()
+        .query_row("SELECT status FROM batches WHERE id = ?1", [batch], |r| r.get(0))
+        .optional()?)
+}
+
+/// After an undo of a batch that was `interrupted` or `cancelled`: ops that never ran will never
+/// run, so they are recorded as skipped instead of staying `pending` for good.
+pub(crate) fn skip_unrun_ops(store: &Store, batch: i64, status_before_undo: Option<&str>) -> Result<()> {
+    if matches!(status_before_undo, Some("interrupted" | "cancelled")) {
+        store.conn().execute(
+            "UPDATE ops SET state = 'skipped', reason = 'not_run' WHERE batch_id = ?1 AND state = 'pending'",
+            [batch],
+        )?;
+    }
     Ok(())
 }
 
 /// True when another file with the same full hash is still on disk, unchanged since the scan,
 /// a plain local file, a *different physical file* (or a hardlink with link count >= 2), and not
 /// itself going to be deleted by any batch. Fails closed: no group hash, no copy.
-fn has_surviving_copy(store: &Store, op: &OpRow) -> Result<bool> {
+/// Each keeper is hashed in full at most once per apply (`checked` caches path -> matches).
+fn has_surviving_copy(store: &Store, op: &OpRow, checked: &mut HashMap<String, bool>) -> Result<bool> {
     let Some(hash) = &op.group_hash else { return Ok(false) };
     let Ok(victim) = file_identity(Path::new(&op.path)) else {
         return Ok(false);
@@ -227,7 +258,14 @@ fn has_surviving_copy(store: &Store, op: &OpRow) -> Result<bool> {
             continue;
         };
         let same_file = cand.volume == victim.volume && cand.index == victim.index;
-        if !same_file || cand.links >= 2 {
+        if same_file && cand.links < 2 {
+            continue;
+        }
+        // size+mtime can be forged by a tool that restores them: read the content (fail closed).
+        let intact = *checked
+            .entry(path.clone())
+            .or_insert_with(|| crate::hasher::full(Path::new(&path)).is_ok_and(|h| h.as_slice() == hash.as_slice()));
+        if intact {
             return Ok(true);
         }
     }
@@ -236,6 +274,7 @@ fn has_surviving_copy(store: &Store, op: &OpRow) -> Result<bool> {
 
 pub fn apply(store: &mut Store, plan: &Plan, rec: &dyn Recycler, ctl: &ScanControl) -> Result<ApplySummary> {
     let mut sum = ApplySummary::default();
+    let mut verified_keepers: HashMap<String, bool> = HashMap::new();
     // Write-ahead: the whole batch is committed before any file is touched.
     let batch_id =
         {
@@ -289,7 +328,7 @@ pub fn apply(store: &mut Store, plan: &Plan, rec: &dyn Recycler, ctl: &ScanContr
             }
             Ok(_) => {}
         }
-        if !has_surviving_copy(store, &op)? {
+        if !has_surviving_copy(store, &op, &mut verified_keepers)? {
             // Another copy vanished or changed since planning: this file may now be the last one.
             set_state(store, op.id, "skipped", Some("no_surviving_copy"))?;
             sum.skipped += 1;
@@ -323,7 +362,7 @@ pub fn apply(store: &mut Store, plan: &Plan, rec: &dyn Recycler, ctl: &ScanContr
 /// Reconcile operations left `in_progress` by a crash. Never deletes anything; safe to repeat.
 pub fn recover(store: &mut Store, rec: &dyn Recycler) -> Result<RecoverSummary> {
     let mut sum = RecoverSummary::default();
-    crate::mover::recover_moves(store)?;
+    (sum.done, sum.failed) = crate::mover::recover_moves(store)?;
     for op in ops_in_state(store, None, "delete", &["in_progress"])? {
         if exists(&op.path) {
             set_state(store, op.id, "failed", Some("interrupted"))?;
@@ -358,6 +397,10 @@ pub fn undo(store: &mut Store, batch_id: i64, rec: &dyn Recycler) -> Result<Undo
 /// Like [`undo`], but stops between files when `ctl` is cancelled. Files already restored stay
 /// restored and the batch is left `partially_undone`, so a second undo continues where it stopped.
 pub fn undo_ctl(store: &mut Store, batch_id: i64, rec: &dyn Recycler, ctl: &ScanControl) -> Result<UndoSummary> {
+    let before = batch_status(store, batch_id)?;
+    if before.as_deref() == Some("nothing_done") {
+        return Ok(UndoSummary::default()); // nothing was done, so nothing can be restored
+    }
     let is_move: i64 = store.conn().query_row(
         "SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND kind = 'move'",
         [batch_id],
@@ -407,6 +450,7 @@ pub fn undo_ctl(store: &mut Store, batch_id: i64, rec: &dyn Recycler, ctl: &Scan
         // Stopped before any file came back: the batch is exactly as it was.
         return Ok(sum);
     }
+    skip_unrun_ops(store, batch_id, before.as_deref())?;
     let left: i64 = store.conn().query_row(
         "SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state IN ('done','undo_skipped')",
         [batch_id],

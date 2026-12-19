@@ -316,6 +316,19 @@ describe("history screen", () => {
     expect(screen.queryByText(/Lô dở dang/)).toBeNull();
   });
 
+  it("labels done_with_issues and nothing_done and allows undo only for the first", async () => {
+    const issues: BatchDto = { id: 6, createdAtSecs: 1_700_200_000, status: "done_with_issues", kind: "move", total: 4, counts: { done: 2, failed: 1, blocked: 1 } };
+    const nothing: BatchDto = { id: 5, createdAtSecs: 1_700_150_000, status: "nothing_done", kind: "delete", total: 2, counts: { skipped: 2 } };
+    const api = fakeApi({ history: [issues, nothing] });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await goto(user, "Lịch sử");
+    expect(await screen.findByText("Xong, có vấn đề")).toBeInTheDocument();
+    expect(screen.getByText("Không làm được gì")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hoàn tác Lô #6" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hoàn tác Lô #5" })).toBeNull();
+  });
+
   it("lists batches, flags an unfinished one and warns about an emptied bin", async () => {
     const api = fakeApi({ history: batches });
     const user = userEvent.setup();

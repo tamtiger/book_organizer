@@ -37,6 +37,8 @@ pub struct RenameRowDto {
     pub reason: Option<String>,
     /// A numbered suffix was added because the name was taken.
     pub suffixed: bool,
+    /// The new name was cut short to fit the path length limit.
+    pub truncated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,7 +69,8 @@ pub(crate) struct RenameItem {
 }
 
 pub(crate) enum Outcome {
-    Changed(String),
+    /// New name, and whether it was cut short to fit the path limit.
+    Changed(String, bool),
     Unchanged,
     Missing(String),
 }
@@ -147,11 +150,12 @@ pub(crate) fn rename_items(store: &Store, ids: &[i64], rules: &[Rule]) -> Result
             Outcome::Missing(o.missing.join(", "))
         } else {
             let stem = fit_stem(&o.stem, &ext, folder.chars().count(), DEFAULT_MAX_PATH);
+            let cut = stem != o.stem;
             let new_name = if ext.is_empty() { stem } else { format!("{stem}.{ext}") };
             if new_name == old_name {
                 Outcome::Unchanged
             } else {
-                Outcome::Changed(new_name)
+                Outcome::Changed(new_name, cut)
             }
         };
         out.push(RenameItem {
@@ -168,7 +172,7 @@ pub(crate) fn move_requests(items: &[RenameItem]) -> Vec<MoveRequest> {
     items
         .iter()
         .filter_map(|i| match &i.outcome {
-            Outcome::Changed(n) => Some(MoveRequest {
+            Outcome::Changed(n, _) => Some(MoveRequest {
                 file_id: i.file_id,
                 to: Path::new(&i.path).with_file_name(n).to_string_lossy().into_owned(),
             }),
@@ -195,6 +199,7 @@ fn build_plan(store: &Store, req: &RenameRequestDto) -> Result<(Vec<RenameItem>,
             status: "unchanged".into(),
             reason: None,
             suffixed: false,
+            truncated: false,
         };
         match &it.outcome {
             Outcome::Unchanged => {}
@@ -202,7 +207,7 @@ fn build_plan(store: &Store, req: &RenameRequestDto) -> Result<(Vec<RenameItem>,
                 row.status = "missing_data".into();
                 row.reason = Some(f.clone());
             }
-            Outcome::Changed(_) => {
+            Outcome::Changed(_, cut) => {
                 // a swapped file has two ops (park, finish); the last one carries the final name
                 let op = plan.ops.iter().rev().find(|o| o.file_id == it.file_id);
                 match op.map(|o| &o.status) {
@@ -214,6 +219,7 @@ fn build_plan(store: &Store, req: &RenameRequestDto) -> Result<(Vec<RenameItem>,
                             .map(|n| n.to_string_lossy().into_owned())
                             .unwrap_or_default();
                         row.suffixed = o.renamed;
+                        row.truncated = *cut;
                     }
                     Some(MoveStatus::Blocked(b)) => {
                         row.status = "blocked".into();

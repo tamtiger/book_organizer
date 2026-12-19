@@ -11,7 +11,11 @@ use bo_core::recycle::{WinRecycler, volume_caps};
 use bo_core::scanner::mtime_nanos;
 use bo_core::store::Store;
 
-/// Register an untouched copy of `data` in the store so the executor sees a surviving copy.
+/// Content of the keeper every test registers; the executor re-hashes it before recycling.
+const KEEPER_DATA: &[u8] = b"x";
+
+/// Register an untouched copy of `data` in the store (with its real hash) so the executor sees a
+/// surviving copy.
 fn keeper(store: &Store, dir: &Path, data: &[u8]) {
     let p = dir.join("bo_recycle_keeper.bin");
     fs::write(&p, data).unwrap();
@@ -24,7 +28,7 @@ fn keeper(store: &Store, dir: &Path, data: &[u8]) {
         .conn()
         .execute(
             "INSERT INTO files (root_id, path, name_nfc, size, mtime, hash_full, status) VALUES (1, ?1, 'k', ?2, ?3, ?4, 'ok')",
-            rusqlite::params![p.to_string_lossy(), m.len() as i64, mtime_nanos(&m), vec![0u8; 32]],
+            rusqlite::params![p.to_string_lossy(), m.len() as i64, mtime_nanos(&m), blake3::hash(data).as_bytes().to_vec()],
         )
         .unwrap();
 }
@@ -36,7 +40,7 @@ fn make(dir: &Path, name: &str, data: &[u8]) -> (PathBuf, PlannedOp) {
     let op = PlannedOp {
         file_row_id: 0,
         path: p.to_string_lossy().into_owned(),
-        group_hash: vec![0; 32],
+        group_hash: blake3::hash(KEEPER_DATA).as_bytes().to_vec(),
         volume_id: None,
         pre_size: m.len() as i64,
         pre_mtime: mtime_nanos(&m),
@@ -71,7 +75,7 @@ fn file_goes_to_the_real_bin_and_undo_restores_the_same_bytes() {
     let (p, op) = make(tmp.path(), "bo_recycle_test.bin", &data);
     let plan = Plan { ops: vec![op] };
     let mut store = Store::open_in_memory().unwrap();
-    keeper(&store, tmp.path(), b"x");
+    keeper(&store, tmp.path(), KEEPER_DATA);
     let s = apply(&mut store, &plan, &WinRecycler, &ScanControl::new()).unwrap();
     assert_eq!((s.done, s.failed), (1, 0), "{:?}", state_and_reason(&store));
     assert!(!p.exists(), "file gốc phải biến mất");
@@ -100,7 +104,7 @@ fn undo_never_overwrites_an_occupied_path() {
     let (p, op) = make(tmp.path(), "bo_recycle_occupied.bin", b"original bytes");
     let size = op.pre_size as u64;
     let mut store = Store::open_in_memory().unwrap();
-    keeper(&store, tmp.path(), b"x");
+    keeper(&store, tmp.path(), KEEPER_DATA);
     let s = apply(&mut store, &Plan { ops: vec![op] }, &WinRecycler, &ScanControl::new()).unwrap();
     assert_eq!(s.done, 1);
     fs::write(&p, b"someone else").unwrap();
@@ -124,7 +128,7 @@ fn item_missing_from_the_bin_is_skipped_not_invented() {
     let (p, op) = make(tmp.path(), "bo_recycle_gone.bin", b"will be emptied");
     let size = op.pre_size;
     let mut store = Store::open_in_memory().unwrap();
-    keeper(&store, tmp.path(), b"x");
+    keeper(&store, tmp.path(), KEEPER_DATA);
     let s = apply(&mut store, &Plan { ops: vec![op] }, &WinRecycler, &ScanControl::new()).unwrap();
     assert_eq!(s.done, 1);
     purge(&p, size as u64); // user emptied the bin
@@ -163,7 +167,7 @@ fn lookup_is_bound_to_the_time_window_of_the_op() {
     let (p, op) = make(tmp.path(), "bo_recycle_window.bin", b"window bytes");
     let plan = Plan { ops: vec![op] };
     let mut store = Store::open_in_memory().unwrap();
-    keeper(&store, tmp.path(), b"x");
+    keeper(&store, tmp.path(), KEEPER_DATA);
     let s = apply(&mut store, &plan, &WinRecycler, &ScanControl::new()).unwrap();
     assert_eq!(s.done, 1, "{:?}", state_and_reason(&store));
     let (a, b): (i64, i64) = store

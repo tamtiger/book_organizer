@@ -317,6 +317,8 @@ export const S = {
       done: "Hoàn tất",
       interrupted: "Dở dang",
       cancelled: "Đã hủy giữa chừng",
+      done_with_issues: "Xong, có vấn đề",
+      nothing_done: "Không làm được gì",
       applying: "Đang áp dụng",
       undone: "Đã hoàn tác",
       partially_undone: "Hoàn tác một phần",

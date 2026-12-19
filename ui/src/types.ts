@@ -95,7 +95,7 @@ export interface UndoResultDto {
 export interface BatchDto {
   id: number;
   createdAtSecs: number;
-  /** `done`, `applying`, `interrupted` (left by a crash), `cancelled` (stopped by the user, undoable), `undone`, `partially_undone`. */
+  /** `done`, `done_with_issues` (some ops done, some failed/skipped/blocked; undoable), `nothing_done` (no op done; not undoable), `applying`, `interrupted` (left by a crash), `cancelled` (stopped by the user, undoable), `undone`, `partially_undone`. */
   status: string;
   /** `delete` or `move`. */
   kind: "delete" | "move";
@@ -292,6 +292,8 @@ export interface RenameRowDto {
   status: "changed" | "unchanged" | "missing_data" | "blocked";
   reason: string | null;
   suffixed: boolean;
+  /** The new name was cut short to fit the path length limit. */
+  truncated: boolean;
 }
 
 export interface RenamePlanDto {

@@ -321,6 +321,7 @@ fn rename_dtos_have_stable_json() {
         status: "changed".into(),
         reason: None,
         suffixed: true,
+        truncated: false,
     };
     let plan = RenamePlanDto {
         rows: vec![row],
@@ -332,7 +333,7 @@ fn rename_dtos_have_stable_json() {
     };
     assert_eq!(
         serde_json::to_value(&plan).unwrap(),
-        serde_json::json!({"rows": [{"fileId": 1, "path": "C:\\a.pdf", "oldName": "a.pdf", "newName": "b.pdf", "status": "changed", "reason": null, "suffixed": true}],
+        serde_json::json!({"rows": [{"fileId": 1, "path": "C:\\a.pdf", "oldName": "a.pdf", "newName": "b.pdf", "status": "changed", "reason": null, "suffixed": true, "truncated": false}],
             "changedCount": 1, "unchangedCount": 0, "missingCount": 0, "blockedCount": 0, "suffixedCount": 1})
     );
     let rs = RulesetDto {

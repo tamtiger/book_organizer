@@ -423,6 +423,12 @@ impl Service {
         if known == 0 {
             return Err(ErrorDto::new("unknown_batch", "Lô cần hoàn tác không tồn tại."));
         }
+        if executor::batch_status(&store, batch_id).map_err(store_err)?.as_deref() == Some("nothing_done") {
+            return Err(ErrorDto::new(
+                "nothing_to_undo",
+                "Lô này không làm được gì nên không có gì để hoàn tác.",
+            ));
+        }
         let u = executor::undo_ctl(&mut store, batch_id, &*self.recycler, ctl).map_err(store_err)?;
         Ok(UndoResultDto {
             batch_id,

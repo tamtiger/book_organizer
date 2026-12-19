@@ -41,7 +41,9 @@ pub fn sanitize_component(name: &str) -> String {
 
 /// Validates `to` and returns it rebuilt from its components (single `\` separators, no `.`),
 /// so what is checked is exactly what is used. Only drive and UNC prefixes are accepted.
-pub(super) fn check_destination(to: &str) -> std::result::Result<String, MoveBlock> {
+/// `max_chars` is the longest path allowed: normally [`MAX_PATH_CHARS`], but a rename may keep a
+/// path that is already longer as long as it does not grow.
+pub(super) fn check_destination_max(to: &str, max_chars: usize) -> std::result::Result<String, MoveBlock> {
     use std::path::Prefix;
     let p = Path::new(to);
     if !p.is_absolute() {
@@ -73,7 +75,7 @@ pub(super) fn check_destination(to: &str) -> std::result::Result<String, MoveBlo
     if names == 0 || !p.has_root() {
         return Err(MoveBlock::BadPath);
     }
-    if out.chars().count() > MAX_PATH_CHARS {
+    if out.chars().count() > max_chars {
         return Err(MoveBlock::PathTooLong);
     }
     Ok(out)
@@ -98,8 +100,10 @@ pub(super) fn with_suffix(to: &str, n: u32) -> String {
     p.with_file_name(name).to_string_lossy().into_owned()
 }
 
+/// Comparison key of a path: NFC and lowercase, so names that look identical collide (NTFS
+/// itself folds case but not Unicode normalization forms).
 pub(super) fn key(path: &str) -> String {
-    path.to_lowercase()
+    path.nfc().collect::<String>().to_lowercase()
 }
 
 pub(super) fn dest_volume(to: &str) -> Option<u32> {

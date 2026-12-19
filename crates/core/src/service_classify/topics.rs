@@ -1,5 +1,6 @@
 //! Topic CRUD and assignment (`impl Service`).
 use super::*;
+use unicode_normalization::UnicodeNormalization;
 
 impl Service {
     pub fn topics(&self) -> Result<Vec<TopicDto>, ErrorDto> {
@@ -222,14 +223,19 @@ pub(super) fn check_unique(
     parent: Option<i64>,
     except: Option<i64>,
 ) -> Result<(), ErrorDto> {
-    let n: i64 = store
+    // SQLite's NOCASE folds ASCII only, so compare here: NFC and Unicode lowercase.
+    let fold = |s: &str| s.nfc().collect::<String>().to_lowercase();
+    let want = fold(name);
+    let mut st = store
         .conn()
-        .query_row(
-            "SELECT COUNT(*) FROM topics WHERE COALESCE(parent_id, 0) = COALESCE(?1, 0) AND name = ?2 COLLATE NOCASE AND id != COALESCE(?3, -1)",
-            params![parent, name, except],
-            |r| r.get(0),
-        )
+        .prepare("SELECT name FROM topics WHERE COALESCE(parent_id, 0) = COALESCE(?1, 0) AND id != COALESCE(?2, -1)")
         .map_err(sqlite_err)?;
+    let names = st
+        .query_map(params![parent, except], |r| r.get::<_, String>(0))
+        .map_err(sqlite_err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(sqlite_err)?;
+    let n = names.iter().filter(|x| fold(x) == want).count();
     if n > 0 {
         Err(err("topic_exists", "Đã có chủ đề cùng tên ở cấp này."))
     } else {

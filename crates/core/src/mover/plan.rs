@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::HashMap;
 
 pub(super) struct SourceRow {
     path: String,
@@ -115,6 +116,8 @@ pub(super) fn plan_once(
     let mut plan = MovePlan::default();
     let mut taken: HashSet<String> = HashSet::new();
     let mut seen_files: HashSet<i64> = HashSet::new();
+    // folder key -> (name key -> names) in it, read once per planning pass
+    let listings: std::cell::RefCell<HashMap<String, HashMap<String, Vec<String>>>> = Default::default();
     for r in reqs {
         // `\\?\` long paths do not accept `/`, so normalize once, here.
         let r = &MoveRequest {
@@ -169,7 +172,9 @@ pub(super) fn plan_once(
             plan.ops.push(b(MoveBlock::NotRegular));
             continue;
         }
-        let r = &match check_destination(&r.to) {
+        // A path that is already longer than the limit may be renamed to one no longer than itself.
+        let max_chars = MAX_PATH_CHARS.max(src.path.chars().count());
+        let r = &match check_destination_max(&r.to, max_chars) {
             Ok(norm) => MoveRequest {
                 file_id: r.file_id,
                 to: norm,
@@ -192,7 +197,29 @@ pub(super) fn plan_once(
             if free.contains(&key(cand)) && key(cand) != key(&src.path) {
                 return false;
             }
-            if !exists(cand) {
+            // NTFS folds case but not Unicode forms: look the folder up for a look-alike name.
+            let twin = || {
+                let parent = Path::new(cand).parent().map(|d| d.to_string_lossy().into_owned());
+                let Some(parent) = parent else { return false };
+                let mut cache = listings.borrow_mut();
+                let by_key = cache.entry(key(&parent)).or_insert_with(|| {
+                    let mut m: HashMap<String, Vec<String>> = HashMap::new();
+                    if let Ok(rd) = fs::read_dir(long_path(Path::new(&parent))) {
+                        for e in rd.flatten() {
+                            let n = e.file_name().to_string_lossy().into_owned();
+                            m.entry(key(&format!("{parent}\\{n}"))).or_default().push(n);
+                        }
+                    }
+                    m
+                });
+                let own = Path::new(&src.path)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned());
+                by_key
+                    .get(&key(cand))
+                    .is_some_and(|v| v.iter().any(|n| own.as_deref() != Some(n.as_str())))
+            };
+            if !exists(cand) && !twin() {
                 return false;
             }
             // Only the source itself under another spelling (case-only rename) is not "taken";
@@ -211,12 +238,12 @@ pub(super) fn plan_once(
             n += 1;
             to = with_suffix(&r.to, n);
             renamed = true;
-            if n > 999 || check_destination(&to).is_err() {
+            if n > 999 || check_destination_max(&to, max_chars).is_err() {
                 break;
             }
         }
-        if occupied(&to) || check_destination(&to).is_err() {
-            plan.ops.push(b(if to.chars().count() > MAX_PATH_CHARS {
+        if occupied(&to) || check_destination_max(&to, max_chars).is_err() {
+            plan.ops.push(b(if to.chars().count() > max_chars {
                 MoveBlock::PathTooLong
             } else {
                 MoveBlock::Conflict

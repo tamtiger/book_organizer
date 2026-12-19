@@ -14,6 +14,8 @@
 - Cài đặt `scanExtensions` (mặc định pdf, epub, mobi, azw3, djvu, chm; bật thêm txt, docx nếu cần): quét chỉ lập chỉ mục các đuôi này, nên ảnh bìa, `.opf`, `.exe` trùng nhau không còn thành nhóm trùng. Quét lại với bộ lọc hẹp hơn xóa dòng cũ khỏi cơ sở dữ liệu, không đụng file trên đĩa.
 - Thư mục gốc offline (ví dụ rút ổ ngoài) không còn làm cả lần quét bị từ chối: các gốc còn lại vẫn được quét, kết quả có `offlineRoots`, cột `roots.online` được ghi, và xem trước hoặc áp dụng file thuộc gốc offline bị chặn với lý do `root_offline`.
 - `Service::scan_errors` và lệnh Tauri `scan_errors` liệt kê các file lỗi khi quét (bị khóa, bị từ chối quyền, không đọc được) kèm lý do; màn hình hiển thị sẽ làm ở task giao diện.
+- Trạng thái lô mới `done_with_issues` (xong nhưng có op lỗi, bỏ qua hoặc bị chặn; hoàn tác được) và `nothing_done` (không làm được gì; không hoàn tác được); Lịch sử có nhãn "Xong, có vấn đề" và "Không làm được gì". `recover` báo cả các op di chuyển đã đối soát.
+- `RenameRowDto.truncated` cho biết tên mới đã bị cắt ngắn; xem trước di chuyển chặn thư mục đích dưới thư mục hệ thống Windows (`dest_system_dir`).
 
 ### Thay đổi
 - Tách `mover.rs`, `service.rs`, `service_classify.rs` thành các module con dưới 500 dòng; thu hẹp phạm vi `pub` của các module `service_*`; lưu trữ spike S1 sang `spikes/archive/s1-metadata`.
@@ -32,6 +34,9 @@
 - Bản xem trước đổi tên được lưu bền trong cơ sở dữ liệu, nên `rename_plan_changed` còn hiệu lực sau khi khởi động lại ứng dụng.
 - Quét hai thư mục chồng nhau, hoặc cùng một thư mục viết `x`, `x/`, `X`, không còn nhân một file vật lý thành 2 đến 3 dòng và không còn đếm gấp dung lượng thu hồi; gốc chồng nhau từ cơ sở dữ liệu cũ được gộp sau một lần quét hoàn tất (giữ nguyên chủ đề đã gán và metadata).
 - Quét lần đầu không còn chậm theo bậc hai khi nhiều file cùng dung lượng (12.000 file thử: 6.000 file cùng dung lượng từ 20,0 giây xuống 1,1 giây).
+- Áp dụng xóa trùng xác minh bản giữ bằng băm toàn bộ trước khi đưa bản trùng vào Thùng rác, nên bản giữ bị sửa nội dung nhưng khôi phục cùng size và mtime không còn làm mất bản duy nhất (op bị bỏ qua với lý do `no_surviving_copy`).
+- Đổi tên coi tên trùng sau chuẩn hóa NFC và không phân biệt hoa thường là xung đột (thêm hậu tố), kể cả với file sẵn có trên đĩa; chủ đề trùng theo NFC và chữ hoa Unicode (`LẬP TRÌNH` và `Lập trình`) bị từ chối với `topic_exists`.
+- Đổi tên không còn bị chặn `path_too_long` khi đường dẫn mới không dài hơn đường dẫn hiện có; hoàn tác lô `interrupted` hoặc `cancelled` đánh dấu các op chưa chạy là `skipped/not_run` thay vì để treo `pending`.
 - Thư mục không đọc được chỉ khiến giữ lại các dòng nằm dưới nó; file đã xóa ở nơi khác trong cùng root vẫn được dọn.
 - Hủy hoàn tác khi chưa khôi phục file nào không đổi lô thành `partially_undone`; lô bị người dùng hủy có trạng thái riêng `cancelled` (thay vì `interrupted`), hoàn tác được như lô thường.
 - Đích di chuyển có khoảng trắng đầu/cuối được kiểm tra và dùng cùng một giá trị đã cắt.
