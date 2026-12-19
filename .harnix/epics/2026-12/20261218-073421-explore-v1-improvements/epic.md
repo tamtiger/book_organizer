@@ -6,7 +6,7 @@ Sửa lỗi và cải tiến sau khi dùng thử thực tế, thêm dark theme m
 
 ## Next task
 
-- `20261218-073426-ui-dark-theme` — Dark theme mặc định với công tắc Tối, Sáng, Theo hệ thống (`planning`)
+Không còn task nào chưa hoàn tất.
 
 ## Members (5 tasks)
 
@@ -16,7 +16,7 @@ Sửa lỗi và cải tiến sau khi dùng thử thực tế, thêm dark theme m
 | 2 | `20261218-073423-core-apply-hardening` | Cứng hóa áp dụng: kiểm bản giữ bằng băm, đổi tên NFC, chủ đề trùng, trạng thái lô, tên dài | `full` | `completed` |
 | 3 | `20261218-073424-ui-flow-fixes` | Luồng nhóm trùng và kế hoạch trên giao diện: đổi bản giữ, tải lại sau áp dụng, giữ lựa chọn | `full` | `completed` |
 | 4 | `20261218-073425-ui-polish-a11y` | Hoàn thiện giao diện: bố cục hẹp, lỗi theo màn, focus và trợ năng, tóm tắt quét, cài đặt | `full` | `completed` |
-| 5 | `20261218-073426-ui-dark-theme` | Dark theme mặc định với công tắc Tối, Sáng, Theo hệ thống | `full` | `planning` |
+| 5 | `20261218-073426-ui-dark-theme` | Dark theme mặc định với công tắc Tối, Sáng, Theo hệ thống | `full` | `completed` |
 
 ## Task Overview & Scope
 
@@ -46,9 +46,9 @@ Sửa lỗi và cải tiến sau khi dùng thử thực tế, thêm dark theme m
 
 ### 5. `20261218-073426-ui-dark-theme` — Dark theme mặc định với công tắc Tối, Sáng, Theo hệ thống
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Thêm dark theme mặc định bằng biến CSS, công tắc Tối, Sáng, Theo hệ thống trong Cài đặt, không nháy sáng khi khởi động, test và ảnh chụp cả hai theme theo spec.md của epic.
-- **Tiêu chí nghiệm thu:** 1 tiêu chí
+- **Tiêu chí nghiệm thu:** 5 tiêu chí
 
 ## Supporting Artifacts
 

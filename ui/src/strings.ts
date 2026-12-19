@@ -253,6 +253,10 @@ export const S = {
     scanNeedOne: "Hãy chọn ít nhất một định dạng để quét.",
     loadFailed: "Không tải được cài đặt.",
     retry: "Thử lại",
+    themeTitle: "Giao diện",
+    themeDark: "Tối",
+    themeLight: "Sáng",
+    themeSystem: "Theo hệ thống",
   },
   scan: {
     title: "Chọn thư mục để quét",

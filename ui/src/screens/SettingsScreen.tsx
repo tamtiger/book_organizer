@@ -3,6 +3,7 @@ import type { Api } from "../api";
 import { isErrorDto } from "../api";
 import { S } from "../strings";
 import type { SettingsDto } from "../types";
+import { ThemeSwitch } from "./ThemeSwitch";
 
 /** Formats the scanner knows about; the first six are on by default. */
 const SCAN_FORMATS = ["pdf", "epub", "mobi", "azw3", "djvu", "chm", "txt", "docx"];
@@ -200,6 +201,7 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved }: Pr
         </label>
         <p className="note">{S.settings.watchNote}</p>
       </fieldset>
+      <ThemeSwitch />
       <footer className="bar">
         <button className="primary" onClick={save}>
           {S.settings.save}

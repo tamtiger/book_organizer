@@ -4,37 +4,194 @@
   "id": "20261218-073426-ui-dark-theme",
   "title": "Dark theme mặc định với công tắc Tối, Sáng, Theo hệ thống",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Thêm dark theme mặc định bằng biến CSS, công tắc Tối, Sáng, Theo hệ thống trong Cài đặt, không nháy sáng khi khởi động, test và ảnh chụp cả hai theme theo spec.md của epic.",
   "nonGoals": [],
   "epicId": "20261218-073421-explore-v1-improvements",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Dark theme mặc định với công tắc Tối, Sáng, Theo hệ thống",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Dark là mặc định và không nháy sáng: `ui/index.html` nạp đồng bộ trong head một script ngoài `ui/public/theme-init.js` (không nội tuyến vì CSP của Tauri là default-src 'self'; không defer, không module) chạy trước khi React dựng, đọc lựa chọn từ `localStorage` (khóa `bo-theme`: `dark`, `light`, `system`; mặc định `dark` khi chưa có hoặc giá trị lạ) và đặt `data-theme` lẫn `color-scheme` trên `<html>`; `ui/src/theme.ts` có hàm thuần `resolveTheme(pref, prefersDark)` và `applyTheme` dùng cùng quy tắc, test khẳng định theme-init.js và theme.ts khớp (cùng khóa, cùng mặc định); `main.tsx` gọi `applyTheme` trước `bootApp`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Cài đặt có công tắc Tối, Sáng, Theo hệ thống (mặc định Tối): đổi có hiệu lực ngay, được lưu vào `localStorage` và khôi phục khi mở lại; \"Theo hệ thống\" theo `prefers-color-scheme` và tự cập nhật khi hệ thống đổi (sự kiện `change` của `matchMedia`); chuỗi nằm trong `strings.ts`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Toàn bộ màu đi qua biến CSS: `styles.css` định nghĩa token cho nền, chữ, chữ phụ, viền, nút, nút chính, focus ring, lỗi, cảnh báo, thành công, huy hiệu, modal và lớp phủ ở khối `:root[data-theme=\"dark\"]` và `:root[data-theme=\"light\"]`; ngoài hai khối token không còn màu hard-code (hex, rgb, rgba) trong `styles.css` và không có màu nội tuyến trong `.tsx`; `color-scheme` được đặt đúng nên ô nhập, select, thanh cuộn gốc cũng theo theme.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Tương phản WCAG AA ở cả hai theme: test tính tỉ lệ tương phản từ giá trị token và khẳng định tối thiểu 4,5:1 cho các cặp chữ trên nền (chữ thường, chữ phụ, chữ nút chính, lỗi, cảnh báo, thành công, huy hiệu, liên kết/focus ring tối thiểu 3:1 so với nền).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Không hồi quy: toàn bộ test giao diện và build TypeScript sạch; giao diện Sáng giữ diện mạo gần như hiện tại.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1",
+        "ev-check-3-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Test dark theme (ac-1..ac-4)",
+      "command": "npm run test -- theme",
+      "cwd": "ui",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
       ],
       "inputs": [
-        "**"
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-2",
+      "description": "Build TypeScript và vite (ac-5)",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-3",
+      "description": "Toàn bộ test giao diện (ac-5)",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
       ]
     }
   ],
-  "evidence": [],
-  "relevantPaths": [],
+  "evidence": [
+    {
+      "id": "task-contract-revision-01",
+      "recordedAt": "2026-12-19T17:14:53.952+07:00",
+      "result": "skipped",
+      "summary": "Task contract revised at persisted replan: CSP của Tauri chặn script nội tuyến nên dùng script ngoài đồng bộ trong head",
+      "artifactPaths": [
+        ".harnix/tasks/20261218-073426-ui-dark-theme/task.json"
+      ]
+    },
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-19T17:19:36.852+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- theme — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "dcfec571fb7454468b4d7da204c93b62eb6080f0a8b82b57655e889a82af379c",
+      "durationMs": 2636
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-19T17:19:41.127+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "3a3a37d6be8e7d5a81a119de0b5d67fdd0db1c85963b4e4e35594df5b0209195",
+      "durationMs": 1179
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-19T17:19:58.396+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "711b5f034a01723fda080015924d8bca4399ea872276b41d141bd79cbdfdc500",
+      "durationMs": 14102
+    }
+  ],
+  "relevantPaths": [
+    "CHANGELOG.md",
+    "ui/index.html",
+    "ui/public/**",
+    "ui/src/**",
+    "ui/tests/**"
+  ],
   "relevantSpecs": [],
   "createdAt": "2026-12-18T07:34:26.566+07:00",
-  "updatedAt": "2026-12-18T07:35:02.467+07:00"
+  "updatedAt": "2026-12-19T17:20:19.472+07:00",
+  "decisions": [
+    {
+      "id": "d-theme-storage",
+      "text": "Lưu lựa chọn theme trong localStorage khóa bo-theme, không thêm vào bảng settings của core",
+      "rationale": "Đọc được đồng bộ trước khi React dựng nên không nháy sáng; là tùy chọn thuần giao diện (đã ghi ở spec epic, người dùng duyệt)"
+    },
+    {
+      "id": "d-inline-script",
+      "text": "Script nội tuyến trong index.html lặp lại quy tắc của theme.ts vì phải chạy trước bundle; test khẳng định hai bản khớp (cùng khóa, cùng giá trị mặc định)",
+      "rationale": "Tránh nháy sáng; Tauri CSP phải cho phép script nội tuyến hoặc dùng cách khác nếu bị chặn: kiểm tra src-tauri/tauri.conf.json"
+    },
+    {
+      "id": "d-light-same",
+      "text": "Theme Sáng giữ đúng bảng màu hiện tại chuyển thành token",
+      "rationale": "Tránh hồi quy thị giác cho ai chọn Sáng"
+    },
+    {
+      "id": "d-csp",
+      "text": "Dùng ui/public/theme-init.js thay cho script nội tuyến",
+      "rationale": "tauri.conf.json csp là default-src 'self'; script ngoài cùng origin được phép và vẫn chạy đồng bộ trước khi React dựng"
+    }
+  ],
+  "completedAt": "2026-12-19T17:20:19.472+07:00"
 }

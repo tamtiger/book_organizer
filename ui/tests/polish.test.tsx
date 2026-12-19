@@ -62,7 +62,7 @@ describe("ac-1 bố cục hẹp và focus", () => {
     expect(bodies(css, ".compare .card")).toMatch(/align-items:\s*flex-start/);
   });
   it("gives select and checkbox a focus ring", () => {
-    const rule = css.split("}").find((r) => r.includes("outline: 3px solid #93c5fd")) ?? "";
+    const rule = css.split("}").find((r) => r.includes("outline: 3px solid var(--focus-ring)")) ?? "";
     expect(rule).toContain("select:focus-visible");
     expect(rule).toContain('input[type="checkbox"]:focus-visible');
   });

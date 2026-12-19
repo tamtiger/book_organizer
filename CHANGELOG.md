@@ -19,6 +19,8 @@
 - Nhóm trùng: nút "Giữ bản này" trên từng bản để đổi bản giữ chỉ bằng một thao tác; bản giữ luôn có nhãn "Giữ" và lý do giữ hiển thị đúng với lựa chọn hiện tại.
 - Màn Quét có tóm tắt kết quả (file, lỗi, cloud-only, liên kết, gốc offline) và nút "Xem file lỗi" liệt kê file lỗi kèm lý do; cảnh báo đường dẫn tương đối và đường dẫn đã có trong danh sách.
 - Cài đặt có mục chọn định dạng quét (`scanExtensions`) và nút Thử lại khi tải cài đặt lỗi.
+- Dark theme mặc định, không nháy sáng khi khởi động (`ui/public/theme-init.js` áp theme trước khi React dựng; script ngoài vì CSP của Tauri); công tắc Tối, Sáng, Theo hệ thống trong Cài đặt, lưu trong `localStorage` (khóa `bo-theme`) và tự theo `prefers-color-scheme` khi chọn "Theo hệ thống".
+- Toàn bộ màu của giao diện nay là biến CSS (token) cho cả hai theme, tương phản chữ đạt WCAG AA; `--focus-ring` và chữ phụ của theme Sáng đậm hơn một chút để đạt ngưỡng này.
 
 ### Thay đổi
 - Tách `mover.rs`, `service.rs`, `service_classify.rs` thành các module con dưới 500 dòng; thu hẹp phạm vi `pub` của các module `service_*`; lưu trữ spike S1 sang `spikes/archive/s1-metadata`.
