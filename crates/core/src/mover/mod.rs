@@ -51,6 +51,8 @@ pub enum MoveBlock {
     PathTooLong,
     SameLocation,
     Conflict,
+    /// The file's folder was unreachable at the last scan.
+    RootOffline,
 }
 
 impl MoveBlock {
@@ -64,6 +66,7 @@ impl MoveBlock {
             MoveBlock::PathTooLong => "path_too_long",
             MoveBlock::SameLocation => "same_location",
             MoveBlock::Conflict => "conflict",
+            MoveBlock::RootOffline => "root_offline",
         }
     }
 }

@@ -70,3 +70,13 @@ impl Recycler for DirRecycler {
         fs::rename(&entry.data_path, to).map_err(|e| RestoreError::Io(e.to_string()))
     }
 }
+
+/// Lets the service index test files of any common extension (`bin`, `txt`, `docx` besides the
+/// book formats), since the default scan filter only keeps book formats.
+pub fn with_test_extensions(svc: crate::service::Service) -> crate::service::Service {
+    let mut s = svc.settings().expect("settings");
+    s.scan_extensions
+        .extend(["bin", "txt", "docx"].iter().map(|e| e.to_string()));
+    svc.save_settings(&s).expect("save settings");
+    svc
+}

@@ -123,8 +123,9 @@ fn progress_scan_result_and_history_dtos() {
             full_hashed: 4,
             metadata_read: 5,
             scan_pdfs: 6,
+            offline_roots: vec!["E:\\Sach".into()],
         }),
-        json!({"status": "completed", "filesSeen": 10, "errors": 0, "reparse": 1, "cloudOnly": 2, "headTailHashed": 3, "fullHashed": 4, "metadataRead": 5, "scanPdfs": 6})
+        json!({"status": "completed", "filesSeen": 10, "errors": 0, "reparse": 1, "cloudOnly": 2, "headTailHashed": 3, "fullHashed": 4, "metadataRead": 5, "scanPdfs": 6, "offlineRoots": ["E:\\Sach"]})
     );
     let h = HistoryDto {
         batches: vec![BatchDto {
@@ -199,7 +200,8 @@ fn similar_and_settings_dtos_have_stable_fields() {
         json!({
             "preferredRoots": [], "formatOrder": ["epub", "pdf", "mobi"],
             "nameThreshold": 0.85, "sizePct": 2.0, "maxBlock": 300,
-            "thresholdHigh": 0.8, "thresholdLow": 0.5, "destRoot": "", "watchMinutes": 0
+            "thresholdHigh": 0.8, "thresholdLow": 0.5, "destRoot": "", "watchMinutes": 0,
+            "scanExtensions": ["pdf", "epub", "mobi", "azw3", "djvu", "chm"]
         })
     );
 }

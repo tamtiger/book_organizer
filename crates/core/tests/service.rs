@@ -69,13 +69,13 @@ fn env() -> Env {
     w(&root, "unique.bin", b"alone");
     let bin = tmp.path().join("bin");
     fs::create_dir_all(&bin).unwrap();
-    let svc = Service::new(
+    let svc = bo_core::testing::with_test_extensions(Service::new(
         tmp.path().join("bo.db"),
         Arc::new(FakeBin {
             dir: bin,
             ..Default::default()
         }),
-    );
+    ));
     Env { _tmp: tmp, root, svc }
 }
 

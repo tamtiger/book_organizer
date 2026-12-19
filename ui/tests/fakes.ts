@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: SettingsDto = {
   thresholdLow: 0.5,
   destRoot: "",
   watchMinutes: 0,
+  scanExtensions: ["pdf", "epub", "mobi", "azw3", "djvu", "chm"],
 };
 
 export const member = (id: number, name: string, ext: string, size: number): MemberDto => ({
@@ -63,6 +64,7 @@ export function makeApi(over: Partial<Api> = {}): Api & { calls: Record<string, 
     preview: rec("preview", async () => ({ ops: [], plannedCount: 0, blockedCount: 0, reclaimableBytes: 0 })),
     apply: rec("apply", async () => ({ batchId: 1, done: 0, skipped: 0, failed: 0, blocked: 0, cancelled: false })),
     history: rec("history", async () => ({ batches: [] })),
+    scanErrors: rec("scanErrors", async () => []),
     undo: rec("undo", async (id: number) => ({ batchId: id, restored: 0, skipped: 0 })),
     pickSaveFile: rec("pickSaveFile", async () => "E:\\out.csv"),
     exportCsv: rec("exportCsv", async () => ({ rows: 0 })),

@@ -20,6 +20,7 @@ use crate::namehint::NameOrder;
 use crate::planner::{self, OpStatus, Plan, PlanError, Selection};
 use crate::recycle::caps_for;
 use crate::scanner::{Progress, RunStatus, ScanError, ScanOptions, scan as scan_roots};
+use crate::scanner_roots::{mark_offline, normalize_roots};
 use crate::settings::Settings;
 use crate::similar::{SimilarGroup, similar_groups};
 use crate::store::{Store, StoreError};
@@ -38,6 +39,24 @@ mod map;
 
 pub use dto::*;
 pub(crate) use map::*;
+
+fn root_missing_err() -> ErrorDto {
+    ErrorDto::new("root_not_found", "Thư mục cần quét không hợp lệ.")
+}
+
+/// Files of a folder that was unreachable at the last scan are not touched: their copies may
+/// not be where the index says.
+fn block_offline(store: &Store, plan: &mut Plan) -> rusqlite::Result<()> {
+    let mut st = store
+        .conn()
+        .prepare("SELECT 1 FROM files f JOIN roots r ON r.id = f.root_id WHERE f.id = ?1 AND r.online = 0")?;
+    for op in &mut plan.ops {
+        if op.status == OpStatus::Planned && st.exists([op.file_row_id])? {
+            op.status = OpStatus::Blocked(planner::BlockReason::RootOffline);
+        }
+    }
+    Ok(())
+}
 
 // ---------------------------------------------------------------- service
 
@@ -68,10 +87,11 @@ impl Service {
         if roots.is_empty() {
             return Err(ErrorDto::new("no_roots", "Chưa chọn thư mục nào để quét."));
         }
-        if roots.iter().any(|r| !r.is_dir()) {
+        // A folder that is gone (unplugged drive) is skipped by the scan; only "none reachable" fails.
+        if !roots.iter().any(|r| r.is_dir()) {
             return Err(ErrorDto::new(
                 "root_not_found",
-                "Một thư mục cần quét không tồn tại hoặc không truy cập được.",
+                "Không có thư mục nào để quét tồn tại hoặc truy cập được.",
             ));
         }
         Ok(())
@@ -114,11 +134,18 @@ impl Service {
     ) -> Result<ScanResultDto, ErrorDto> {
         Self::check_roots(roots)?;
         let mut store = self.store()?;
+        let (reachable, missing): (Vec<PathBuf>, Vec<PathBuf>) = roots.iter().cloned().partition(|r| r.is_dir());
+        let offline = normalize_roots(&missing).map_err(|_| root_missing_err())?;
+        let online = normalize_roots(&reachable).map_err(|_| root_missing_err())?;
+        mark_offline(store.conn(), &offline).map_err(sqlite_err)?;
         let opts = ScanOptions {
             excludes: excludes.to_vec(),
+            extensions: crate::settings::normalize_extensions(
+                &Settings::load(&store).map_err(store_err)?.scan_extensions,
+            ),
         };
         let mut last = Progress::default();
-        let s = scan_roots(&mut store, roots, &opts, ctl, &mut |p| {
+        let s = scan_roots(&mut store, &online, &opts, ctl, &mut |p| {
             last = *p;
             progress(&ProgressDto {
                 phase: "scanning".into(),
@@ -141,6 +168,7 @@ impl Service {
             full_hashed: 0,
             metadata_read: 0,
             scan_pdfs: 0,
+            offline_roots: offline.iter().map(|p| p.to_string_lossy().into_owned()).collect(),
         };
         if s.status == RunStatus::Cancelled {
             progress(&ProgressDto {
@@ -194,6 +222,26 @@ impl Service {
             errors: res.errors,
         });
         Ok(res)
+    }
+
+    /// Files the last scans could not open (`status = 'error'`), by path, at most `limit`.
+    pub fn scan_errors(&self, limit: usize) -> Result<Vec<ScanErrorDto>, ErrorDto> {
+        let store = self.store()?;
+        let mut st = store
+            .conn()
+            .prepare("SELECT path, COALESCE(error_reason, 'unreadable') FROM files WHERE status = 'error' ORDER BY path LIMIT ?1")
+            .map_err(sqlite_err)?;
+        let rows = st
+            .query_map([limit as i64], |r| {
+                Ok(ScanErrorDto {
+                    path: r.get(0)?,
+                    reason: r.get(1)?,
+                })
+            })
+            .map_err(sqlite_err)?
+            .collect::<Result<_, _>>()
+            .map_err(sqlite_err)?;
+        Ok(rows)
     }
 
     /// Duplicate groups, most reclaimable space first (ties by id for a stable order).
@@ -260,8 +308,9 @@ impl Service {
     }
 
     pub fn save_settings(&self, s: &SettingsDto) -> Result<SettingsDto, ErrorDto> {
-        s.validate().map_err(|m| ErrorDto::new("bad_settings", &m))?;
         let mut clean = s.clone();
+        clean.scan_extensions = crate::settings::normalize_extensions(&clean.scan_extensions);
+        clean.validate().map_err(|m| ErrorDto::new("bad_settings", &m))?;
         clean.format_order = clean.format_order.iter().map(|e| e.to_lowercase()).collect();
         clean.save(&self.store()?).map_err(store_err)?;
         Ok(clean)
@@ -302,7 +351,9 @@ impl Service {
             });
         }
         let caps = caps_for(store).map_err(store_err)?;
-        planner::plan(&groups, &selections, &caps).map_err(plan_err)
+        let mut plan = planner::plan(&groups, &selections, &caps).map_err(plan_err)?;
+        block_offline(store, &mut plan).map_err(sqlite_err)?;
+        Ok(plan)
     }
 
     pub fn preview(&self, sels: &[SelectionDto]) -> Result<PlanDto, ErrorDto> {

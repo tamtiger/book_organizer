@@ -169,7 +169,7 @@ describe("Di chuyển", () => {
   };
 
   async function toPreview(over: Partial<Api> = {}) {
-    const ctx = await open({ settings: async () => ({ preferredRoots: [], formatOrder: ["epub"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "E:\\Kho", watchMinutes: 0 }), previewMove: async () => plan, ...over });
+    const ctx = await open({ settings: async () => ({ preferredRoots: [], formatOrder: ["epub"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "E:\\Kho", watchMinutes: 0, scanExtensions: ["pdf"] }), previewMove: async () => plan, ...over });
     await ctx.user.click(screen.getByRole("checkbox", { name: "Chọn Clean Code.pdf" }));
     await ctx.user.click(screen.getByRole("checkbox", { name: "Chọn Mắt biếc.pdf" }));
     await ctx.user.click(screen.getByRole("button", { name: "Xem trước di chuyển" }));

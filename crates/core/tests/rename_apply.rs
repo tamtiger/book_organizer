@@ -210,10 +210,10 @@ fn service_apply_rename_changes_names_reports_files_and_undoes() {
     for n in ["alpha.txt", "beta.txt", "gamma.txt"] {
         fs::write(root.join(n), n).unwrap();
     }
-    let svc = Service::new(
+    let svc = bo_core::testing::with_test_extensions(Service::new(
         tmp.path().join("bo.db"),
         Arc::new(DirRecycler::new(tmp.path().join("bin")).unwrap()),
-    );
+    ));
     svc.scan(std::slice::from_ref(&root), &[], &ScanControl::new(), &mut |_| {})
         .unwrap();
     let ids: Vec<i64> = svc
@@ -277,10 +277,10 @@ fn excluded_files_keep_the_numbering_the_preview_showed() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("lib");
         std::fs::create_dir_all(&root).unwrap();
-        let svc = bo_core::service::Service::new(
+        let svc = bo_core::testing::with_test_extensions(bo_core::service::Service::new(
             tmp.path().join("bo.db"),
             std::sync::Arc::new(bo_core::testing::DirRecycler::new(tmp.path().join("bin")).unwrap()),
-        );
+        ));
         std::mem::forget(tmp);
         (svc, root)
     };
@@ -317,10 +317,10 @@ fn apply_refuses_when_the_data_changed_since_the_preview() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("lib");
     std::fs::create_dir_all(&root).unwrap();
-    let svc = bo_core::service::Service::new(
+    let svc = bo_core::testing::with_test_extensions(bo_core::service::Service::new(
         tmp.path().join("bo.db"),
         std::sync::Arc::new(bo_core::testing::DirRecycler::new(tmp.path().join("bin")).unwrap()),
-    );
+    ));
     std::fs::write(root.join("a.txt"), b"a").unwrap();
     let rescan = || {
         svc.scan(std::slice::from_ref(&root), &[], &ScanControl::new(), &mut |_| {})
@@ -362,10 +362,10 @@ fn preview_digest_survives_a_restart_and_is_consumed_by_apply() {
     let root = tmp.path().join("lib");
     std::fs::create_dir_all(&root).unwrap();
     let open = || {
-        Service::new(
+        bo_core::testing::with_test_extensions(Service::new(
             tmp.path().join("bo.db"),
             Arc::new(DirRecycler::new(tmp.path().join("bin")).unwrap()),
-        )
+        ))
     };
     let svc = open();
     std::fs::write(root.join("a.txt"), b"a").unwrap();

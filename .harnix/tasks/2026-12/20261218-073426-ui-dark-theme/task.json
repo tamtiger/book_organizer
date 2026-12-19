@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261218-073426-ui-dark-theme",
+  "title": "Dark theme mặc định với công tắc Tối, Sáng, Theo hệ thống",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Thêm dark theme mặc định bằng biến CSS, công tắc Tối, Sáng, Theo hệ thống trong Cài đặt, không nháy sáng khi khởi động, test và ảnh chụp cả hai theme theo spec.md của epic.",
+  "nonGoals": [],
+  "epicId": "20261218-073421-explore-v1-improvements",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Dark theme mặc định với công tắc Tối, Sáng, Theo hệ thống",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-18T07:34:26.566+07:00",
+  "updatedAt": "2026-12-18T07:35:02.467+07:00"
+}

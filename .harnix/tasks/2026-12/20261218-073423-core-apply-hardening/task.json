@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261218-073423-core-apply-hardening",
+  "title": "Cứng hóa áp dụng: kiểm bản giữ bằng băm, đổi tên NFC, chủ đề trùng, trạng thái lô, tên dài",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Sửa L3, L4, L5, L6, L7, L8, L11, L12 trong lõi áp dụng theo spec.md của epic: xác minh bản giữ bằng băm, tên trùng sau NFC, chủ đề trùng, trạng thái lô chính xác, đổi tên đường dẫn dài, chặn thư mục hệ thống.",
+  "nonGoals": [],
+  "epicId": "20261218-073421-explore-v1-improvements",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Cứng hóa áp dụng: kiểm bản giữ bằng băm, đổi tên NFC, chủ đề trùng, trạng thái lô, tên dài",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-18T07:34:23.566+07:00",
+  "updatedAt": "2026-12-18T07:35:00.645+07:00"
+}

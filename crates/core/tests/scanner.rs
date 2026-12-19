@@ -59,6 +59,7 @@ fn ext(p: &Path) -> PathBuf {
 fn run_scan(store: &mut Store, root: &Path, excludes: &[&str]) -> bo_core::scanner::ScanSummary {
     let opts = ScanOptions {
         excludes: excludes.iter().map(|s| s.to_string()).collect(),
+        ..Default::default()
     };
     scan(store, &[root.to_path_buf()], &opts, &ScanControl::new(), &mut |_| {}).unwrap()
 }

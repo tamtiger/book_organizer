@@ -183,6 +183,7 @@ export const S = {
       bad_path: "Đường dẫn không hợp lệ",
       path_too_long: "Đường dẫn dài quá 259 ký tự",
       conflict: "Không tìm được tên trống",
+      root_offline: "Thư mục chứa file này đang không truy cập được; hãy cắm lại và quét lại",
     } as Record<string, string>,
   },
   similar: {
@@ -333,6 +334,7 @@ export const S = {
     no_recycle_bin: "Ổ này không có Thùng rác (ổ mạng hoặc không rõ)",
     too_large_for_bin: "File quá lớn cho Thùng rác",
     cloud_only: "File chỉ có trên cloud hoặc là liên kết",
+    root_offline: "Thư mục chứa file này đang không truy cập được (ổ bị rút?); hãy cắm lại và quét lại",
   } as Record<string, string>,
   errors: {
     generic: "Đã xảy ra lỗi. Hãy thử lại.",

@@ -57,6 +57,7 @@ function checkSettings(s: SettingsDto): string | null {
   const ok = (v: number) => v > 0 && v <= 1;
   if (!(ok(s.thresholdHigh) && ok(s.thresholdLow) && s.thresholdLow <= s.thresholdHigh)) return "Ngưỡng tin cậy phải trong khoảng (0; 1] và ngưỡng thấp không lớn hơn ngưỡng cao.";
   if (s.watchMinutes !== 0 && !(Number.isInteger(s.watchMinutes) && s.watchMinutes >= 5 && s.watchMinutes <= 1440)) return "Chu kỳ theo dõi phải là 0 (tắt) hoặc từ 5 đến 1440 phút.";
+  if (s.scanExtensions.length === 0 || s.scanExtensions.length > 30 || s.scanExtensions.some((e) => !/^[A-Za-z0-9]{1,8}$/.test(e))) return "Danh sách định dạng cần quét không được để trống, tối đa 30 mục, mỗi mục chỉ gồm chữ và số (tối đa 8 ký tự).";
   if (s.destRoot.trim() !== "" && !ABSOLUTE.test(s.destRoot.trim())) return "Thư mục đích phải là đường dẫn đầy đủ (ví dụ D:\\Sách).";
   return null;
 }
@@ -123,7 +124,7 @@ function sampleSimilar(): SimilarGroupDto[] {
 export function createMockApi(): Api {
   const groups = sampleGroups();
   let similar = sampleSimilar();
-  let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0 };
+  let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0, scanExtensions: ["pdf", "epub", "mobi", "azw3", "djvu", "chm"] };
   const batches: BatchDto[] = [];
   /** What each batch moved, so undo can put it back (delete batches have nothing to restore). */
   const moved = new Map<number, { id: number; from: string; to: string }[]>();
@@ -297,7 +298,7 @@ export function createMockApi(): Api {
         if (seen >= 1500) {
           window.clearInterval(timer);
           timer = undefined;
-          emit((h) => h.onFinished({ status: "completed", filesSeen: seen, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 12, fullHashed: 5, metadataRead: 0, scanPdfs: 0 }));
+          emit((h) => h.onFinished({ status: "completed", filesSeen: seen, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 12, fullHashed: 5, metadataRead: 0, scanPdfs: 0, offlineRoots: [] }));
         }
       }, 300);
     },
@@ -305,7 +306,7 @@ export function createMockApi(): Api {
       if (timer === undefined) return false;
       window.clearInterval(timer);
       timer = undefined;
-      emit((h) => h.onFinished({ status: "cancelled", filesSeen: 0, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0, metadataRead: 0, scanPdfs: 0 }));
+      emit((h) => h.onFinished({ status: "cancelled", filesSeen: 0, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0, metadataRead: 0, scanPdfs: 0, offlineRoots: [] }));
       return true;
     },
     async batchCancel() {
@@ -337,6 +338,13 @@ export function createMockApi(): Api {
     },
     async history() {
       return { batches };
+    },
+    async scanErrors(limit) {
+      const all = [
+        { path: "D:\\Sach\\Dang mo.pdf", reason: "locked" },
+        { path: "D:\\Sach\\Rieng tu.epub", reason: "access_denied" },
+      ];
+      return all.slice(0, Math.max(0, limit));
     },
     async undo(batchId) {
       const b = batches.find((x) => x.id === batchId);
@@ -378,7 +386,7 @@ export function createMockApi(): Api {
     async saveSettings(s) {
       const bad = checkSettings(s);
       if (bad) return fail("bad_settings", bad);
-      settings = { ...s };
+      settings = { ...s, scanExtensions: [...new Set(s.scanExtensions.map((e) => e.trim().replace(/^\./, "").toLowerCase()))] };
       return settings;
     },
     async reveal() {},

@@ -15,6 +15,7 @@ import type {
   RenameRequestDto,
   RulesetDto,
   ProgressDto,
+  ScanErrorDto,
   ScanResultDto,
   SelectionDto,
   SettingsDto,
@@ -43,6 +44,8 @@ export interface Api {
   preview(selections: SelectionDto[]): Promise<PlanDto>;
   apply(selections: SelectionDto[]): Promise<ApplyResultDto>;
   history(): Promise<HistoryDto>;
+  /** Files the scan could not open (locked, access denied...), by path, at most `limit`. */
+  scanErrors(limit: number): Promise<ScanErrorDto[]>;
   undo(batchId: number): Promise<UndoResultDto>;
   pickFolder(): Promise<string | null>;
   /** Asks where to save a CSV; `null` when the user cancels. */
@@ -104,6 +107,7 @@ export async function createTauriApi(): Promise<Api> {
     preview: (selections) => invoke("preview", { selections }),
     apply: (selections) => invoke("apply", { selections }),
     history: () => invoke("history"),
+    scanErrors: (limit) => invoke("scan_errors", { limit }),
     undo: (batchId) => invoke("undo", { batchId }),
     similarGroups: () => invoke("similar_groups"),
     dismissSimilar: (groupId) => invoke("dismiss_similar", { groupId }),

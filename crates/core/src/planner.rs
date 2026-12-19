@@ -29,6 +29,8 @@ pub enum BlockReason {
     NoRecycleBin,
     TooLargeForBin,
     CloudOnly,
+    /// The folder was unreachable at the last scan (unplugged drive).
+    RootOffline,
 }
 
 impl BlockReason {
@@ -37,6 +39,7 @@ impl BlockReason {
             BlockReason::NoRecycleBin => "no_recycle_bin",
             BlockReason::TooLargeForBin => "too_large_for_bin",
             BlockReason::CloudOnly => "cloud_only",
+            BlockReason::RootOffline => "root_offline",
         }
     }
 }

@@ -28,7 +28,7 @@ fn env() -> Env {
     fs::create_dir_all(&root).unwrap();
     let rec = DirRecycler::new(tmp.path().join("bin")).unwrap();
     let db_dir = tmp.path().to_path_buf();
-    let svc = Service::new(db_dir.join("bo.db"), Arc::new(rec));
+    let svc = bo_core::testing::with_test_extensions(Service::new(db_dir.join("bo.db"), Arc::new(rec)));
     svc.apply_template().unwrap();
     Env {
         _tmp: tmp,

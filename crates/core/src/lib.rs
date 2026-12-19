@@ -19,6 +19,7 @@ pub mod planner;
 pub mod recycle;
 pub mod rename;
 pub mod scanner;
+pub mod scanner_roots;
 pub mod service;
 pub(crate) mod service_classify;
 pub(crate) mod service_export;

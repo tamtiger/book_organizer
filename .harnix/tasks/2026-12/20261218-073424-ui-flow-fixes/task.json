@@ -1,0 +1,40 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261218-073424-ui-flow-fixes",
+  "title": "Luồng nhóm trùng và kế hoạch trên giao diện: đổi bản giữ, tải lại sau áp dụng, giữ lựa chọn",
+  "mode": "full",
+  "status": "planning",
+  "checkpoint": "planning",
+  "goal": "Sửa U01, U02, U03, U11, U17, U25, U26 trên giao diện theo spec.md của epic: lọc Nghi trùng, đổi bản giữ, tải lại sau áp dụng, giữ lựa chọn và trạng thái khi đổi màn.",
+  "nonGoals": [],
+  "epicId": "20261218-073421-explore-v1-improvements",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Luồng nhóm trùng và kế hoạch trên giao diện: đổi bản giữ, tải lại sau áp dụng, giữ lựa chọn",
+      "status": "pending",
+      "evidenceIds": []
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "evidence": [],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-18T07:34:24.566+07:00",
+  "updatedAt": "2026-12-18T07:35:01.248+07:00"
+}

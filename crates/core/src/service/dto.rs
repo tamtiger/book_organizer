@@ -48,6 +48,17 @@ pub struct ScanResultDto {
     pub metadata_read: u64,
     /// PDFs whose first page is an image only.
     pub scan_pdfs: u64,
+    /// Requested folders that could not be reached and were skipped (their rows are kept).
+    pub offline_roots: Vec<String>,
+}
+
+/// A file the scanner could not open.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanErrorDto {
+    pub path: String,
+    /// `locked`, `access_denied`, `unreadable` or `vanished`.
+    pub reason: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

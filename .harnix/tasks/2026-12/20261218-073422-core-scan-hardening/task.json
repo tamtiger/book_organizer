@@ -1,0 +1,365 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261218-073422-core-scan-hardening",
+  "title": "Cứng hóa quét: lọc đuôi file, gộp thư mục gốc chồng nhau, thư mục offline, tốc độ quét",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Sửa L10, L2, L1, L9, B5 trong lõi quét theo spec.md của epic: lọc đuôi file, gộp thư mục gốc chồng nhau, quét nhanh khi nhiều file cùng dung lượng, thư mục gốc offline không chặn cả lần quét, file lỗi quét xem được.",
+  "nonGoals": [],
+  "epicId": "20261218-073421-explore-v1-improvements",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Cài đặt có `scanExtensions` (mặc định pdf, epub, mobi, azw3, djvu, chm; txt và docx chỉ khi người dùng bật). Quét chỉ lập chỉ mục file có đuôi trong danh sách: `.jpg`, `.exe`, `.opf` trùng nhau không tạo nhóm trùng. `validate` từ chối danh sách rỗng hoặc đuôi không hợp lệ; dữ liệu cài đặt cũ không có trường này vẫn nạp được với mặc định.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Quét lại với bộ lọc hẹp hơn xóa các dòng DB nằm ngoài bộ lọc (không đụng file trên đĩa); dòng còn trong bộ lọc giữ nguyên hash, metadata và gán chủ đề.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Thư mục gốc được chuẩn hóa (đường dẫn tuyệt đối, bỏ dấu `\\` cuối, không phân biệt hoa thường) và gốc nằm trong gốc khác được gộp trước khi quét; mỗi file vật lý đúng một dòng; DB cũ có gốc chồng nhau được gộp sau một lần quét hoàn tất; dung lượng thu hồi ở xem trước không bị đếm gấp.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Truy vấn CARRY_OVER dùng chỉ mục `files_identity`: `EXPLAIN QUERY PLAN` không còn quét theo `files_size`; quét lần đầu 6.000 file cùng dung lượng không chậm hơn 3 lần so với 6.000 file khác dung lượng; kết quả quét không đổi (cùng số dòng, hash carry-over vẫn đúng khi đổi tên).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Thư mục gốc offline không làm cả lần quét bị từ chối: các gốc còn lại được quét, `ScanResultDto` có `offlineRoots`, `roots.online` được ghi 0 rồi 1 khi trở lại, dòng của gốc offline không bị dọn; xem trước và áp dụng file thuộc gốc offline báo `blocked` với lý do `root_offline`; mọi gốc đều offline thì vẫn trả `root_not_found`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "`Service::scan_errors` trả danh sách file lỗi khi quét (đường dẫn, lý do locked, access_denied, unreadable); lệnh Tauri `scan_errors`, `types.ts`, `api.ts`, `mockApi.ts` đồng bộ và test hợp đồng xanh.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1",
+        "ev-check-3-1"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "Không hồi quy: test Rust toàn workspace, clippy, rustfmt, kiểm tra tài liệu và test giao diện đều sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-4-1",
+        "ev-check-5-1",
+        "ev-check-6-1",
+        "ev-check-7-1",
+        "ev-check-8-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Test cứng hóa quét: lọc đuôi, gộp gốc, chỉ mục, gốc offline, lỗi quét (ac-1..ac-5)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test scan_hardening"
+    },
+    {
+      "id": "check-2",
+      "description": "Lệnh Tauri scan_errors và DTO (ac-6)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test -p bo_app"
+    },
+    {
+      "id": "check-3",
+      "description": "Test hợp đồng giao diện và Rust khớp nhau (ac-6)",
+      "command": "npm run test -- contract",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-4",
+      "description": "Toàn bộ test giao diện (ac-7)",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-5",
+      "description": "clippy không cảnh báo (ac-7)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo clippy --workspace --all-targets -- -D warnings"
+    },
+    {
+      "id": "check-6",
+      "description": "rustfmt (ac-7)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-7",
+      "description": "Tài liệu khớp code (ac-7)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "python tools/check_docs.py"
+    },
+    {
+      "id": "check-8",
+      "description": "Toàn bộ test workspace (ac-7)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-19T16:27:15.792+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test scan_hardening — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "ad0bda7ad580754e20299977b2e1d41a428f512dbe98de115ef5bef91f979992",
+      "durationMs": 16820
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-19T16:27:21.092+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "14d4aa82d2159a92b43d54be9f9ae8c150f58dd3999c00dc36d1ec8b5400351c",
+      "durationMs": 1619
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-19T16:27:26.839+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- contract — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "54e204c0e1a3b0b2d9d40e6146f147dbdfb75a132f37364e10a81bdde0bccfe9",
+      "durationMs": 2476
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-19T16:27:43.534+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a494f730ff08d619c02943ce5fba46322c66f5a3720254e1f01e972c0dda431f",
+      "durationMs": 13473
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-19T16:27:48.014+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "88d73e4b20e7069e17129ff727a7fa86ed1291f4d6796b0c4db813607059b6e1",
+      "durationMs": 991
+    },
+    {
+      "id": "ev-check-6-1",
+      "checkId": "check-6",
+      "recordedAt": "2026-12-19T16:27:51.054+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e9ac5218b817ffb21d60063a8e2b4e47cd26c666bd5bba26d0b3c7241b6c3e51",
+      "durationMs": 415
+    },
+    {
+      "id": "ev-check-7-1",
+      "checkId": "check-7",
+      "recordedAt": "2026-12-19T16:27:54.399+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0e8328d592c02f567349d3794f9a607a375c55bc8b2826ddf47b54177edaec72",
+      "durationMs": 153
+    },
+    {
+      "id": "ev-check-8-1",
+      "checkId": "check-8",
+      "recordedAt": "2026-12-19T16:28:28.521+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d9be8d9568ef4c9fa17244d5ac2be8d60f367fed76dfba79a42f72288d03f83c",
+      "durationMs": 30230
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-18T07:34:22.566+07:00",
+  "updatedAt": "2026-12-19T16:28:48.465+07:00",
+  "decisions": [
+    {
+      "id": "d-ext-filter",
+      "text": "Bộ lọc đuôi là cài đặt `scanExtensions`, áp ở lúc quét (ScanOptions.extensions; rỗng = không lọc cho bo-cli)",
+      "rationale": "Lọc ở nguồn nên mọi màn hình và nhóm trùng nhất quán; dòng cũ ngoài bộ lọc bị dọn ở lần quét hoàn tất kế tiếp, không đụng file trên đĩa"
+    },
+    {
+      "id": "d-root-normalize",
+      "text": "Chuẩn hóa gốc trong scanner_roots.rs: tuyệt đối, bỏ dấu phân cách cuối, so sánh không phân biệt hoa thường, gộp gốc nằm trong gốc khác; gốc DB cũ nằm trong gốc vừa quét bị gộp sau quét hoàn tất",
+      "rationale": "scanner.rs đã 493 dòng nên tách module mới để giữ giới hạn 500 dòng; không dùng canonicalize để khỏi đổi nghĩa junction"
+    },
+    {
+      "id": "d-carry-index",
+      "text": "Sửa L1 bằng INDEXED BY files_identity trong truy vấn con, không thêm migration",
+      "rationale": "Chỉ mục đã có; sửa bộ lập kế hoạch truy vấn rẻ hơn và không đổi schema"
+    },
+    {
+      "id": "d-offline",
+      "text": "Gốc offline: bỏ qua có cảnh báo, ghi roots.online, apply/preview chặn bằng lý do root_offline",
+      "rationale": "Rút ổ ngoài là kịch bản thường gặp; không được dọn dòng của gốc offline vì file vẫn tồn tại"
+    },
+    {
+      "id": "d-shell-plumbing",
+      "text": "Member này thêm lệnh Tauri scan_errors và kiểu giao diện đủ để hợp đồng khớp; màn hình hiển thị để member ui-polish-a11y",
+      "rationale": "Test hợp đồng buộc Rust, types.ts, api.ts, mockApi.ts đổi cùng nhau"
+    }
+  ],
+  "completedAt": "2026-12-19T16:28:48.465+07:00"
+}

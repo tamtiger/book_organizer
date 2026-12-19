@@ -22,6 +22,23 @@ pub struct Settings {
     pub dest_root: String,
     /// Minutes between automatic re-scans of the last scanned folders; 0 = off.
     pub watch_minutes: u32,
+    /// File extensions (lower case, no dot) the scanner indexes; anything else is ignored.
+    pub scan_extensions: Vec<String>,
+}
+
+/// Formats indexed by default (books only; `txt` and `docx` are opt-in).
+pub const DEFAULT_SCAN_EXTENSIONS: [&str; 6] = ["pdf", "epub", "mobi", "azw3", "djvu", "chm"];
+
+/// Trims, drops a leading dot, lower-cases and removes duplicates (first occurrence wins).
+pub fn normalize_extensions(list: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for e in list {
+        let e = e.trim().trim_start_matches('.').to_lowercase();
+        if !out.contains(&e) {
+            out.push(e);
+        }
+    }
+    out
 }
 
 impl Default for Settings {
@@ -37,6 +54,7 @@ impl Default for Settings {
             threshold_low: 0.5,
             dest_root: String::new(),
             watch_minutes: 0,
+            scan_extensions: DEFAULT_SCAN_EXTENSIONS.iter().map(|e| e.to_string()).collect(),
         }
     }
 }
@@ -113,6 +131,15 @@ impl Settings {
                 .any(|e| e.is_empty() || e.len() > 8 || !e.chars().all(|c| c.is_ascii_alphanumeric()))
         {
             return Err("Thứ tự định dạng chỉ gồm phần mở rộng (chữ và số, tối đa 8 ký tự).".into());
+        }
+        if self.scan_extensions.is_empty()
+            || self.scan_extensions.len() > 30
+            || self
+                .scan_extensions
+                .iter()
+                .any(|e| e.is_empty() || e.len() > 8 || !e.chars().all(|c| c.is_ascii_alphanumeric()))
+        {
+            return Err("Danh sách định dạng cần quét không được để trống, tối đa 30 mục, mỗi mục chỉ gồm chữ và số (tối đa 8 ký tự).".into());
         }
         Ok(())
     }

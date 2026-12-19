@@ -8,8 +8,9 @@ use std::sync::Arc;
 use bo_core::recycle::WinRecycler;
 use bo_core::service::{
     ApplyResultDto, AssignDto, AssignResultDto, ClassificationReportDto, ClustersDto, ErrorDto, ExportResultDto,
-    GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto, RenamePlanDto, RenameRequestDto, RulesetDto, SelectionDto,
-    Service, SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
+    GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto, RenamePlanDto, RenameRequestDto, RulesetDto, ScanErrorDto,
+    SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TopicDto,
+    UndoResultDto,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -91,6 +92,11 @@ async fn apply(core: Shared<'_>, selections: Vec<SelectionDto>) -> Result<ApplyR
 #[tauri::command]
 async fn history(core: Shared<'_>) -> Result<HistoryDto, ErrorDto> {
     blocking(&core, |c| c.history()).await
+}
+
+#[tauri::command]
+async fn scan_errors(core: Shared<'_>, limit: usize) -> Result<Vec<ScanErrorDto>, ErrorDto> {
+    blocking(&core, move |c| c.scan_errors(limit)).await
 }
 
 #[tauri::command]
@@ -276,6 +282,7 @@ pub fn run() {
             preview,
             apply,
             history,
+            scan_errors,
             undo,
             similar_groups,
             dismiss_similar,

@@ -25,6 +25,15 @@ export interface ScanResultDto {
   fullHashed: number;
   metadataRead: number;
   scanPdfs: number;
+  /** Requested folders that could not be reached and were skipped. */
+  offlineRoots: string[];
+}
+
+/** A file the scan could not open. */
+export interface ScanErrorDto {
+  path: string;
+  /** `locked`, `access_denied`, `unreadable` or `vanished`. */
+  reason: string;
 }
 
 export interface MemberDto {
@@ -130,6 +139,8 @@ export interface SettingsDto {
   destRoot: string;
   /** Minutes between automatic re-scans; 0 = off. */
   watchMinutes: number;
+  /** Extensions the scan indexes (lower case, no dot). */
+  scanExtensions: string[];
 }
 
 export interface TopicDto {

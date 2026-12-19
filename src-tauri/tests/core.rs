@@ -34,7 +34,8 @@ fn env_with(make: impl FnOnce(PathBuf) -> Arc<dyn Recycler + Send + Sync>) -> En
         w(&root, n, &vec![1u8; 50_000]);
     }
     w(&root, "u.bin", b"unique");
-    let svc = Service::new(tmp.path().join("bo.db"), make(tmp.path().join("bin")));
+    let svc =
+        bo_core::testing::with_test_extensions(Service::new(tmp.path().join("bo.db"), make(tmp.path().join("bin"))));
     Env {
         tmp,
         root,

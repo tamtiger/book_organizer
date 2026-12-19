@@ -35,10 +35,10 @@ fn env() -> Env {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("lib");
     fs::create_dir_all(&root).unwrap();
-    let svc = Service::new(
+    let svc = bo_core::testing::with_test_extensions(Service::new(
         tmp.path().join("bo.db"),
         Arc::new(DirRecycler::new(tmp.path().join("bin")).unwrap()),
-    );
+    ));
     Env { tmp, root, svc }
 }
 

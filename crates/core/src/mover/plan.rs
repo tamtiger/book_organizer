@@ -6,6 +6,7 @@ pub(super) struct SourceRow {
     mtime: i64,
     flags: i64,
     status: String,
+    online: bool,
 }
 
 /// Builds the plan for `reqs`: validates names, resolves conflicts (numbered suffix, never an
@@ -123,7 +124,7 @@ pub(super) fn plan_once(
         let row: Option<SourceRow> = store
             .conn()
             .query_row(
-                "SELECT path, size, mtime, flags, status FROM files WHERE id = ?1",
+                "SELECT f.path, f.size, f.mtime, f.flags, f.status, r.online FROM files f JOIN roots r ON r.id = f.root_id WHERE f.id = ?1",
                 [r.file_id],
                 |x| {
                     Ok(SourceRow {
@@ -132,6 +133,7 @@ pub(super) fn plan_once(
                         mtime: x.get(2)?,
                         flags: x.get(3)?,
                         status: x.get(4)?,
+                        online: x.get::<_, i64>(5)? != 0,
                     })
                 },
             )
@@ -153,6 +155,10 @@ pub(super) fn plan_once(
         let b = |bl| blocked(&src.path, src.size, src.mtime, bl);
         if !seen_files.insert(r.file_id) {
             plan.ops.push(b(MoveBlock::Conflict));
+            continue;
+        }
+        if !src.online {
+            plan.ops.push(b(MoveBlock::RootOffline));
             continue;
         }
         if src.status != "ok" || !exists(&src.path) {

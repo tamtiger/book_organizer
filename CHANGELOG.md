@@ -11,6 +11,9 @@
 - Test hợp đồng giữa `ui/src/types.ts` và các DTO Rust; biến `BO_DATA_DIR` (chỉ bản debug) để smoke test không đụng cơ sở dữ liệu thật.
 - Migration V9: cột `ops.started_at` và `ops.ended_at` cho nhật ký thao tác.
 - Mục "Dọn dung lượng build" trong README; README viết lại theo trạng thái v1.0.
+- Cài đặt `scanExtensions` (mặc định pdf, epub, mobi, azw3, djvu, chm; bật thêm txt, docx nếu cần): quét chỉ lập chỉ mục các đuôi này, nên ảnh bìa, `.opf`, `.exe` trùng nhau không còn thành nhóm trùng. Quét lại với bộ lọc hẹp hơn xóa dòng cũ khỏi cơ sở dữ liệu, không đụng file trên đĩa.
+- Thư mục gốc offline (ví dụ rút ổ ngoài) không còn làm cả lần quét bị từ chối: các gốc còn lại vẫn được quét, kết quả có `offlineRoots`, cột `roots.online` được ghi, và xem trước hoặc áp dụng file thuộc gốc offline bị chặn với lý do `root_offline`.
+- `Service::scan_errors` và lệnh Tauri `scan_errors` liệt kê các file lỗi khi quét (bị khóa, bị từ chối quyền, không đọc được) kèm lý do; màn hình hiển thị sẽ làm ở task giao diện.
 
 ### Thay đổi
 - Tách `mover.rs`, `service.rs`, `service_classify.rs` thành các module con dưới 500 dòng; thu hẹp phạm vi `pub` của các module `service_*`; lưu trữ spike S1 sang `spikes/archive/s1-metadata`.
@@ -27,6 +30,8 @@
 - Băm file không còn O(n²): cập nhật hash theo `id` và chọn nhóm trùng bằng một lượt `GROUP BY` (5.000 file từ 6,77 giây xuống 0,34 giây, kết quả hash không đổi).
 - Khôi phục sau sập giữa lúc copy khác ổ và recycle nguồn ghi `failed/source_not_removed` khi bản sao đã khớp size và mtime, nên hoàn tác được; trường hợp không chắc vẫn không xóa gì.
 - Bản xem trước đổi tên được lưu bền trong cơ sở dữ liệu, nên `rename_plan_changed` còn hiệu lực sau khi khởi động lại ứng dụng.
+- Quét hai thư mục chồng nhau, hoặc cùng một thư mục viết `x`, `x/`, `X`, không còn nhân một file vật lý thành 2 đến 3 dòng và không còn đếm gấp dung lượng thu hồi; gốc chồng nhau từ cơ sở dữ liệu cũ được gộp sau một lần quét hoàn tất (giữ nguyên chủ đề đã gán và metadata).
+- Quét lần đầu không còn chậm theo bậc hai khi nhiều file cùng dung lượng (12.000 file thử: 6.000 file cùng dung lượng từ 20,0 giây xuống 1,1 giây).
 - Thư mục không đọc được chỉ khiến giữ lại các dòng nằm dưới nó; file đã xóa ở nơi khác trong cùng root vẫn được dọn.
 - Hủy hoàn tác khi chưa khôi phục file nào không đổi lô thành `partially_undone`; lô bị người dùng hủy có trạng thái riêng `cancelled` (thay vì `interrupted`), hoàn tác được như lô thường.
 - Đích di chuyển có khoảng trắng đầu/cuối được kiểm tra và dùng cùng một giá trị đã cắt.

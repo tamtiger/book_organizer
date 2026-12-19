@@ -17,6 +17,7 @@ use unicode_normalization::UnicodeNormalization;
 use windows_sys::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
 
 use crate::control::ScanControl;
+use crate::scanner_roots::{absorb_old_roots, normalize_roots, under_any, upsert_root};
 use crate::store::{Store, StoreError};
 
 pub const FLAG_REPARSE: u32 = 1;
@@ -74,6 +75,8 @@ pub type Result<T> = std::result::Result<T, ScanError>;
 pub struct ScanOptions {
     /// Globs matched (case-insensitively, `/` separators) against paths relative to each root.
     pub excludes: Vec<String>,
+    /// Only files with these extensions (lower case, no dot) are indexed; empty = no filter.
+    pub extensions: Vec<String>,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -215,13 +218,19 @@ ON CONFLICT(root_id,path) DO UPDATE SET
 
 const CARRY_OVER: &str = "
 UPDATE files SET
-  hash_head = (SELECT o.hash_head FROM files o WHERE o.volume_id = files.volume_id AND o.file_id = files.file_id
+  hash_head = (SELECT o.hash_head FROM files o INDEXED BY files_identity WHERE o.volume_id = files.volume_id AND o.file_id = files.file_id
                AND o.size = files.size AND o.mtime = files.mtime AND o.last_seen_run != ?3 AND o.hash_head IS NOT NULL LIMIT 1),
-  hash_tail = (SELECT o.hash_tail FROM files o WHERE o.volume_id = files.volume_id AND o.file_id = files.file_id
+  hash_tail = (SELECT o.hash_tail FROM files o INDEXED BY files_identity WHERE o.volume_id = files.volume_id AND o.file_id = files.file_id
                AND o.size = files.size AND o.mtime = files.mtime AND o.last_seen_run != ?3 AND o.hash_head IS NOT NULL LIMIT 1),
-  hash_full = (SELECT o.hash_full FROM files o WHERE o.volume_id = files.volume_id AND o.file_id = files.file_id
+  hash_full = (SELECT o.hash_full FROM files o INDEXED BY files_identity WHERE o.volume_id = files.volume_id AND o.file_id = files.file_id
                AND o.size = files.size AND o.mtime = files.mtime AND o.last_seen_run != ?3 AND o.hash_head IS NOT NULL LIMIT 1)
 WHERE root_id = ?1 AND path = ?2";
+
+/// The carry-over statement (exposed so a test can check its query plan).
+#[doc(hidden)]
+pub fn carry_over_sql() -> &'static str {
+    CARRY_OVER
+}
 
 /// Creation time in nanoseconds since the Unix epoch (None when the file system has none).
 pub fn ctime_nanos(m: &fs::Metadata) -> Option<i64> {
@@ -243,20 +252,8 @@ pub(crate) fn hex_id(volume: u32, index: u64) -> (String, String) {
     (format!("{volume:08X}"), format!("{index:016X}"))
 }
 
-/// Scan `roots` into `store`. Read-only on the scanned folders.
-/// True when `path` is one of `prefixes` or lies below one (directory boundary, ignoring letter
-/// case as Windows does).
-fn under_any(path: &str, prefixes: &[String]) -> bool {
-    let path = path.to_lowercase();
-    prefixes.iter().any(|p| {
-        let p = p.to_lowercase();
-        path == p
-            || path
-                .strip_prefix(&p)
-                .is_some_and(|rest| p.ends_with(['\\', '/']) || rest.starts_with(['\\', '/']))
-    })
-}
-
+/// Scan `roots` into `store`. Read-only on the scanned folders. Roots are canonicalised and
+/// overlapping ones merged first (see `scanner_roots`).
 pub fn scan(
     store: &mut Store,
     roots: &[PathBuf],
@@ -292,15 +289,12 @@ pub fn scan(
     // partial walk would otherwise delete rows (and, by cascade, book_meta/assignments) of files
     // that still exist. Everything else in the root is purged as usual.
     let mut walked: Vec<(i64, Vec<String>)> = Vec::new();
-    'roots: for root in roots {
-        let root = std::path::absolute(root)?;
+    let extensions = crate::settings::normalize_extensions(&opts.extensions);
+    let mut scanned: Vec<(i64, String)> = Vec::new();
+    'roots: for root in normalize_roots(roots)? {
         let vol = identity(&root, true).ok().map(|i| hex_id(i.volume, i.index).0);
-        let root_id: i64 = conn.query_row(
-            "INSERT INTO roots (path, volume_id) VALUES (?1, ?2)
-             ON CONFLICT(path) DO UPDATE SET volume_id = excluded.volume_id RETURNING id",
-            rusqlite::params![root.to_string_lossy(), vol],
-            |r| r.get(0),
-        )?;
+        let (root_id, root) = upsert_root(conn, &root, vol.as_deref())?;
+        scanned.push((root_id, root.to_string_lossy().into_owned()));
         let mut stack: Vec<(PathBuf, String)> = vec![(root.clone(), String::new())];
         let mut protected: Vec<String> = Vec::new();
         while let Some((dir, rel_dir)) = stack.pop() {
@@ -351,6 +345,12 @@ pub fn scan(
                     .extension()
                     .map(|e| e.to_string_lossy().to_lowercase())
                     .unwrap_or_default();
+                // Folders are walked whatever their name; every other entry (files, links)
+                // must carry a wanted extension.
+                let is_folder = attrs & ATTR_DIRECTORY != 0 && attrs & ATTR_REPARSE == 0;
+                if !is_folder && !extensions.is_empty() && !extensions.contains(&ext) {
+                    continue;
+                }
                 let mut row = Row {
                     root_id,
                     path: &path_str,
@@ -464,6 +464,10 @@ pub fn scan(
             }
         }
     }
+    if sum.status == RunStatus::Completed {
+        let all_protected: Vec<String> = walked.iter().flat_map(|(_, p)| p.iter().cloned()).collect();
+        absorb_old_roots(conn, &scanned, &all_protected)?;
+    }
     conn.execute_batch("COMMIT")?;
     let finished = std::time::SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -474,20 +478,4 @@ pub fn scan(
         rusqlite::params![sum.status.as_str(), finished.to_string(), run_id],
     )?;
     Ok(sum)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::under_any;
-
-    #[test]
-    fn prefix_match_respects_directory_boundaries_and_case() {
-        let p = vec![r"D:\Lib\Sub".to_string()];
-        assert!(under_any(r"D:\lib\sub", &p));
-        assert!(under_any(r"d:\LIB\SUB\x\a.pdf", &p));
-        assert!(!under_any(r"D:\Lib\Subway\a.pdf", &p));
-        assert!(!under_any(r"D:\Lib\a.pdf", &p));
-        let root = vec![r"D:\".to_string()];
-        assert!(under_any(r"D:\x\a.pdf", &root));
-    }
 }

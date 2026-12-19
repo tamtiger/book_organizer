@@ -12,7 +12,7 @@ use bo_core::control::ScanControl;
 use bo_core::service::{
     ApplyResultDto, AssignDto, AssignResultDto, ClassificationReportDto, ClustersDto, ErrorDto, ExportResultDto,
     GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto, ProgressDto, RecoverResultDto, RenamePlanDto,
-    RenameRequestDto, RulesetDto, ScanResultDto, SelectionDto, Service, SettingsDto, SimilarReportDto,
+    RenameRequestDto, RulesetDto, ScanErrorDto, ScanResultDto, SelectionDto, Service, SettingsDto, SimilarReportDto,
     SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
 };
 
@@ -399,6 +399,10 @@ impl Core {
 
     pub fn history(&self) -> Result<HistoryDto, ErrorDto> {
         self.service.history()
+    }
+
+    pub fn scan_errors(&self, limit: usize) -> Result<Vec<ScanErrorDto>, ErrorDto> {
+        self.service.scan_errors(limit)
     }
 
     pub fn undo(&self, batch_id: i64) -> Result<UndoResultDto, ErrorDto> {

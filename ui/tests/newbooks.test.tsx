@@ -139,7 +139,7 @@ describe("Xuất nhóm trùng", () => {
     await user.type(screen.getByPlaceholderText(/Dán đường dẫn/), "D:\\Sach{Enter}");
     await user.click(screen.getByRole("button", { name: "Bắt đầu quét" }));
     await waitFor(() => expect(handlers).not.toBeNull());
-    (handlers as unknown as { onFinished: (r: unknown) => void }).onFinished({ status: "completed", filesSeen: 2, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 1, fullHashed: 1, metadataRead: 0, scanPdfs: 0 });
+    (handlers as unknown as { onFinished: (r: unknown) => void }).onFinished({ status: "completed", filesSeen: 2, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 1, fullHashed: 1, metadataRead: 0, scanPdfs: 0, offlineRoots: [] });
     await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
     await user.click(await screen.findByRole("button", { name: "Xuất nhóm trùng CSV" }));
     expect(exportCsv).toHaveBeenCalledWith("duplicates", "E:\\out.csv", null, true);

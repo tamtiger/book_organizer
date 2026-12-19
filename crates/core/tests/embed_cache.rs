@@ -21,7 +21,10 @@ fn env() -> Env {
     let root = tmp.path().join("lib");
     fs::create_dir_all(&root).unwrap();
     let db = tmp.path().join("bo.db");
-    let svc = Service::new(db.clone(), Arc::new(DirRecycler::new(tmp.path().join("bin")).unwrap()));
+    let svc = bo_core::testing::with_test_extensions(Service::new(
+        db.clone(),
+        Arc::new(DirRecycler::new(tmp.path().join("bin")).unwrap()),
+    ));
     svc.apply_template().unwrap();
     for (i, t) in [
         "rust lap trinh",
@@ -61,10 +64,10 @@ fn page(svc: &Service) -> bo_core::service::SuggestionPageDto {
 
 /// A service with an empty cache over the same database: what the uncached code returns.
 fn fresh(e: &Env) -> Service {
-    Service::new(
+    bo_core::testing::with_test_extensions(Service::new(
         e.db.clone(),
         Arc::new(DirRecycler::new(e.db.with_file_name("bin2")).unwrap()),
-    )
+    ))
 }
 
 fn same_as_uncached(e: &Env) {
