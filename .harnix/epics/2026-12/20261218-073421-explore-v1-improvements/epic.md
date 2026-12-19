@@ -6,7 +6,7 @@ Sửa lỗi và cải tiến sau khi dùng thử thực tế, thêm dark theme m
 
 ## Next task
 
-- `20261218-073425-ui-polish-a11y` — Hoàn thiện giao diện: bố cục hẹp, lỗi theo màn, focus và trợ năng, tóm tắt quét, cài đặt (`planning`)
+- `20261218-073426-ui-dark-theme` — Dark theme mặc định với công tắc Tối, Sáng, Theo hệ thống (`planning`)
 
 ## Members (5 tasks)
 
@@ -15,7 +15,7 @@ Sửa lỗi và cải tiến sau khi dùng thử thực tế, thêm dark theme m
 | 1 | `20261218-073422-core-scan-hardening` | Cứng hóa quét: lọc đuôi file, gộp thư mục gốc chồng nhau, thư mục offline, tốc độ quét | `full` | `completed` |
 | 2 | `20261218-073423-core-apply-hardening` | Cứng hóa áp dụng: kiểm bản giữ bằng băm, đổi tên NFC, chủ đề trùng, trạng thái lô, tên dài | `full` | `completed` |
 | 3 | `20261218-073424-ui-flow-fixes` | Luồng nhóm trùng và kế hoạch trên giao diện: đổi bản giữ, tải lại sau áp dụng, giữ lựa chọn | `full` | `completed` |
-| 4 | `20261218-073425-ui-polish-a11y` | Hoàn thiện giao diện: bố cục hẹp, lỗi theo màn, focus và trợ năng, tóm tắt quét, cài đặt | `full` | `planning` |
+| 4 | `20261218-073425-ui-polish-a11y` | Hoàn thiện giao diện: bố cục hẹp, lỗi theo màn, focus và trợ năng, tóm tắt quét, cài đặt | `full` | `completed` |
 | 5 | `20261218-073426-ui-dark-theme` | Dark theme mặc định với công tắc Tối, Sáng, Theo hệ thống | `full` | `planning` |
 
 ## Task Overview & Scope
@@ -40,9 +40,9 @@ Sửa lỗi và cải tiến sau khi dùng thử thực tế, thêm dark theme m
 
 ### 4. `20261218-073425-ui-polish-a11y` — Hoàn thiện giao diện: bố cục hẹp, lỗi theo màn, focus và trợ năng, tóm tắt quét, cài đặt
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Hoàn thiện giao diện theo spec.md của epic: bố cục hẹp, lỗi theo màn, focus và trợ năng, tóm tắt quét, ô lọc đuôi file, nhãn trạng thái lô mới, các lỗi UX nhỏ.
-- **Tiêu chí nghiệm thu:** 1 tiêu chí
+- **Tiêu chí nghiệm thu:** 7 tiêu chí
 
 ### 5. `20261218-073426-ui-dark-theme` — Dark theme mặc định với công tắc Tối, Sáng, Theo hệ thống
 

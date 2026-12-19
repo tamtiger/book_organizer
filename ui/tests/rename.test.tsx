@@ -204,7 +204,7 @@ describe("Đổi tên hàng loạt", () => {
     await user.click(screen.getByRole("button", { name: "Hủy" }));
     expect(applyRename).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Áp dụng đổi tên" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đổi tên" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xác nhận đổi tên" }));
     expect(applyRename).toHaveBeenCalledWith({ fileIds: [1, 2, 3], rules: [{ type: "case", mode: "title" }], excludeIds: [2] });
     expect(await screen.findByText("Đã đổi tên 1, bỏ qua 0, lỗi 0, bị chặn 0.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Hoàn tác lô này" }));
@@ -228,7 +228,7 @@ describe("Đổi tên hàng loạt", () => {
     await debounce();
     await screen.findByText("A B.pdf");
     await user.click(screen.getByRole("button", { name: "Áp dụng đổi tên" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đổi tên" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xác nhận đổi tên" }));
     expect(await screen.findByText("A B (2).pdf")).toBeInTheDocument();
     expect(renamePreview).toHaveBeenCalledTimes(2);
   });

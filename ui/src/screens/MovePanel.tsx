@@ -5,6 +5,7 @@ import { baseName, formatBytes } from "../format";
 import { S } from "../strings";
 import type { ApplyResultDto, MoveItemDto, MovePlanDto } from "../types";
 import { CancelBatch } from "./CancelBatch";
+import { useFocusWhen } from "../useFocus";
 
 const ROWS = 200;
 
@@ -27,6 +28,9 @@ export function MovePanel({ api, items, selectedCount, onError, onMoved }: Props
   const [undoing, setUndoing] = useState(false);
   const [undone, setUndone] = useState(false);
   const [rows, setRows] = useState(ROWS);
+  const resultTitle = useRef<HTMLHeadingElement>(null);
+  useFocusWhen(resultTitle, result);
+  useFocusWhen(resultTitle, undoNote);
 
   // A plan belongs to the exact files it was made for: a different selection makes it stale.
   const itemsKey = JSON.stringify(items);
@@ -179,8 +183,14 @@ export function MovePanel({ api, items, selectedCount, onError, onMoved }: Props
       )}
       {result && (
         <div>
-          <p className="positive">{S.organize.result(result.done, result.skipped, result.failed, result.blocked)}</p>
-          {result.cancelled && <p className="warn">{S.batch.cancelledNote}</p>}
+          <h4 tabIndex={-1} ref={resultTitle}>
+            {S.organize.resultTitle}
+          </h4>
+          <div role="status">
+            <p className="positive">{S.organize.result(result.done, result.skipped, result.failed, result.blocked)}</p>
+            {result.cancelled && <p className="warn">{S.batch.cancelledNote}</p>}
+            {undoNote && <p className="positive">{undoNote}</p>}
+          </div>
           {!undone && (
             <button disabled={undoing} onClick={() => undo(result.batchId)}>
               {S.organize.undo}
@@ -189,7 +199,6 @@ export function MovePanel({ api, items, selectedCount, onError, onMoved }: Props
           {undoing && <CancelBatch api={api} onError={onError} />}
         </div>
       )}
-      {undoNote && <p className="positive">{undoNote}</p>}
       {confirming && plan && (
         <Modal label={S.organize.confirmTitle} onClose={() => setConfirming(false)}>
           <h3>{S.organize.confirmTitle}</h3>

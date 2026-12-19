@@ -1,7 +1,6 @@
 import { useCallback, useState, type ReactNode } from "react";
 import type { Api } from "./api";
 import { isErrorDto } from "./api";
-import { ExportButton } from "./screens/ExportButton";
 import { GroupsScreen } from "./screens/GroupsScreen";
 import { HistoryScreen } from "./screens/HistoryScreen";
 import { OrganizeScreen } from "./screens/OrganizeScreen";
@@ -31,6 +30,7 @@ export function App({ api }: { api: Api }) {
 
   const go = (s: Screen) => {
     setVisited((v) => (v.has(s) ? v : new Set(v).add(s)));
+    setError(null); // an error belongs to the screen where it happened
     setScreen(s);
   };
   const kept = (s: Screen, node: ReactNode) =>
@@ -48,6 +48,7 @@ export function App({ api }: { api: Api }) {
     try {
       const gs = await api.groups();
       setGroups(gs);
+      setError(null);
       setSelection((prev) => (keepMarks ? mergeSelection(prev, gs) : defaultSelection(gs)));
       if (afterScan) {
         setNeedsRescan(false);
@@ -100,9 +101,10 @@ export function App({ api }: { api: Api }) {
             onViewGroups={() => go("groups")}
           />
         </div>
-        {screen === "groups" && groups !== null && groups.length > 0 && <ExportButton api={api} kind="duplicates" onError={fail} />}
         {screen === "groups" && (
           <GroupsScreen
+            api={api}
+            onError={fail}
             groups={groups}
             selection={selection}
             needsRescan={needsRescan}
@@ -150,7 +152,10 @@ export function App({ api }: { api: Api }) {
             }}
           />
         )}
-        {screen === "settings" && <SettingsScreen api={api} onError={fail} onSaved={() => setDataVersion((v) => v + 1)} onKeepRulesChanged={() => groups !== null && void loadGroups(false, false)} />}
+        {screen === "settings" && <SettingsScreen api={api} onError={fail} onSaved={() => {
+          setError(null);
+          setDataVersion((v) => v + 1);
+        }} onKeepRulesChanged={() => groups !== null && void loadGroups(false, false)} />}
       </main>
     </div>
   );

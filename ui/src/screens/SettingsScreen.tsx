@@ -4,6 +4,10 @@ import { isErrorDto } from "../api";
 import { S } from "../strings";
 import type { SettingsDto } from "../types";
 
+/** Formats the scanner knows about; the first six are on by default. */
+const SCAN_FORMATS = ["pdf", "epub", "mobi", "azw3", "djvu", "chm", "txt", "docx"];
+type NumKey = "nameThreshold" | "sizePct" | "maxBlock" | "watchMinutes";
+
 interface Props {
   api: Api;
   onError: (e: unknown) => void;
@@ -17,12 +21,17 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved }: Pr
   const [form, setForm] = useState<SettingsDto | null>(null);
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [badKey, setBadKey] = useState<NumKey | null>(null);
+  const [extProblem, setExtProblem] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   // the keep rules as last loaded or saved, to tell whether a save changed them
   const keepBase = useRef<string | null>(null);
   const keepKey = (s: SettingsDto) => JSON.stringify([s.preferredRoots, s.formatOrder]);
 
   useEffect(() => {
     let alive = true;
+    setLoadFailed(false);
     api
       .settings()
       .then((s) => {
@@ -30,23 +39,36 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved }: Pr
         keepBase.current = keepKey(s);
         setForm(s);
       })
-      .catch(onError);
+      .catch((e: unknown) => {
+        if (!alive) return;
+        setLoadFailed(true);
+        onError(e);
+      });
     return () => {
       alive = false;
     };
-  }, [api, onError]);
+  }, [api, onError, tries]);
 
   if (form === null) {
     return (
       <section>
         <h2>{S.settings.title}</h2>
-        <p className="note">{S.settings.loading}</p>
+        {loadFailed ? (
+          <p className="warn">
+            {S.settings.loadFailed} <button onClick={() => setTries((n) => n + 1)}>{S.settings.retry}</button>
+          </p>
+        ) : (
+          <p className="note">{S.settings.loading}</p>
+        )}
       </section>
     );
   }
   const change = (patch: Partial<SettingsDto>) => {
     setForm({ ...form, ...patch });
     setSaved(false);
+    setProblem(null); // the message is about the old value
+    setBadKey(null);
+    setExtProblem(false);
   };
   const move = (i: number, d: number) => {
     const order = [...form.formatOrder];
@@ -69,10 +91,21 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved }: Pr
   };
   const save = async () => {
     setProblem(null);
+    setBadKey(null);
+    setExtProblem(false);
     // an empty or non-numeric box is NaN, which would reach the backend as null
-    const numbers = [form.nameThreshold, form.sizePct, form.maxBlock, form.watchMinutes, form.thresholdHigh, form.thresholdLow];
-    if (!numbers.every(Number.isFinite)) {
+    const bad = (["nameThreshold", "sizePct", "maxBlock", "watchMinutes"] as NumKey[]).find((k) => !Number.isFinite(form[k]));
+    if (bad) {
+      setBadKey(bad);
+      setProblem(S.settings.invalidField(S.settings.fieldName[bad] ?? bad));
+      return;
+    }
+    if (![form.thresholdHigh, form.thresholdLow].every(Number.isFinite)) {
       setProblem(S.settings.invalidNumber);
+      return;
+    }
+    if (form.scanExtensions.length === 0) {
+      setExtProblem(true);
       return;
     }
     try {
@@ -88,15 +121,15 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved }: Pr
       else onError(e);
     }
   };
+  const toggleExt = (e: string) => change({ scanExtensions: form.scanExtensions.includes(e) ? form.scanExtensions.filter((x) => x !== e) : [...form.scanExtensions, e] });
+  const formats = [...SCAN_FORMATS, ...form.scanExtensions.filter((e) => !SCAN_FORMATS.includes(e))];
+  const numField = (k: NumKey, step: string, min?: string) => (
+    <input type="number" step={step} min={min} aria-invalid={badKey === k || undefined} value={Number.isNaN(form[k]) ? "" : form[k]} onChange={(e) => change({ [k]: num(e.target.value) })} />
+  );
   const num = (v: string) => (v.trim() === "" ? Number.NaN : Number(v.replace(",", ".")));
   return (
     <section aria-labelledby="settings-title">
       <h2 id="settings-title">{S.settings.title}</h2>
-      {problem && (
-        <p role="alert" className="error">
-          {problem}
-        </p>
-      )}
       <fieldset>
         <legend>{S.settings.keepTitle}</legend>
         <h3>{S.settings.preferred}</h3>
@@ -134,22 +167,36 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved }: Pr
         <legend>{S.settings.similarTitle}</legend>
         <label>
           {S.settings.nameThreshold}
-          <input type="number" step="0.05" value={Number.isNaN(form.nameThreshold) ? "" : form.nameThreshold} onChange={(e) => change({ nameThreshold: num(e.target.value) })} />
+          {numField("nameThreshold", "0.05")}
         </label>
         <label>
           {S.settings.sizePct}
-          <input type="number" step="0.5" value={Number.isNaN(form.sizePct) ? "" : form.sizePct} onChange={(e) => change({ sizePct: num(e.target.value) })} />
+          {numField("sizePct", "0.5")}
         </label>
         <label>
           {S.settings.maxBlock}
-          <input type="number" step="10" value={Number.isNaN(form.maxBlock) ? "" : form.maxBlock} onChange={(e) => change({ maxBlock: num(e.target.value) })} />
+          {numField("maxBlock", "10")}
         </label>
+      </fieldset>
+      <fieldset>
+        <legend>{S.settings.scanTitle}</legend>
+        {formats.map((e) => (
+          <label key={e}>
+            <input type="checkbox" checked={form.scanExtensions.includes(e)} onChange={() => toggleExt(e)} /> {e.toUpperCase()}
+          </label>
+        ))}
+        <p className="note">{S.settings.scanNote}</p>
+        {extProblem && (
+          <p role="alert" className="error">
+            {S.settings.scanNeedOne}
+          </p>
+        )}
       </fieldset>
       <fieldset>
         <legend>{S.settings.watchTitle}</legend>
         <label>
           {S.settings.watchMinutes}
-          <input type="number" step="5" min="0" value={Number.isNaN(form.watchMinutes) ? "" : form.watchMinutes} onChange={(e) => change({ watchMinutes: num(e.target.value) })} />
+          {numField("watchMinutes", "5", "0")}
         </label>
         <p className="note">{S.settings.watchNote}</p>
       </fieldset>
@@ -157,7 +204,14 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved }: Pr
         <button className="primary" onClick={save}>
           {S.settings.save}
         </button>
-        {saved && <span className="positive">{S.settings.saved}</span>}
+        <span role="status" className="positive">
+          {saved && S.settings.saved}
+        </span>
+        {problem && (
+          <span role="alert" className="error">
+            {problem}
+          </span>
+        )}
       </footer>
     </section>
   );

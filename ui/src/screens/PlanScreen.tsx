@@ -6,6 +6,7 @@ import { canApply, plannedBytes, toDtos, type Selection } from "../selection";
 import { S } from "../strings";
 import type { ApplyResultDto, PlanDto, UndoResultDto } from "../types";
 import { CancelBatch } from "./CancelBatch";
+import { useFocusWhen } from "../useFocus";
 
 interface Props {
   api: Api;
@@ -30,6 +31,10 @@ export function PlanScreen({ api, selection, onError, onApplied, onApplyFailed, 
   const [undone, setUndone] = useState<UndoResultDto | null>(null);
   const [undoing, setUndoing] = useState(false);
   const frozen = useRef<Selection | null>(null);
+  const resultTitle = useRef<HTMLHeadingElement>(null);
+  // after Apply and after undo the confirming button is gone: keep the keyboard user in the result
+  useFocusWhen(resultTitle, result);
+  useFocusWhen(resultTitle, undone);
   const [replan, setReplan] = useState(0);
   const cb = useRef({ onError, onApplied, onApplyFailed, onUndone });
   cb.current = { onError, onApplied, onApplyFailed, onUndone };
@@ -99,13 +104,16 @@ export function PlanScreen({ api, selection, onError, onApplied, onApplyFailed, 
   if (result) {
     return (
       <section aria-labelledby="plan-title">
-        <h2 id="plan-title">{S.plan.result}</h2>
-        <p>{S.plan.resultLine(result.done, result.skipped, result.failed, result.blocked)}</p>
-        {result.cancelled && <p className="warn">{S.batch.cancelledNote}</p>}
+        <h2 id="plan-title" tabIndex={-1} ref={resultTitle}>
+          {S.plan.result}
+        </h2>
+        <div role="status">
+          <p>{S.plan.resultLine(result.done, result.skipped, result.failed, result.blocked)}</p>
+          {result.cancelled && <p className="warn">{S.batch.cancelledNote}</p>}
+          {undone && <p className="positive">{S.history.undone(undone.restored, undone.skipped)}</p>}
+        </div>
         {undoing && <CancelBatch api={api} onError={onError} />}
-        {undone ? (
-          <p className="positive">{S.history.undone(undone.restored, undone.skipped)}</p>
-        ) : (
+        {undone ? null : (
           <div className="row">
             <button disabled={undoing} onClick={undo}>
               {S.plan.undoNow}

@@ -200,7 +200,7 @@ describe("Di chuyển", () => {
     await user.click(screen.getByRole("button", { name: "Hủy" }));
     expect(applyMove).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Áp dụng di chuyển" }));
-    await user.click(screen.getByRole("button", { name: "Di chuyển" }));
+    await user.click(screen.getByRole("button", { name: "Xác nhận di chuyển" }));
     expect(applyMove).toHaveBeenCalledWith("E:\\Kho", [{ fileId: 1, topicId: 1 }, { fileId: 2, topicId: 2 }]);
     expect(await screen.findByText("Đã chuyển 1, bỏ qua 0, lỗi 0, bị chặn 1.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Hoàn tác lô này" }));

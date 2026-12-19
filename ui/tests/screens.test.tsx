@@ -155,7 +155,7 @@ describe("scan screen", () => {
     await user.type(screen.getByPlaceholderText(/Dán đường dẫn/), "D:\\Sach{Enter}");
     await user.click(screen.getByRole("button", { name: "Bắt đầu quét" }));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Đã xảy ra lỗi");
+    expect(alert).toHaveTextContent("Có lỗi xảy ra");
     expect(alert).not.toHaveTextContent("secret");
   });
 });
@@ -262,7 +262,7 @@ describe("plan screen", () => {
     const user = await toPlan(api);
     await screen.findByText(/3 thao tác/);
     await user.click(screen.getByRole("button", { name: "Áp dụng" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xác nhận" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xác nhận áp dụng" }));
     expect(await screen.findByText("Đã chuyển 3, bỏ qua 0, lỗi 0, bị chặn 0.")).toBeInTheDocument();
     expect(api.calls.apply).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Hoàn tác lô này" }));
@@ -410,7 +410,7 @@ describe("robustness", () => {
     await user.click(screen.getByRole("button", { name: "Xem kế hoạch" }));
     await screen.findByText(/3 thao tác/);
     await user.click(screen.getByRole("button", { name: "Áp dụng" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xác nhận" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xác nhận áp dụng" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("cơ sở dữ liệu");
     await goto(user, "Nhóm trùng");
     expect(screen.getByText(/Hãy quét lại để cập nhật/)).toBeInTheDocument();

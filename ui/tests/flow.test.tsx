@@ -63,7 +63,7 @@ async function applyFromPlan(user: ReturnType<typeof userEvent.setup>) {
   const apply = await screen.findByRole("button", { name: "Áp dụng" });
   await waitFor(() => expect(apply).toBeEnabled());
   await user.click(apply);
-  await user.click(await screen.findByRole("button", { name: "Xác nhận" }));
+  await user.click(await screen.findByRole("button", { name: "Xác nhận áp dụng" }));
 }
 
 // ------------------------------------------------------------------ ac-1 (U01)

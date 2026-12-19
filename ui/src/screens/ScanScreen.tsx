@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Api } from "../api";
 import { isErrorDto } from "../api";
 import { S } from "../strings";
+import { ScanSummary } from "./ScanSummary";
 import type { ProgressDto, ScanResultDto } from "../types";
 
 interface Props {
@@ -12,9 +13,16 @@ interface Props {
   onViewGroups: () => void;
 }
 
+/** A drive path (C:\\ or C:/) or a network share (\\\\server\\share). */
+const ABSOLUTE = /^([A-Za-z]:[\\/]|\\\\|\/\/)/;
+/** Windows paths ignore case and a trailing separator. */
+const norm = (p: string) => p.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
+const sameRoot = (a: string, b: string) => norm(a) === norm(b);
+
 export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
   const [roots, setRoots] = useState<string[]>([]);
   const [draft, setDraft] = useState("");
+  const [rootWarn, setRootWarn] = useState<string | null>(null);
   const [excludes, setExcludes] = useState("");
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<ProgressDto | null>(null);
@@ -62,7 +70,14 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
 
   const addRoot = (p: string) => {
     const path = p.trim();
-    if (path && !roots.includes(path)) setRoots([...roots, path]);
+    if (!path) return;
+    if (!ABSOLUTE.test(path)) return setRootWarn(S.scan.rootRelative(path)); // the draft stays so it can be fixed
+    if (roots.some((r) => sameRoot(r, path))) {
+      setRootWarn(S.scan.rootExists(path));
+      return setDraft("");
+    }
+    setRoots([...roots, path]);
+    setRootWarn(null);
     setDraft("");
   };
 
@@ -105,7 +120,10 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
           placeholder={S.scan.rootPlaceholder}
           value={draft}
           disabled={running}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setRootWarn(null);
+          }}
           onKeyDown={(e) => e.key === "Enter" && addRoot(draft)}
         />
         <button disabled={running || !draft.trim()} onClick={() => addRoot(draft)}>
@@ -115,6 +133,11 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
           {S.scan.pick}
         </button>
       </div>
+      {rootWarn && (
+        <p role="alert" className="warn">
+          {rootWarn}
+        </p>
+      )}
       {roots.length === 0 ? (
         <p className="note">{S.scan.noRoots}</p>
       ) : (
@@ -141,7 +164,7 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
       </div>
       {progress && (
         <div className="progress" aria-live="polite">
-          <strong>{S.scan.phase[progress.phase]}</strong>
+          <strong>{result && !running ? S.scan.phase[result.status === "completed" ? "done" : "cancelled"] : S.scan.phase[progress.phase]}</strong>
           <dl>
             <dt>{S.scan.seen}</dt>
             <dd>{progress.filesSeen.toLocaleString("vi-VN")}</dd>
@@ -152,12 +175,7 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
           </dl>
         </div>
       )}
-      {result && !running && (
-        <div className="done">
-          <p>{result.status === "completed" ? S.scan.finished : S.scan.cancelledMsg}</p>
-          {result.status === "completed" && <button onClick={onViewGroups}>{S.scan.viewGroups}</button>}
-        </div>
-      )}
+      {result && !running && <ScanSummary api={api} result={result} onError={onError} onViewGroups={onViewGroups} />}
     </section>
   );
 }

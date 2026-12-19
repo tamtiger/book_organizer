@@ -412,7 +412,7 @@ describe("m8: Hoàn tác bấm đúp", () => {
     const { user } = await openOrganize({ settings: DEST, previewMove: async () => MOVE_PLAN(1), applyMove: async () => result(), undo });
     await previewMove(user);
     await user.click(screen.getByRole("button", { name: "Áp dụng di chuyển" }));
-    await user.click(screen.getByRole("button", { name: "Di chuyển" }));
+    await user.click(screen.getByRole("button", { name: "Xác nhận di chuyển" }));
     const btn = await screen.findByRole("button", { name: "Hoàn tác lô này" });
     await user.click(btn);
     await user.click(btn);
@@ -428,7 +428,7 @@ describe("m8: Hoàn tác bấm đúp", () => {
     const { user } = await openRename({ renamePreview: async () => renamePlan([row(1, "f1.pdf")]), applyRename: async () => result(), undo });
     await previewRename(user);
     await user.click(await screen.findByRole("button", { name: "Áp dụng đổi tên" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đổi tên" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xác nhận đổi tên" }));
     const btn = await screen.findByRole("button", { name: "Hoàn tác lô này" });
     await user.click(btn);
     await user.click(btn);
@@ -451,7 +451,7 @@ describe("Nút Hủy lô", () => {
     await previewMove(user);
     expect(cancelBtn()).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Áp dụng di chuyển" }));
-    await user.click(screen.getByRole("button", { name: "Di chuyển" }));
+    await user.click(screen.getByRole("button", { name: "Xác nhận di chuyển" }));
     await user.click(await screen.findByRole("button", { name: "Hủy lô đang chạy" }));
     expect(batchCancel).toHaveBeenCalledTimes(1);
     await act(async () => d.resolve(result({ done: 1, skipped: 1, cancelled: true })));
@@ -467,7 +467,7 @@ describe("Nút Hủy lô", () => {
     await previewRename(user);
     expect(cancelBtn()).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Áp dụng đổi tên" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đổi tên" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xác nhận đổi tên" }));
     await user.click(await screen.findByRole("button", { name: "Hủy lô đang chạy" }));
     expect(batchCancel).toHaveBeenCalledTimes(1);
     await act(async () => d.resolve(result({ cancelled: true })));
@@ -497,7 +497,7 @@ describe("Nút Hủy lô", () => {
     await screen.findByText(/2 thao tác/);
     expect(cancelBtn()).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Áp dụng" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xác nhận" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xác nhận áp dụng" }));
     await user.click(await screen.findByRole("button", { name: "Hủy lô đang chạy" }));
     expect(batchCancel).toHaveBeenCalledTimes(1);
     await act(async () => d.resolve(result({ done: 1, skipped: 1, cancelled: true })));
@@ -645,7 +645,7 @@ describe("Tên accessible và trạng thái lỗi", () => {
     const user = userEvent.setup();
     render(<App api={api} />);
     await user.click(screen.getByRole("button", { name: "Lịch sử" }));
-    expect(await screen.findByText("xong: 2 · lỗi: 1")).toBeInTheDocument();
+    expect(await screen.findByText("Xong: 2 · Lỗi: 1")).toBeInTheDocument();
   });
 });
 

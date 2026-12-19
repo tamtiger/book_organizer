@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "../api";
+import { isErrorDto } from "../api";
 import { baseName } from "../format";
 import { S } from "../strings";
 import type { SuggestionDto, SuggestionFilterDto, SuggestionLevel, TopicDto } from "../types";
@@ -8,6 +9,8 @@ import { ClusterPanel } from "./ClusterPanel";
 import { MovePanel } from "./MovePanel";
 
 const PAGE = 100;
+/** The "Đã gán N file" note goes away by itself after this long. */
+const NOTE_MS = 8000;
 const LEVELS: ("all" | SuggestionLevel)[] = ["all", "high", "medium", "low", "assigned"];
 
 interface Props {
@@ -34,6 +37,7 @@ export function OrganizeScreen({ api, onError }: Props) {
   const [note, setNote] = useState<string | null>(null);
   const [thumbs, setThumbs] = useState<Record<number, string | null>>({});
   const [newName, setNewName] = useState("");
+  const [topicError, setTopicError] = useState<string | null>(null);
   const [showClusters, setShowClusters] = useState(false);
 
   const filter = useCallback(
@@ -55,6 +59,12 @@ export function OrganizeScreen({ api, onError }: Props) {
       onError(e);
     }
   }, [api, onError]);
+
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), NOTE_MS);
+    return () => clearTimeout(t);
+  }, [note]);
 
   const seq = useRef(0); // only the newest list request may update the screen
   const reload = useCallback(async () => {
@@ -99,6 +109,12 @@ export function OrganizeScreen({ api, onError }: Props) {
       all.push(...p.items);
       if (p.items.length === 0 || all.length >= p.total) return all;
     }
+  };
+
+  /** Changing what is listed ends the "Đã gán" note: it described the previous view. */
+  const changeFilter = (apply: () => void) => {
+    setNote(null);
+    apply();
   };
 
   const topicName = (id: number | null) => topics?.find((t) => t.id === id)?.name ?? S.organize.unknownTopic;
@@ -178,8 +194,19 @@ export function OrganizeScreen({ api, onError }: Props) {
       }
     });
 
+  /** A refusal of the backend (duplicate name, bad name) is shown next to the box, not in the page banner. */
+  const topicGuard = async (fn: () => Promise<void>) => {
+    setTopicError(null);
+    try {
+      await fn();
+    } catch (e) {
+      if (isErrorDto(e)) setTopicError(e.message);
+      else onError(e);
+    }
+  };
+
   const addTopic = () =>
-    guard(async () => {
+    topicGuard(async () => {
       if (!newName.trim()) return;
       await api.addTopic(newName, null);
       setNewName("");
@@ -187,7 +214,7 @@ export function OrganizeScreen({ api, onError }: Props) {
     });
 
   const renameTopic = (t: TopicDto) =>
-    guard(async () => {
+    topicGuard(async () => {
       const name = window.prompt(S.organize.renamePrompt, t.name);
       if (name === null) return;
       await api.renameTopic(t.id, name);
@@ -248,13 +275,13 @@ export function OrganizeScreen({ api, onError }: Props) {
           )}
           <ul className="topics">
             <li>
-              <button aria-pressed={topicId === null} onClick={() => setTopicId(null)}>
+              <button aria-pressed={topicId === null} onClick={() => changeFilter(() => setTopicId(null))}>
                 {S.organize.allTopics}
               </button>
             </li>
             {(topics ?? []).map((t) => (
               <li key={t.id}>
-                <button aria-pressed={topicId === t.id} onClick={() => setTopicId(t.id)}>
+                <button aria-pressed={topicId === t.id} onClick={() => changeFilter(() => setTopicId(t.id))}>
                   {t.name} ({topicCounts[String(t.id)] ?? 0})
                 </button>
                 <button aria-label={`${S.organize.rename} ${t.name}`} onClick={() => renameTopic(t)}>
@@ -266,23 +293,39 @@ export function OrganizeScreen({ api, onError }: Props) {
               </li>
             ))}
           </ul>
+          <div className="field">
           <div className="row">
-            <input aria-label={S.organize.topicName} placeholder={S.organize.topicName} value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <input
+              aria-label={S.organize.topicName}
+              placeholder={S.organize.topicName}
+              value={newName}
+              onChange={(e) => {
+                setNewName(e.target.value);
+                setTopicError(null);
+              }}
+              onKeyDown={(e) => e.key === "Enter" && void addTopic()}
+            />
             <button onClick={addTopic}>{S.organize.addTopic}</button>
+          </div>
+          {topicError && (
+            <p role="alert" className="error">
+              {topicError}
+            </p>
+          )}
           </div>
         </aside>
         <div className="organize-main">
           <div className="filters" role="group" aria-label={S.organize.levelFilter}>
             {LEVELS.map((l) => (
-              <button key={l} aria-pressed={level === l} onClick={() => setLevel(l)}>
+              <button key={l} aria-pressed={level === l} onClick={() => changeFilter(() => setLevel(l))}>
                 {S.organize.levels[l]} ({tabCount(l)})
               </button>
             ))}
             <label>
-              <input type="checkbox" checked={onlyScans} onChange={(e) => setOnlyScans(e.target.checked)} /> {S.organize.onlyScans}
+              <input type="checkbox" checked={onlyScans} onChange={(e) => changeFilter(() => setOnlyScans(e.target.checked))} /> {S.organize.onlyScans}
             </label>
             <label>
-              <input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} /> {S.newBooks.filter} ({newCount})
+              <input type="checkbox" checked={onlyNew} onChange={(e) => changeFilter(() => setOnlyNew(e.target.checked))} /> {S.newBooks.filter} ({newCount})
             </label>
             <button onClick={markSeen} disabled={newCount === 0}>
               {S.newBooks.markSeen}

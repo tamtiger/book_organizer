@@ -4,7 +4,9 @@ import { isErrorDto } from "../api";
 import { Modal } from "../Modal";
 import { S } from "../strings";
 import { CancelBatch } from "./CancelBatch";
-import type { ApplyResultDto, CaseMode, RenamePlanDto, RenameRule, RulesetDto, SuggestionDto } from "../types";
+import { RuleFields } from "./RuleFields";
+import { useFocusWhen } from "../useFocus";
+import type { ApplyResultDto, RenamePlanDto, RenameRule, RulesetDto, SuggestionDto } from "../types";
 
 const PAGE = 100;
 const ROWS = 500;
@@ -38,6 +40,8 @@ export function RenameScreen({ api, onError }: Props) {
   const [undoNote, setUndoNote] = useState<string | null>(null);
   const [sets, setSets] = useState<RulesetDto[]>([]);
   const [setName, setSetName] = useState("");
+  const [setError, setSetError] = useState<string | null>(null);
+  const resultTitle = useRef<HTMLHeadingElement>(null);
   const [busy, setBusy] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [undone, setUndone] = useState(false);
@@ -72,11 +76,17 @@ export function RenameScreen({ api, onError }: Props) {
     void loadSets();
   }, [loadSets]);
 
+  // A find box that is still empty is a rule the user has not filled in yet: it is neither previewed nor applied.
+  const activeRules = rules.filter((r) => !(r.type === "find_replace" && r.find === ""));
+  // after applying and after undo the button that was pressed is gone: keep the keyboard user in the result
+  useFocusWhen(resultTitle, result);
+  useFocusWhen(resultTitle, undoNote);
+
   // Live preview: asks the backend again (conflicts, suffixes and lengths are decided there).
   const ids = [...selected].sort((a, b) => a - b);
-  const key = JSON.stringify([ids, rules]);
+  const key = JSON.stringify([ids, activeRules]);
   useEffect(() => {
-    if (ids.length === 0 || rules.length === 0) {
+    if (ids.length === 0 || activeRules.length === 0) {
       seq.current++; // an answer still in flight must not bring the old plan back
       setPreviewing(false);
       setPlan(null);
@@ -85,12 +95,11 @@ export function RenameScreen({ api, onError }: Props) {
       return;
     }
     const mine = ++seq.current;
-    setPreviewing(true);
-    setPlan(null);
-    setRows(ROWS);
+    setPreviewing(true); // the old table stays, dimmed, until the new one arrives or the rule is refused
     const t = setTimeout(async () => {
       try {
-        const p = await api.renamePreview({ fileIds: ids, rules });
+        const p = await api.renamePreview({ fileIds: ids, rules: activeRules });
+        if (mine === seq.current) setRows(ROWS);
         if (mine === seq.current) {
           setPlan(p);
           setRuleError(null);
@@ -98,9 +107,11 @@ export function RenameScreen({ api, onError }: Props) {
         }
       } catch (e) {
         if (mine !== seq.current) return;
-        setPlan(null);
         if (isErrorDto(e) && e.code === "bad_rule") setRuleError(e.message);
-        else onError(e);
+        else {
+          setPlan(null);
+          onError(e);
+        }
       } finally {
         if (mine === seq.current) setPreviewing(false);
       }
@@ -152,6 +163,7 @@ export function RenameScreen({ api, onError }: Props) {
       return n;
     });
 
+  const stale = previewing || ruleError !== null; // the table on screen is not the one for the rules as they are now
   const toApply = (plan?.rows ?? []).filter((r) => r.status === "changed" && !excluded.has(r.fileId));
 
   const apply = async () => {
@@ -159,7 +171,7 @@ export function RenameScreen({ api, onError }: Props) {
     setBusy(true);
     try {
       // all previewed ids + the unticked ones: the numbering then matches what was previewed
-      const r = await api.applyRename({ fileIds: (plan?.rows ?? []).map((x) => x.fileId), rules, excludeIds: [...excluded] });
+      const r = await api.applyRename({ fileIds: (plan?.rows ?? []).map((x) => x.fileId), rules: activeRules, excludeIds: [...excluded] });
       setResult(r);
       setUndoNote(null);
       setUndone(false);
@@ -171,7 +183,7 @@ export function RenameScreen({ api, onError }: Props) {
       if (isErrorDto(e) && e.code === "rename_plan_changed") {
         // the data moved since the preview: show the user the new plan so a second Apply can work
         try {
-          setPlan(await api.renamePreview({ fileIds: ids, rules }));
+          setPlan(await api.renamePreview({ fileIds: ids, rules: activeRules }));
         } catch (e2) {
           onError(e2);
         }
@@ -197,8 +209,9 @@ export function RenameScreen({ api, onError }: Props) {
   };
 
   const saveSet = async () => {
+    setSetError(null);
     if (!setName.trim()) {
-      onError({ code: "bad_ruleset_name", message: S.rename.nameRequired });
+      setSetError(S.rename.nameRequired);
       return;
     }
     try {
@@ -206,7 +219,8 @@ export function RenameScreen({ api, onError }: Props) {
       setSetName("");
       await loadSets();
     } catch (e) {
-      onError(e);
+      if (isErrorDto(e)) setSetError(e.message); // next to the box, not in the page banner
+      else onError(e);
     }
   };
 
@@ -291,7 +305,7 @@ export function RenameScreen({ api, onError }: Props) {
       <h3>{S.rename.previewTitle}</h3>
       {previewing && <p className="note">{S.rename.previewing}</p>}
       {plan && (
-        <div>
+        <div aria-busy={stale} className={stale ? "dim" : undefined}>
           <p className="summary">{S.rename.summary(plan.changedCount, plan.unchangedCount, plan.missingCount, plan.blockedCount, plan.suffixedCount)}</p>
           <table>
             <thead>
@@ -338,7 +352,7 @@ export function RenameScreen({ api, onError }: Props) {
               {S.rename.rowsShown(rows, plan.rows.length)} <button onClick={() => setRows((n) => n + ROWS)}>{S.rename.moreRows}</button>
             </p>
           )}
-          <button className="primary" disabled={toApply.length === 0 || busy} onClick={() => setConfirming(true)}>
+          <button className="primary" disabled={toApply.length === 0 || busy || stale} onClick={() => setConfirming(true)}>
             {S.rename.apply}
           </button>
         </div>
@@ -350,15 +364,20 @@ export function RenameScreen({ api, onError }: Props) {
       )}
       {result && (
         <div>
-          <p className="positive">{S.rename.result(result.done, result.skipped, result.failed, result.blocked)}</p>
-          {result.cancelled && <p className="warn">{S.batch.cancelledNote}</p>}
+          <h3 tabIndex={-1} ref={resultTitle}>
+            {S.rename.resultTitle}
+          </h3>
+          <div role="status">
+            <p className="positive">{S.rename.result(result.done, result.skipped, result.failed, result.blocked)}</p>
+            {result.cancelled && <p className="warn">{S.batch.cancelledNote}</p>}
+            {undoNote && <p className="positive">{undoNote}</p>}
+          </div>
           {!undone && (
             <button disabled={undoing} onClick={() => undo(result.batchId)}>
               {S.rename.undo}
             </button>
           )}
           {undoing && <CancelBatch api={api} onError={onError} />}
-          {undoNote && <p className="positive">{undoNote}</p>}
         </div>
       )}
 
@@ -380,9 +399,25 @@ export function RenameScreen({ api, onError }: Props) {
           ))}
         </ul>
       )}
-      <div className="row">
-        <input aria-label={S.rename.setName} placeholder={S.rename.setName} value={setName} onChange={(e) => setSetName(e.target.value)} />
-        <button onClick={saveSet}>{S.rename.save}</button>
+      <div className="field">
+        <div className="row">
+          <input
+            aria-label={S.rename.setName}
+            placeholder={S.rename.setName}
+            value={setName}
+            onChange={(e) => {
+              setSetName(e.target.value);
+              setSetError(null);
+            }}
+            onKeyDown={(e) => e.key === "Enter" && void saveSet()}
+          />
+          <button onClick={saveSet}>{S.rename.save}</button>
+        </div>
+        {setError && (
+          <p role="alert" className="error">
+            {setError}
+          </p>
+        )}
       </div>
 
       {confirming && (
@@ -401,79 +436,4 @@ export function RenameScreen({ api, onError }: Props) {
       )}
     </section>
   );
-}
-
-function RuleFields({ rule, onChange }: { rule: RenameRule; onChange: (p: Partial<RenameRule>) => void }) {
-  switch (rule.type) {
-    case "cleanup":
-      return (
-        <fieldset>
-          {(["underscores_to_spaces", "strip_copy_markers", "strip_brackets", "collapse_spaces", "trim"] as const).map((k) => (
-            <label key={k}>
-              <input type="checkbox" checked={rule[k]} onChange={(e) => onChange({ [k]: e.target.checked })} /> {S.rename.cleanup[k]}
-            </label>
-          ))}
-        </fieldset>
-      );
-    case "case":
-      return (
-        <select aria-label={S.rename.add.case} value={rule.mode} onChange={(e) => onChange({ mode: e.target.value as CaseMode })}>
-          {Object.entries(S.rename.caseMode).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-      );
-    case "find_replace":
-      return (
-        <div>
-          <label>
-            {S.rename.find} <input value={rule.find} onChange={(e) => onChange({ find: e.target.value })} />
-          </label>
-          <label>
-            {S.rename.replace} <input value={rule.replace} onChange={(e) => onChange({ replace: e.target.value })} />
-          </label>
-          <label>
-            <input type="checkbox" checked={rule.regex} onChange={(e) => onChange({ regex: e.target.checked })} /> {S.rename.regex}
-          </label>
-          <label>
-            <input type="checkbox" checked={rule.case_sensitive} onChange={(e) => onChange({ case_sensitive: e.target.checked })} /> {S.rename.caseSensitive}
-          </label>
-        </div>
-      );
-    case "template":
-      return (
-        <div>
-          <label>
-            {S.rename.pattern} <input value={rule.pattern} onChange={(e) => onChange({ pattern: e.target.value })} />
-          </label>
-          <p className="note">{S.rename.patternHelp}</p>
-        </div>
-      );
-    case "numbering":
-      return (
-        <div>
-          <label>
-            {S.rename.start} <input type="number" value={rule.start} onChange={(e) => onChange({ start: Number(e.target.value) })} />
-          </label>
-          <label>
-            {S.rename.step} <input type="number" value={rule.step} onChange={(e) => onChange({ step: Number(e.target.value) })} />
-          </label>
-          <label>
-            {S.rename.width} <input type="number" value={rule.width} onChange={(e) => onChange({ width: Number(e.target.value) })} />
-          </label>
-          <label>
-            {S.rename.position}{" "}
-            <select value={rule.position} onChange={(e) => onChange({ position: e.target.value as "prefix" | "suffix" })}>
-              <option value="prefix">{S.rename.prefix}</option>
-              <option value="suffix">{S.rename.suffix}</option>
-            </select>
-          </label>
-          <label>
-            {S.rename.separator} <input value={rule.separator} onChange={(e) => onChange({ separator: e.target.value })} />
-          </label>
-        </div>
-      );
-  }
 }

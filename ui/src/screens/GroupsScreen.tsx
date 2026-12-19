@@ -1,9 +1,13 @@
+import type { Api } from "../api";
 import { formatBytes } from "../format";
 import { canMark, estimateReclaim, isDefaultKeep, isMarked, markedCount, type Selection } from "../selection";
 import { S } from "../strings";
 import type { GroupDto } from "../types";
+import { ExportButton } from "./ExportButton";
 
 interface Props {
+  api: Api;
+  onError: (e: unknown) => void;
   groups: GroupDto[] | null;
   selection: Selection;
   needsRescan: boolean;
@@ -14,7 +18,7 @@ interface Props {
 }
 
 // This screen only marks files for the plan. It has no delete or move action.
-export function GroupsScreen({ groups, selection, needsRescan, onToggle, onKeep, onGoScan, onToPlan }: Props) {
+export function GroupsScreen({ api, onError, groups, selection, needsRescan, onToggle, onKeep, onGoScan, onToPlan }: Props) {
   if (groups === null) {
     return (
       <section>
@@ -26,7 +30,10 @@ export function GroupsScreen({ groups, selection, needsRescan, onToggle, onKeep,
   const marked = markedCount(selection);
   return (
     <section aria-labelledby="groups-title">
-      <h2 id="groups-title">{S.groups.title}</h2>
+      <div className="title-row">
+        <h2 id="groups-title">{S.groups.title}</h2>
+        {groups.length > 0 && <ExportButton api={api} kind="duplicates" onError={onError} />}
+      </div>
       {needsRescan && (
         <p className="warn">
           {S.groups.rescan} <button onClick={onGoScan}>{S.groups.goScan}</button>

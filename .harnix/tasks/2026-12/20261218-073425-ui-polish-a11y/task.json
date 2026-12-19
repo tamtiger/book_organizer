@@ -4,37 +4,224 @@
   "id": "20261218-073425-ui-polish-a11y",
   "title": "Hoàn thiện giao diện: bố cục hẹp, lỗi theo màn, focus và trợ năng, tóm tắt quét, cài đặt",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Hoàn thiện giao diện theo spec.md của epic: bố cục hẹp, lỗi theo màn, focus và trợ năng, tóm tắt quét, ô lọc đuôi file, nhãn trạng thái lô mới, các lỗi UX nhỏ.",
   "nonGoals": [],
   "epicId": "20261218-073421-explore-v1-improvements",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Hoàn thiện giao diện: bố cục hẹp, lỗi theo màn, focus và trợ năng, tóm tắt quét, cài đặt",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Bố cục hẹp: `styles.css` có `@media (max-width: 900px)` đưa `.organize-layout` về một cột và thanh `.bar` sticky gọn; `.filters` xuống dòng (`flex-wrap`); thẻ gợi ý (`.suggestions .card`, `.compare .card`) không kéo chip và nút ra hết chiều ngang (`align-items: flex-start`); `select` và `input[type=checkbox]` có kiểu `:focus-visible`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Lỗi theo màn: banner lỗi toàn cục tự xóa khi đổi màn và khi một thao tác kế tiếp thành công; lỗi thêm chủ đề và lưu bộ quy tắc hiện ngay cạnh ô nhập (`role=alert`); Enter trong ô tên chủ đề và ô tên bộ quy tắc thực hiện thêm hoặc lưu; ô số trong Cài đặt rỗng hoặc ngoài biên báo đúng tên ô sai, lỗi hiện cạnh nút Lưu và tự xóa khi người dùng sửa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Focus và trạng thái: sau khi xác nhận ở Modal (Kế hoạch, Di chuyển, Đổi tên) và sau Hoàn tác (Kế hoạch, Lịch sử), focus chuyển tới tiêu đề kết quả (`tabIndex=-1`); kết quả áp dụng, kết quả hoàn tác và \"Đã lưu\" nằm trong vùng `role=status` để trình đọc màn hình đọc được.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Màn Quét có tóm tắt kết quả sau khi quét xong (số file, lỗi, cloud-only, liên kết bị bỏ qua, gốc offline từ `offlineRoots`); khi có lỗi quét có nút xem danh sách file lỗi (gọi `scanErrors`, tối đa 50 mục, đường dẫn và lý do tiếng Việt); nhãn pha cuối không còn kẹt ở \"Đang tính hash\"; đường dẫn gốc tương đối bị cảnh báo, và đường dẫn đã có (không phân biệt hoa thường, bỏ dấu `\\` cuối) báo \"đã có trong danh sách\" thay vì bỏ qua im lặng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Cài đặt có mục chọn định dạng quét (`scanExtensions`): các định dạng sách mặc định kèm txt, docx bật tắt được, ít nhất một định dạng phải được chọn, lưu và nạp lại đúng; Cài đặt tải lỗi có nút Thử lại.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Các lỗi UX nhỏ: Đổi tên không báo lỗi quy tắc trống trước khi người dùng nhập và giữ xem trước cũ mờ đi khi một quy tắc sai; ô \"Bước\" của quy tắc Đánh số cho phép rỗng tạm thời; thông báo \"Đã gán N file\" tự mất sau khi người dùng làm việc khác; thông báo lỗi chung nêu rõ việc cần làm tiếp; nút Xuất CSV nằm cạnh tiêu đề màn Nhóm trùng; nút \"Xác nhận\" nêu rõ hành động; số đếm trong Lịch sử viết hoa nhất quán.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "Không hồi quy: toàn bộ test giao diện và build TypeScript sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1",
+        "ev-check-3-1",
+        "ev-check-4-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Test hoàn thiện giao diện (ac-1..ac-6)",
+      "command": "npm run test -- polish",
+      "cwd": "ui",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
       ],
       "inputs": [
-        "**"
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-2",
+      "description": "Build TypeScript và vite (ac-7)",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-3",
+      "description": "Test hợp đồng giao diện (ac-7)",
+      "command": "npm run test -- contract",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-4",
+      "description": "Toàn bộ test giao diện (ac-7)",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
       ]
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-19T17:13:27.491+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- polish — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "40c5124d0bf547535a1137cb99438f56504e33f946725c145ea6324419919ac0",
+      "durationMs": 8542
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-19T17:13:34.487+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a8231e54ddab17361bcc3e67fbe3f4f4985266ed3d4b522259b2fd7ccb892d47",
+      "durationMs": 2240
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-19T17:13:40.610+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- contract — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9779050b0e92f2fae57dc7a5ccd01c5d89efe0311c61d3d848b4ea606905ce6d",
+      "durationMs": 2665
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-19T17:13:59.851+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "014da26aa39aeb33caf451dd3c1ac73e9f04a998b649fce16d34b575a8b69c90",
+      "durationMs": 14792
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-18T07:34:25.566+07:00",
-  "updatedAt": "2026-12-18T07:35:01.840+07:00"
+  "updatedAt": "2026-12-19T17:14:14.560+07:00",
+  "decisions": [
+    {
+      "id": "d-css-test",
+      "text": "Kiểm CSS bằng test đọc styles.css (có @media, flex-wrap, focus-visible) và đo thủ công bằng Chrome ở bước verify",
+      "rationale": "jsdom không dựng layout; test chặn việc xóa nhầm quy tắc, ảnh chụp kiểm bố cục thật"
+    },
+    {
+      "id": "d-styles-before-dark",
+      "text": "Task này sửa styles.css trước dark theme; giữ màu hard-code như hiện có, không thêm màu mới ngoài những màu đã dùng",
+      "rationale": "Dark theme (task sau) đổi toàn bộ màu sang token, tránh trùng việc"
+    },
+    {
+      "id": "d-no-history-detail",
+      "text": "Không làm tóm tắt file trong Lịch sử (U22) và hiệu năng danh sách (U24)",
+      "rationale": "Cần đo thật hoặc thêm dữ liệu ở core; nằm ngoài phạm vi epic"
+    }
+  ],
+  "completedAt": "2026-12-19T17:14:14.560+07:00"
 }

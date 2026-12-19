@@ -12,6 +12,7 @@ export function HistoryScreen({ api, onError, onUndone }: { api: Api; onError: (
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [noteFocus, setNoteFocus] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -27,6 +28,11 @@ export function HistoryScreen({ api, onError, onUndone }: { api: Api; onError: (
     void load();
   }, [load]);
 
+  // the undo button may disappear: send the keyboard user to the note that reports the result
+  useEffect(() => {
+    if (noteFocus !== null) document.getElementById(`undo-note-${noteFocus}`)?.focus();
+  }, [noteFocus, notes]);
+
   const undo = async (id: number) => {
     if (busy) return;
     setBusy(true);
@@ -34,6 +40,7 @@ export function HistoryScreen({ api, onError, onUndone }: { api: Api; onError: (
       const r = await api.undo(id);
       onUndone();
       setNotes((n) => ({ ...n, [id]: S.history.undone(r.restored, r.skipped) }));
+      setNoteFocus(id);
       await load();
     } catch (e) {
       onError(e);
@@ -78,7 +85,11 @@ export function HistoryScreen({ api, onError, onUndone }: { api: Api; onError: (
                   .join(" · ")}
               </p>
               {b.status === "interrupted" && <p className="warn">{S.history.unfinished}</p>}
-              {notes[b.id] && <p className="positive">{notes[b.id]}</p>}
+              {notes[b.id] && (
+                <p className="positive" role="status" id={`undo-note-${b.id}`} tabIndex={-1}>
+                  {notes[b.id]}
+                </p>
+              )}
               {UNDOABLE.has(b.status) && (
                 <button aria-label={`${S.history.undo} ${S.history.batch(b.id)}`} disabled={busy} onClick={() => undo(b.id)}>
                   {S.history.undo}
