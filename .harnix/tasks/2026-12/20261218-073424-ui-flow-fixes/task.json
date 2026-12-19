@@ -4,37 +4,192 @@
   "id": "20261218-073424-ui-flow-fixes",
   "title": "Luồng nhóm trùng và kế hoạch trên giao diện: đổi bản giữ, tải lại sau áp dụng, giữ lựa chọn",
   "mode": "full",
-  "status": "planning",
-  "checkpoint": "planning",
+  "status": "completed",
+  "checkpoint": "finishing",
   "goal": "Sửa U01, U02, U03, U11, U17, U25, U26 trên giao diện theo spec.md của epic: lọc Nghi trùng, đổi bản giữ, tải lại sau áp dụng, giữ lựa chọn và trạng thái khi đổi màn.",
   "nonGoals": [],
   "epicId": "20261218-073421-explore-v1-improvements",
   "acceptanceCriteria": [
     {
       "id": "ac-1",
-      "text": "Luồng nhóm trùng và kế hoạch trên giao diện: đổi bản giữ, tải lại sau áp dụng, giữ lựa chọn",
-      "status": "pending",
-      "evidenceIds": []
+      "text": "Nghi trùng: khi lọc theo một loại mà nhóm cuối của loại đó bị loại (Không phải trùng), bộ lọc tự quay về \"Tất cả\" và chip tương ứng có `aria-pressed=true`; không còn danh sách trống không giải thích.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Nhóm trùng: mỗi bản có nút \"Giữ bản này\": một thao tác đưa bản đó thành bản giữ (bỏ đánh dấu bản đó, đánh dấu các bản còn lại); bản đang giữ luôn có nhãn \"Giữ\"; lý do giữ hiển thị đúng với lựa chọn hiện tại (khi người dùng đổi bản giữ, lý do ghi là do người dùng chọn); ô đánh dấu bị khóa có giải thích nói rõ cách đổi.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Sau khi áp dụng hoặc hoàn tác (ở màn Kế hoạch và Lịch sử), Nhóm trùng khóa việc đánh dấu và nút xem kế hoạch cho đến khi quét lại, banner nhắc quét lại có nút \"Đến màn Quét\"; quét xong thì mở khóa; không còn cho đánh dấu các file đã vào Thùng rác.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Khi áp dụng báo lỗi, lựa chọn của người dùng không bị xóa; danh sách được đánh dấu cần quét lại; màn Kế hoạch không kẹt ở trạng thái đang áp dụng và hiện lỗi.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Bấm \"Bắt đầu quét\" hai lần liên tiếp chỉ bắt đầu một lần quét, lần bấm thứ hai không làm nút bật lại hay hiện lỗi giả khi lần quét đầu vẫn đang chạy.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Rời màn Phân loại, Đổi tên, Nghi trùng rồi quay lại giữ nguyên bộ lọc, ô tìm, lựa chọn và quy tắc đang soạn; các màn đó được làm mới (dựng lại) sau khi quét xong, áp dụng hoặc hoàn tác; rời màn Kế hoạch giữa lúc đang áp dụng không làm mất kết quả, nút Hoàn tác và nút Hủy lô; màn Kế hoạch ẩn không gọi xem trước.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "Không hồi quy: toàn bộ test giao diện và build TypeScript sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1",
+        "ev-check-3-1"
+      ]
     }
   ],
   "validationPlan": [
     {
-      "id": "check-suite",
-      "description": "Toàn bộ test của dự án phải xanh",
-      "scope": "full",
+      "id": "check-1",
+      "description": "Test luồng giao diện mới (ac-1..ac-6)",
+      "command": "npm run test -- flow",
+      "cwd": "ui",
+      "scope": "focused",
       "required": true,
-      "command": "cargo test",
       "criterionIds": [
-        "ac-1"
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
       ],
       "inputs": [
-        "**"
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-2",
+      "description": "Build TypeScript và vite (ac-7)",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-3",
+      "description": "Toàn bộ test giao diện (ac-7)",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-7"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
       ]
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-19T17:03:46.086+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- flow — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "ca7eb1543dfc620121583c227af6538fe70b821d69164f82ccd03d3197a4f0b6",
+      "durationMs": 5467
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-19T17:03:50.043+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "46cc00dd12b54280d37b26751ec5ec61875b03b86b7437975ff27eef307e4f93",
+      "durationMs": 1050
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-19T17:04:06.307+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e889c63cbe5cd6b5040e3b00c3abff6fd388c10101cccdb673817c2a996e448c",
+      "durationMs": 13297
+    }
+  ],
   "relevantPaths": [],
   "relevantSpecs": [],
   "createdAt": "2026-12-18T07:34:24.566+07:00",
-  "updatedAt": "2026-12-18T07:35:01.248+07:00"
+  "updatedAt": "2026-12-19T17:04:20.007+07:00",
+  "decisions": [
+    {
+      "id": "d-hidden-mount",
+      "text": "Giữ màn Phân loại, Đổi tên, Nghi trùng, Kế hoạch được dựng sau lần mở đầu và chỉ ẩn bằng hidden (như màn Quét); dựng lại bằng key tăng khi quét xong hoặc áp dụng hoặc hoàn tác",
+      "rationale": "Giữ trạng thái đang soạn mà không cần nâng state từng màn lên App; dữ liệu cũ bị dựng lại đúng lúc dữ liệu đổi"
+    },
+    {
+      "id": "d-groups-lock",
+      "text": "Khóa đánh dấu khi needsRescan thay vì tự quét lại: App không biết danh sách thư mục quét (ScanScreen giữ), và core giữ dòng DB cho đến lần quét kế tiếp",
+      "rationale": "Tự quét ngầm cần thêm API; khóa kèm nút đến màn Quét là đủ an toàn và đơn giản"
+    },
+    {
+      "id": "d-dismiss-undo-out",
+      "text": "Hoàn tác Không phải trùng (U21, B8) không làm: cần lưu trữ ở core",
+      "rationale": "Ghi ngoài phạm vi trong spec"
+    }
+  ],
+  "completedAt": "2026-12-19T17:04:20.007+07:00"
 }

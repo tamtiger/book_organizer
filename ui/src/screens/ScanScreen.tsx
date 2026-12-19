@@ -23,6 +23,8 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
   cb.current = { onError, onScanned };
   // set when this screen starts a scan, consumed by the scan's end (finished or failed)
   const manualScan = useRef(false);
+  // synchronous guard: two clicks before React re-renders must start only one scan
+  const starting = useRef(false);
 
   useEffect(() => {
     let off: (() => void) | undefined;
@@ -31,6 +33,7 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
       .onScan({
         onProgress: setProgress,
         onFinished: (r) => {
+          starting.current = false;
           setRunning(false);
           setResult(r);
           const manual = manualScan.current;
@@ -38,6 +41,7 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
           if (r.status === "completed") void cb.current.onScanned(manual);
         },
         onFailed: (e) => {
+          starting.current = false;
           manualScan.current = false;
           setRunning(false);
           cb.current.onError(e);
@@ -63,6 +67,8 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
   };
 
   const start = async () => {
+    if (starting.current) return;
+    starting.current = true;
     setResult(null);
     setProgress(null);
     setRunning(true);
@@ -73,6 +79,7 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
         excludes.split("\n").map((l) => l.trim()).filter(Boolean),
       );
     } catch (e) {
+      starting.current = false;
       manualScan.current = false;
       setRunning(false);
       onError(e);

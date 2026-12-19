@@ -9,9 +9,11 @@ interface Props {
   onError: (e: unknown) => void;
   /** The rules that choose which copy to keep (preferred folders, format order) were saved with a change. */
   onKeepRulesChanged?: () => void;
+  /** Called after every successful save: settings shape what other screens show. */
+  onSaved?: () => void;
 }
 
-export function SettingsScreen({ api, onError, onKeepRulesChanged }: Props) {
+export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved }: Props) {
   const [form, setForm] = useState<SettingsDto | null>(null);
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -77,6 +79,7 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged }: Props) {
       const next = await api.saveSettings(form);
       setForm(next);
       setSaved(true);
+      onSaved?.();
       const changed = keepBase.current !== keepKey(next);
       keepBase.current = keepKey(next);
       if (changed) onKeepRulesChanged?.();

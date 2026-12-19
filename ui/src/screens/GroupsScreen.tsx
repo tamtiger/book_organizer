@@ -1,5 +1,5 @@
 import { formatBytes } from "../format";
-import { canMark, estimateReclaim, isMarked, markedCount, type Selection } from "../selection";
+import { canMark, estimateReclaim, isDefaultKeep, isMarked, markedCount, type Selection } from "../selection";
 import { S } from "../strings";
 import type { GroupDto } from "../types";
 
@@ -8,11 +8,13 @@ interface Props {
   selection: Selection;
   needsRescan: boolean;
   onToggle: (g: GroupDto, memberId: number) => void;
+  onKeep: (g: GroupDto, memberId: number) => void;
+  onGoScan: () => void;
   onToPlan: () => void;
 }
 
 // This screen only marks files for the plan. It has no delete or move action.
-export function GroupsScreen({ groups, selection, needsRescan, onToggle, onToPlan }: Props) {
+export function GroupsScreen({ groups, selection, needsRescan, onToggle, onKeep, onGoScan, onToPlan }: Props) {
   if (groups === null) {
     return (
       <section>
@@ -25,7 +27,11 @@ export function GroupsScreen({ groups, selection, needsRescan, onToggle, onToPla
   return (
     <section aria-labelledby="groups-title">
       <h2 id="groups-title">{S.groups.title}</h2>
-      {needsRescan && <p className="warn">{S.groups.rescan}</p>}
+      {needsRescan && (
+        <p className="warn">
+          {S.groups.rescan} <button onClick={onGoScan}>{S.groups.goScan}</button>
+        </p>
+      )}
       {groups.length === 0 ? (
         <p className="positive">{S.groups.empty}</p>
       ) : (
@@ -41,21 +47,26 @@ export function GroupsScreen({ groups, selection, needsRescan, onToggle, onToPla
                     {S.groups.reclaim}: {formatBytes(g.reclaimableBytes)}
                   </span>
                 </header>
-                <p className="note">{g.keepReason}</p>
+                <p className="note">{isDefaultKeep(selection, g) ? g.keepReason : S.groups.keepChosen}</p>
                 <ul>
-                  {g.members.map((m, i) => {
+                  {g.members.map((m) => {
                     const marked = isMarked(selection, g, m.id);
                     const allowed = canMark(selection, g, m.id);
                     return (
                       <li key={m.id}>
                         <label>
-                          <input type="checkbox" aria-label={S.groups.markFile(m.path)} checked={marked} disabled={!allowed} onChange={() => onToggle(g, m.id)} />
+                          <input type="checkbox" aria-label={S.groups.markFile(m.path)} checked={marked} disabled={!allowed || needsRescan} onChange={() => onToggle(g, m.id)} />
                           <span>{S.groups.mark}</span>
                         </label>
                         <code>{m.path}</code>
                         {m.ext && <span className="badge ext">{m.ext.toUpperCase()}</span>}
-                        {i === g.keepIndex && !marked && <span className="badge">{S.groups.keep}</span>}
-                        {!allowed && <span className="note">{S.groups.cannotMark}</span>}
+                        {!marked && <span className="badge">{S.groups.keep}</span>}
+                        {marked && !needsRescan && (
+                          <button aria-label={S.groups.keepThisFile(m.path)} onClick={() => onKeep(g, m.id)}>
+                            {S.groups.keepThis}
+                          </button>
+                        )}
+                        {!allowed && !needsRescan && <span className="note">{S.groups.cannotMark}</span>}
                       </li>
                     );
                   })}
@@ -67,7 +78,7 @@ export function GroupsScreen({ groups, selection, needsRescan, onToggle, onToPla
             <span>
               {S.groups.selected(marked)} · {formatBytes(estimateReclaim(groups, selection))}
             </span>
-            <button className="primary" onClick={onToPlan}>
+            <button className="primary" disabled={needsRescan} onClick={onToPlan}>
               {S.groups.toPlan}
             </button>
           </footer>

@@ -30,7 +30,11 @@ export function SimilarScreen({ api, onError }: Props) {
   }, [load]);
 
   const shown = useMemo(
-    () => (report?.groups ?? []).filter((g) => filter === "all" || g.kind === filter),
+    () => {
+      const kindsLeft = new Set<string>((report?.groups ?? []).map((g) => g.kind));
+      const f = filter === "all" || kindsLeft.has(filter) ? filter : "all";
+      return (report?.groups ?? []).filter((g) => f === "all" || g.kind === f);
+    },
     [report, filter],
   );
 
@@ -66,6 +70,7 @@ export function SimilarScreen({ api, onError }: Props) {
     );
   }
   const kinds = Object.keys(S.similar.kind).filter((k) => report.groups.some((g) => g.kind === k));
+  const activeFilter = filter === "all" || kinds.includes(filter) ? filter : "all";
   return (
     <section aria-labelledby="similar-title">
       <h2 id="similar-title">{S.similar.title}</h2>
@@ -77,7 +82,7 @@ export function SimilarScreen({ api, onError }: Props) {
         <>
           <div className="filters" role="group" aria-label={S.similar.filterBy}>
             {["all", ...kinds].map((k) => (
-              <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>
+              <button key={k} aria-pressed={activeFilter === k} onClick={() => setFilter(k)}>
                 {k === "all" ? S.similar.filterAll : S.similar.kind[k]}
               </button>
             ))}

@@ -47,6 +47,19 @@ export function toggle(sel: Selection, g: GroupDto, memberId: number): Selection
   return { ...sel, [g.id]: [...current, memberId] };
 }
 
+/** Keep exactly one copy: `memberId` is unmarked and every other member of the group is marked. */
+export function keepOnly(sel: Selection, g: GroupDto, memberId: number): Selection {
+  if (!g.members.some((m) => m.id === memberId)) return sel;
+  return { ...sel, [g.id]: g.members.filter((m) => m.id !== memberId).map((m) => m.id) };
+}
+
+/** True while the only unmarked copy is the one the backend suggested. */
+export function isDefaultKeep(sel: Selection, g: GroupDto): boolean {
+  const marked = new Set(sel[g.id] ?? []);
+  const kept = g.members.filter((m) => !marked.has(m.id));
+  return kept.length === 1 && kept[0]?.id === g.members[g.keepIndex]?.id;
+}
+
 export function markedCount(sel: Selection): number {
   return Object.values(sel).reduce((n, ids) => n + ids.length, 0);
 }

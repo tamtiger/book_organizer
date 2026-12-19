@@ -16,6 +16,7 @@
 - `Service::scan_errors` và lệnh Tauri `scan_errors` liệt kê các file lỗi khi quét (bị khóa, bị từ chối quyền, không đọc được) kèm lý do; màn hình hiển thị sẽ làm ở task giao diện.
 - Trạng thái lô mới `done_with_issues` (xong nhưng có op lỗi, bỏ qua hoặc bị chặn; hoàn tác được) và `nothing_done` (không làm được gì; không hoàn tác được); Lịch sử có nhãn "Xong, có vấn đề" và "Không làm được gì". `recover` báo cả các op di chuyển đã đối soát.
 - `RenameRowDto.truncated` cho biết tên mới đã bị cắt ngắn; xem trước di chuyển chặn thư mục đích dưới thư mục hệ thống Windows (`dest_system_dir`).
+- Nhóm trùng: nút "Giữ bản này" trên từng bản để đổi bản giữ chỉ bằng một thao tác; bản giữ luôn có nhãn "Giữ" và lý do giữ hiển thị đúng với lựa chọn hiện tại.
 
 ### Thay đổi
 - Tách `mover.rs`, `service.rs`, `service_classify.rs` thành các module con dưới 500 dòng; thu hẹp phạm vi `pub` của các module `service_*`; lưu trữ spike S1 sang `spikes/archive/s1-metadata`.
@@ -37,6 +38,9 @@
 - Áp dụng xóa trùng xác minh bản giữ bằng băm toàn bộ trước khi đưa bản trùng vào Thùng rác, nên bản giữ bị sửa nội dung nhưng khôi phục cùng size và mtime không còn làm mất bản duy nhất (op bị bỏ qua với lý do `no_surviving_copy`).
 - Đổi tên coi tên trùng sau chuẩn hóa NFC và không phân biệt hoa thường là xung đột (thêm hậu tố), kể cả với file sẵn có trên đĩa; chủ đề trùng theo NFC và chữ hoa Unicode (`LẬP TRÌNH` và `Lập trình`) bị từ chối với `topic_exists`.
 - Đổi tên không còn bị chặn `path_too_long` khi đường dẫn mới không dài hơn đường dẫn hiện có; hoàn tác lô `interrupted` hoặc `cancelled` đánh dấu các op chưa chạy là `skipped/not_run` thay vì để treo `pending`.
+- Nghi trùng: lọc theo loại rồi bấm "Không phải trùng" ở nhóm cuối của loại đó không còn để lại danh sách trống, bộ lọc tự quay về "Tất cả".
+- Sau khi áp dụng hoặc hoàn tác (ở Kế hoạch hoặc Lịch sử), Nhóm trùng khóa việc đánh dấu cho đến khi quét lại, kèm nút "Đến màn Quét"; áp dụng lỗi không còn xóa lựa chọn của người dùng.
+- Bấm "Bắt đầu quét" hai lần liên tiếp chỉ bắt đầu một lần quét. Rời các màn Phân loại, Đổi tên, Nghi trùng, Kế hoạch rồi quay lại giữ nguyên bộ lọc, lựa chọn và quy tắc đang soạn; rời Kế hoạch giữa lúc áp dụng không làm mất kết quả và nút Hoàn tác.
 - Thư mục không đọc được chỉ khiến giữ lại các dòng nằm dưới nó; file đã xóa ở nơi khác trong cùng root vẫn được dọn.
 - Hủy hoàn tác khi chưa khôi phục file nào không đổi lô thành `partially_undone`; lô bị người dùng hủy có trạng thái riêng `cancelled` (thay vì `interrupted`), hoàn tác được như lô thường.
 - Đích di chuyển có khoảng trắng đầu/cuối được kiểm tra và dùng cùng một giá trị đã cắt.

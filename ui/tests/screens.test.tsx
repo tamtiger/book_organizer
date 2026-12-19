@@ -194,7 +194,7 @@ describe("groups screen", () => {
     await user.click(boxes[0]!);
     expect(boxes[0]).toBeChecked();
     expect(boxes[2]).toBeDisabled(); // it is the last copy of g1 now
-    expect(screen.getAllByText("Phải giữ lại ít nhất một bản").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Phải giữ lại ít nhất một bản/).length).toBeGreaterThan(0);
   });
 
   it("shows a positive message when nothing is duplicated", async () => {

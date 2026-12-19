@@ -11,11 +11,17 @@ interface Props {
   api: Api;
   selection: Selection;
   onError: (e: unknown) => void;
+  /** Apply finished: the marks are spent. */
   onApplied: () => void;
+  /** Apply threw: files may have moved, but the marks stay. */
+  onApplyFailed: () => void;
+  onUndone: () => void;
+  /** False while another screen is shown: no new preview is requested, the rest of the state stays. */
+  active: boolean;
   onGoHistory: () => void;
 }
 
-export function PlanScreen({ api, selection, onError, onApplied, onGoHistory }: Props) {
+export function PlanScreen({ api, selection, onError, onApplied, onApplyFailed, onUndone, active, onGoHistory }: Props) {
   const [plan, setPlan] = useState<PlanDto | null>(null);
   const [stale, setStale] = useState(true);
   const [confirming, setConfirming] = useState(false);
@@ -24,8 +30,9 @@ export function PlanScreen({ api, selection, onError, onApplied, onGoHistory }: 
   const [undone, setUndone] = useState<UndoResultDto | null>(null);
   const [undoing, setUndoing] = useState(false);
   const frozen = useRef<Selection | null>(null);
-  const cb = useRef({ onError, onApplied });
-  cb.current = { onError, onApplied };
+  const [replan, setReplan] = useState(0);
+  const cb = useRef({ onError, onApplied, onApplyFailed, onUndone });
+  cb.current = { onError, onApplied, onApplyFailed, onUndone };
 
   const dtos = toDtos(frozen.current ?? selection);
   const key = JSON.stringify(dtos);
@@ -33,8 +40,9 @@ export function PlanScreen({ api, selection, onError, onApplied, onGoHistory }: 
   // Re-plan whenever the selection changes; Apply stays disabled until the new plan arrives.
   useEffect(() => {
     if (result) return;
-    let cancelled = false;
     setStale(true);
+    if (!active) return;
+    let cancelled = false;
     if (dtos.length === 0) {
       setPlan(null);
       return;
@@ -55,7 +63,7 @@ export function PlanScreen({ api, selection, onError, onApplied, onGoHistory }: 
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, key, result]);
+  }, [api, key, result, active, replan]);
 
   const apply = async () => {
     setConfirming(false);
@@ -67,7 +75,8 @@ export function PlanScreen({ api, selection, onError, onApplied, onGoHistory }: 
       cb.current.onApplied();
     } catch (e) {
       frozen.current = null;
-      cb.current.onApplied(); // files may already have moved: mark the list as stale
+      cb.current.onApplyFailed(); // files may already have moved: lock the list, keep the marks
+      setReplan((n) => n + 1); // the plan is re-checked against the disk
       cb.current.onError(e);
     } finally {
       setApplying(false);
@@ -79,6 +88,7 @@ export function PlanScreen({ api, selection, onError, onApplied, onGoHistory }: 
     setUndoing(true);
     try {
       setUndone(await api.undo(result.batchId));
+      cb.current.onUndone();
     } catch (e) {
       onError(e);
     } finally {

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import type { Api } from "./api";
 import { isErrorDto } from "./api";
 import { ExportButton } from "./screens/ExportButton";
@@ -10,7 +10,7 @@ import { RenameScreen } from "./screens/RenameScreen";
 import { ScanScreen } from "./screens/ScanScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { SimilarScreen } from "./screens/SimilarScreen";
-import { defaultSelection, mergeSelection, toggle, type Selection } from "./selection";
+import { defaultSelection, keepOnly, mergeSelection, toggle, type Selection } from "./selection";
 import { S } from "./strings";
 import type { GroupDto } from "./types";
 
@@ -22,6 +22,19 @@ export function App({ api }: { api: Api }) {
   const [groups, setGroups] = useState<GroupDto[] | null>(null);
   const [selection, setSelection] = useState<Selection>({});
   const [needsRescan, setNeedsRescan] = useState(false);
+  // screens opened at least once stay mounted (only hidden) so typed filters and a running apply survive
+  const [visited, setVisited] = useState<Set<Screen>>(() => new Set<Screen>(["scan"]));
+  // bumped when the data under the organize, rename and similar screens changed (scan, apply, undo, saved settings)
+  const [dataVersion, setDataVersion] = useState(0);
+  // bumped when the plan must start over: after a scan or an undo done elsewhere
+  const [planVersion, setPlanVersion] = useState(0);
+
+  const go = (s: Screen) => {
+    setVisited((v) => (v.has(s) ? v : new Set(v).add(s)));
+    setScreen(s);
+  };
+  const kept = (s: Screen, node: ReactNode) =>
+    visited.has(s) ? <div hidden={screen !== s}>{node}</div> : null;
 
   const fail = useCallback((e: unknown) => {
     setError(isErrorDto(e) ? e.message : S.errors.generic);
@@ -36,7 +49,11 @@ export function App({ api }: { api: Api }) {
       const gs = await api.groups();
       setGroups(gs);
       setSelection((prev) => (keepMarks ? mergeSelection(prev, gs) : defaultSelection(gs)));
-      if (afterScan) setNeedsRescan(false);
+      if (afterScan) {
+        setNeedsRescan(false);
+        setDataVersion((v) => v + 1);
+        setPlanVersion((v) => v + 1);
+      }
     } catch (e) {
       fail(e);
     }
@@ -59,7 +76,7 @@ export function App({ api }: { api: Api }) {
         <h1>{S.appName}</h1>
         <nav aria-label={S.nav.label}>
           {nav.map(([id, label]) => (
-            <button key={id} aria-current={screen === id ? "page" : undefined} onClick={() => setScreen(id)}>
+            <button key={id} aria-current={screen === id ? "page" : undefined} onClick={() => go(id)}>
               {label}
             </button>
           ))}
@@ -80,7 +97,7 @@ export function App({ api }: { api: Api }) {
             onScanned={async (manual) => {
               await loadGroups(!manual);
             }}
-            onViewGroups={() => setScreen("groups")}
+            onViewGroups={() => go("groups")}
           />
         </div>
         {screen === "groups" && groups !== null && groups.length > 0 && <ExportButton api={api} kind="duplicates" onError={fail} />}
@@ -90,26 +107,50 @@ export function App({ api }: { api: Api }) {
             selection={selection}
             needsRescan={needsRescan}
             onToggle={(g, id) => setSelection((s) => toggle(s, g, id))}
-            onToPlan={() => setScreen("plan")}
+            onKeep={(g, id) => setSelection((s) => keepOnly(s, g, id))}
+            onGoScan={() => go("scan")}
+            onToPlan={() => go("plan")}
           />
         )}
-        {screen === "organize" && <OrganizeScreen api={api} onError={fail} />}
-        {screen === "rename" && <RenameScreen api={api} onError={fail} />}
-        {screen === "similar" && <SimilarScreen api={api} onError={fail} />}
-        {screen === "plan" && (
+        {kept("organize", <OrganizeScreen key={`o${dataVersion}`} api={api} onError={fail} />)}
+        {kept("rename", <RenameScreen key={`r${dataVersion}`} api={api} onError={fail} />)}
+        {kept("similar", <SimilarScreen key={`s${dataVersion}`} api={api} onError={fail} />)}
+        {kept(
+          "plan",
           <PlanScreen
+            key={`p${planVersion}`}
             api={api}
             selection={selection}
+            active={screen === "plan"}
             onError={fail}
             onApplied={() => {
               setNeedsRescan(true);
               setSelection({});
+              setDataVersion((v) => v + 1);
             }}
-            onGoHistory={() => setScreen("history")}
+            onApplyFailed={() => {
+              setNeedsRescan(true);
+              setDataVersion((v) => v + 1);
+            }}
+            onUndone={() => {
+              setNeedsRescan(true);
+              setDataVersion((v) => v + 1);
+            }}
+            onGoHistory={() => go("history")}
+          />,
+        )}
+        {screen === "history" && (
+          <HistoryScreen
+            api={api}
+            onError={fail}
+            onUndone={() => {
+              setNeedsRescan(true);
+              setDataVersion((v) => v + 1);
+              setPlanVersion((v) => v + 1);
+            }}
           />
         )}
-        {screen === "history" && <HistoryScreen api={api} onError={fail} />}
-        {screen === "settings" && <SettingsScreen api={api} onError={fail} onKeepRulesChanged={() => groups !== null && void loadGroups(false, false)} />}
+        {screen === "settings" && <SettingsScreen api={api} onError={fail} onSaved={() => setDataVersion((v) => v + 1)} onKeepRulesChanged={() => groups !== null && void loadGroups(false, false)} />}
       </main>
     </div>
   );

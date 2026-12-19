@@ -7,7 +7,7 @@ import { CancelBatch } from "./CancelBatch";
 
 const UNDOABLE = new Set(["done", "done_with_issues", "partially_undone", "interrupted", "cancelled"]);
 
-export function HistoryScreen({ api, onError }: { api: Api; onError: (e: unknown) => void }) {
+export function HistoryScreen({ api, onError, onUndone }: { api: Api; onError: (e: unknown) => void; onUndone: () => void }) {
   const [batches, setBatches] = useState<BatchDto[] | null>(null);
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
@@ -32,6 +32,7 @@ export function HistoryScreen({ api, onError }: { api: Api; onError: (e: unknown
     setBusy(true);
     try {
       const r = await api.undo(id);
+      onUndone();
       setNotes((n) => ({ ...n, [id]: S.history.undone(r.restored, r.skipped) }));
       await load();
     } catch (e) {
