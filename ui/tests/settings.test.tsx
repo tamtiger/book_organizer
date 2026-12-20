@@ -53,6 +53,11 @@ describe("Cài đặt", () => {
     expect((api.calls.saveSettings![0]![0] as { nameThreshold: number }).nameThreshold).toBe(0.9);
   });
 
+  it("explains that a preferred folder can be a folder name", async () => {
+    await openSettings();
+    expect(screen.getByText(/Có thể nhập đường dẫn đầy đủ hoặc tên thư mục/)).toBeInTheDocument();
+  });
+
   it("saves custom uncategorized folders and the scan-name preference", async () => {
     const { user, api } = await openSettings();
     const folders = screen.getByLabelText(/Thư mục chưa phân loại/);

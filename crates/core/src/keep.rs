@@ -197,13 +197,22 @@ fn name_info(path: &str, prefer_scan_names: bool) -> i64 {
 
 fn preferred_index(c: &Contender, rules: &KeepRules) -> usize {
     let path = norm_path(&c.path);
+    let parts: Vec<&str> = path.split('\\').collect();
+    let folders = &parts[..parts.len().saturating_sub(1)];
     rules
         .preferred_roots
         .iter()
         .position(|r| {
             let r = norm_path(r);
             let r = r.trim_end_matches('\\');
-            !r.is_empty() && (path == r || path.starts_with(&format!("{r}\\")))
+            if r.is_empty() {
+                return false;
+            }
+            if r.contains('\\') || r.contains(':') {
+                path == r || path.starts_with(&format!("{r}\\"))
+            } else {
+                folders.iter().any(|part| *part == r)
+            }
         })
         .unwrap_or(usize::MAX)
 }

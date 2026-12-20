@@ -155,6 +155,7 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
           </ul>
         )}
         <button onClick={addFolder}>{S.settings.addFolder}</button>
+        <p className="note">{S.settings.preferredNote}</p>
         <h3>{S.settings.formats}</h3>
         <ol>
           {form.formatOrder.map((e, i) => (

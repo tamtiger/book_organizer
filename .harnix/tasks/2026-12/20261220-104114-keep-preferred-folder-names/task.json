@@ -1,0 +1,165 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-104114-keep-preferred-folder-names",
+  "title": "Ưu tiên thư mục theo tên trong danh sách ưu tiên",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Mở rộng thư mục ưu tiên để khớp cả theo tên thư mục thành phần (ví dụ Selfhelp) ngoài khớp đường dẫn đầy đủ; cập nhật trợ giúp Cài đặt, tài liệu và test.",
+  "nonGoals": [],
+  "epicId": "20261220-104112-keep-rules-config-ui",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Danh sách thư mục ưu tiên khớp file khi đường dẫn bắt đầu bằng đường dẫn ưu tiên (như cũ) hoặc khi tên một thư mục bất kỳ trong đường dẫn trùng tên thư mục ưu tiên (không phân biệt hoa thường, khớp trọn tên thư mục); file khớp được ưu tiên hơn file không khớp.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-keep-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Không phá vỡ thứ tự ưu tiên hiện có (đường dẫn ưu tiên vẫn đứng trên thư mục đã phân loại/định dạng); validate vẫn nhận tên thư mục hợp lệ; giao diện Cài đặt giải thích rõ có thể nhập đường dẫn hoặc tên thư mục; test Rust, test giao diện và kiểm tra tài liệu pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-docs-1",
+        "ev-check-keep-1",
+        "ev-check-settings-ui-1",
+        "ev-check-suite-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test Rust workspace",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "check-keep",
+      "description": "Test quy tắc thư mục ưu tiên theo đường dẫn và theo tên thư mục",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test keep"
+    },
+    {
+      "id": "check-settings-ui",
+      "description": "Test giao dien Cai dat va hop dong DTO",
+      "command": "npm run test -- settings contract",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-docs",
+      "description": "Kiểm tra tài liệu sau khi cập nhật mô tả ưu tiên theo tên thư mục",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "README.md",
+        "docs/**",
+        "tools/check_docs.py"
+      ],
+      "command": "python tools/check_docs.py"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-keep-1",
+      "checkId": "check-keep",
+      "recordedAt": "2026-12-20T11:01:23.140+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test keep — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "ea12cc1c0a9f07e60790c7b3872a86aa056d399c7f74b6c1c4c959362349e32f",
+      "durationMs": 557
+    },
+    {
+      "id": "ev-check-settings-ui-1",
+      "checkId": "check-settings-ui",
+      "recordedAt": "2026-12-20T11:01:35.709+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- settings contract — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "21d005eded506b2b9f6c4648f5af3e1c846e7bdf7f92011ae890ba340cf68c76",
+      "durationMs": 4950
+    },
+    {
+      "id": "ev-check-docs-1",
+      "checkId": "check-docs",
+      "recordedAt": "2026-12-20T11:01:38.904+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c81cc939938c0d98966bb8debcf73d08aac84accc27a6eea3c67e910963e8b5c",
+      "durationMs": 197
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T11:02:36.319+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "dc4bdd35383d2908f000c652175751ebe59831bd80142c32bb76da9ade9d04ea",
+      "durationMs": 49603
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-20T10:41:14.834+07:00",
+  "updatedAt": "2026-12-20T11:02:50.159+07:00",
+  "residualRisks": [
+    {
+      "id": "r-folder-name-match",
+      "text": "Khớp theo tên thư mục có thể trúng thư mục cùng tên ngoài ý muốn (ví dụ Downloads); người dùng có thể tránh bằng đường dẫn đầy đủ",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-20T11:02:50.159+07:00"
+}

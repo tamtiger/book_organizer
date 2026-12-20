@@ -282,6 +282,57 @@ fn custom_uncategorized_folders_replace_the_default_list() {
 }
 
 #[test]
+fn preferred_folder_name_matches_a_path_component_case_insensitively() {
+    let rules = KeepRules {
+        preferred_roots: vec!["Selfhelp".into()],
+        ..KeepRules::default()
+    };
+    let mut v = vec![
+        c("D:/ProjectAcer/Other/Sach.pdf", "pdf", 9_000, 1, Some(1)),
+        c("D:/ProjectAcer/Other/selfhelp/Sach.pdf", "pdf", 5, 99, Some(99)),
+    ];
+    let (o, why) = order(&mut v, &rules);
+    assert!(o[0].contains("selfhelp"), "{o:?}");
+    assert!(why.contains("thư mục ưu tiên"), "{why}");
+}
+
+#[test]
+fn preferred_folder_name_does_not_match_a_prefix_or_the_file_name() {
+    let rules = KeepRules {
+        preferred_roots: vec!["Selfhelp".into()],
+        ..KeepRules::default()
+    };
+    let mut v = vec![
+        c("D:/Books/Selfhelp2/Sach.pdf", "pdf", 5, 1, None),
+        c("D:/Books/Alpha/Sach.pdf", "pdf", 5, 99, Some(99)),
+    ];
+    let (_, why) = order(&mut v, &rules);
+    assert!(!why.contains("thư mục ưu tiên"), "{why}");
+
+    let mut w = vec![
+        c("D:/Books/Alpha/Selfhelp.pdf", "pdf", 5, 1, None),
+        c("D:/Books/Alpha/Other.pdf", "pdf", 5, 99, Some(99)),
+    ];
+    let (_, why) = order(&mut w, &rules);
+    assert!(!why.contains("thư mục ưu tiên"), "{why}");
+}
+
+#[test]
+fn preferred_folder_names_keep_their_configured_order() {
+    let rules = KeepRules {
+        preferred_roots: vec!["Selfhelp".into(), "Kien thuc".into()],
+        ..KeepRules::default()
+    };
+    let mut v = vec![
+        c("D:/ProjectAcer/Other/Kien thuc/Sach.pdf", "pdf", 5, 1, None),
+        c("D:/ProjectAcer/Other/Selfhelp/Sach.pdf", "pdf", 5, 99, Some(99)),
+    ];
+    let (o, why) = order(&mut v, &rules);
+    assert!(o[0].contains("Selfhelp"), "{o:?}");
+    assert!(why.contains("thư mục ưu tiên"), "{why}");
+}
+
+#[test]
 fn scan_preference_can_prefer_the_non_scan_copy() {
     let rules = KeepRules {
         prefer_scan_names: false,

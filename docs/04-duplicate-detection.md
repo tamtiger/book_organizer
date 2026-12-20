@@ -33,7 +33,7 @@ Mục tiêu: 50.000 file so khớp tên trong thời gian cùng bậc với qué
 - **Nghi trùng**: tên hoặc dung lượng giống. Bắt buộc duyệt tay từng nhóm.
 
 ## Quy tắc chọn bản giữ (cấu hình, xếp theo ưu tiên)
-1. Thư mục được đánh dấu "ưu tiên".
+1. Thư mục được đánh dấu "ưu tiên": khớp theo đường dẫn đầy đủ (tiền tố) hoặc theo tên thư mục thành phần (ví dụ `Selfhelp`, không phân biệt hoa thường).
 2. Thư mục đã phân loại: file nằm trong thư mục chủ đề/con (ví dụ `Selfhelp`, `Kien thuc`) được ưu tiên hơn file nằm trực tiếp trong thư mục chưa phân loại (`Other`, `Downloads`, `Inbox`, `Chưa phân loại`, `Tải về`, `New`, `Temp`...).
 3. Định dạng ưu tiên (mặc định: EPUB > PDF > MOBI > khác; cấu hình được).
 4. Tên file đầy đủ thông tin hơn: có dấu hiệu bản scan (`scan`), có tác giả sau ` - ` (hoặc ` – `), có năm; tên có hậu tố sao chép `(1)`, `- Copy`, `Copy of` bị xếp sau khi tên có thông tin hữu ích.
