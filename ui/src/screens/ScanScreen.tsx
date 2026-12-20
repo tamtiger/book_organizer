@@ -111,56 +111,58 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
   };
 
   return (
-    <section aria-labelledby="scan-title">
+    <section aria-labelledby="scan-title" className="scan-screen">
       <h2 id="scan-title">{S.scan.title}</h2>
       <p className="note">{S.scan.readOnlyNote}</p>
-      <div className="row">
-        <input
-          aria-label={S.scan.rootPlaceholder}
-          placeholder={S.scan.rootPlaceholder}
-          value={draft}
-          disabled={running}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            setRootWarn(null);
-          }}
-          onKeyDown={(e) => e.key === "Enter" && addRoot(draft)}
-        />
-        <button disabled={running || !draft.trim()} onClick={() => addRoot(draft)}>
-          {S.scan.add}
-        </button>
-        <button disabled={running} onClick={pick}>
-          {S.scan.pick}
-        </button>
-      </div>
-      {rootWarn && (
-        <p role="alert" className="warn">
-          {rootWarn}
-        </p>
-      )}
-      {roots.length === 0 ? (
-        <p className="note">{S.scan.noRoots}</p>
-      ) : (
-        <ul className="roots">
-          {roots.map((r) => (
-            <li key={r}>
-              <code>{r}</code>
-              <button disabled={running} aria-label={`${S.scan.remove} ${r}`} onClick={() => setRoots(roots.filter((x) => x !== r))}>
-                {S.scan.remove}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <label className="block">
-        {S.scan.excludes}
-        <textarea rows={3} value={excludes} disabled={running} onChange={(e) => setExcludes(e.target.value)} />
-      </label>
-      <div className="row">
-        <button className="primary" disabled={running || roots.length === 0} onClick={start}>
-          {running ? S.scan.running : S.scan.start}
-        </button>
-        {running && <button onClick={() => void api.scanCancel().catch(onError)}>{S.scan.cancel}</button>}
+      <div className="panel scan-setup">
+        <div className="row">
+          <input
+            aria-label={S.scan.rootPlaceholder}
+            placeholder={S.scan.rootPlaceholder}
+            value={draft}
+            disabled={running}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setRootWarn(null);
+            }}
+            onKeyDown={(e) => e.key === "Enter" && addRoot(draft)}
+          />
+          <button disabled={running || !draft.trim()} onClick={() => addRoot(draft)}>
+            {S.scan.add}
+          </button>
+          <button disabled={running} onClick={pick}>
+            {S.scan.pick}
+          </button>
+        </div>
+        {rootWarn && (
+          <p role="alert" className="warn">
+            {rootWarn}
+          </p>
+        )}
+        {roots.length === 0 ? (
+          <p className="note">{S.scan.noRoots}</p>
+        ) : (
+          <ul className="roots">
+            {roots.map((r) => (
+              <li key={r}>
+                <code>{r}</code>
+                <button disabled={running} aria-label={`${S.scan.remove} ${r}`} onClick={() => setRoots(roots.filter((x) => x !== r))}>
+                  {S.scan.remove}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <label className="block">
+          {S.scan.excludes}
+          <textarea rows={3} value={excludes} disabled={running} onChange={(e) => setExcludes(e.target.value)} />
+        </label>
+        <div className="row">
+          <button className="primary" disabled={running || roots.length === 0} onClick={start}>
+            {running ? S.scan.running : S.scan.start}
+          </button>
+          {running && <button onClick={() => void api.scanCancel().catch(onError)}>{S.scan.cancel}</button>}
+        </div>
       </div>
       {progress && (
         <div className="progress" aria-live="polite">

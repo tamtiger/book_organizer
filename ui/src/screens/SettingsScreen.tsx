@@ -169,26 +169,28 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
       </fieldset>
       <fieldset>
         <legend>{S.settings.similarTitle}</legend>
-        <label>
+        <label className="field-line">
           {S.settings.nameThreshold}
           {numField("nameThreshold", "0.05")}
         </label>
-        <label>
+        <label className="field-line">
           {S.settings.sizePct}
           {numField("sizePct", "0.5")}
         </label>
-        <label>
+        <label className="field-line">
           {S.settings.maxBlock}
           {numField("maxBlock", "10")}
         </label>
       </fieldset>
       <fieldset>
         <legend>{S.settings.scanTitle}</legend>
-        {formats.map((e) => (
-          <label key={e}>
-            <input type="checkbox" checked={form.scanExtensions.includes(e)} onChange={() => toggleExt(e)} /> {e.toUpperCase()}
-          </label>
-        ))}
+        <div className="format-grid">
+          {formats.map((e) => (
+            <label key={e}>
+              <input type="checkbox" checked={form.scanExtensions.includes(e)} onChange={() => toggleExt(e)} /> {e.toUpperCase()}
+            </label>
+          ))}
+        </div>
         <p className="note">{S.settings.scanNote}</p>
         {extProblem && (
           <p role="alert" className="error">
@@ -198,7 +200,7 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
       </fieldset>
       <fieldset>
         <legend>{S.settings.watchTitle}</legend>
-        <label>
+        <label className="field-line">
           {S.settings.watchMinutes}
           {numField("watchMinutes", "5", "0")}
         </label>

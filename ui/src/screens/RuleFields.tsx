@@ -46,7 +46,7 @@ export function RuleFields({ rule, onChange }: { rule: RenameRule; onChange: (p:
       );
     case "find_replace":
       return (
-        <div>
+        <div className="rule-fields">
           <label>
             {S.rename.find} <input value={rule.find} onChange={(e) => onChange({ find: e.target.value })} />
           </label>
@@ -63,7 +63,7 @@ export function RuleFields({ rule, onChange }: { rule: RenameRule; onChange: (p:
       );
     case "template":
       return (
-        <div>
+        <div className="rule-fields">
           <label>
             {S.rename.pattern} <input value={rule.pattern} onChange={(e) => onChange({ pattern: e.target.value })} />
           </label>
@@ -72,7 +72,7 @@ export function RuleFields({ rule, onChange }: { rule: RenameRule; onChange: (p:
       );
     case "numbering":
       return (
-        <div>
+        <div className="rule-fields">
           <label>
             {S.rename.start} <input type="number" value={rule.start}  />
           </label>

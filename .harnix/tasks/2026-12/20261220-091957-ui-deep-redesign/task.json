@@ -1,0 +1,210 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-091957-ui-deep-redesign",
+  "title": "Thiết kế lại giao diện sâu hơn với sidebar và icon",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Thiết kế lại giao diện Book Organizer rõ nét hơn: sidebar dọc kèm icon, vùng nội dung chính rộng rãi, panel/stat/card/bảng/modal có điểm nhấn thị giác, responsive ở 900x600; giữ nguyên hành vi, theme sáng/tối, strings và không thêm dependency.",
+  "nonGoals": [
+    "Không thay đổi logic nghiệp vụ, state, API/DTO hay backend Rust",
+    "Không thêm thư viện UI/CSS hoặc dependency mới",
+    "Không đổi nội dung tiếng Việt trong strings.ts",
+    "Không commit, branch, push hay mở pull request"
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Giao diện có sidebar dọc kèm icon cho 8 mục điều hướng, vùng nội dung chính căn giữa, điểm nhấn thị giác ở tiêu đề/panel/card/bảng/modal/nút chính; ở 900x600 sidebar chuyển thành thanh điều hướng ngang gọn và không tràn ngang.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1",
+        "ev-check-4-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Không thay đổi hành vi nghiệp vụ, logic/trạng thái, API/DTO/backend, nội dung strings hay thêm dependency; toàn bộ test giao diện và build TypeScript/Vite pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1",
+        "ev-check-2-1",
+        "ev-check-3-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Ảnh chụp tất cả màn hình chính ở 1280x800 và 900x600, cả dark/light được lưu trong .harnix/tmp/ui-check/, được xem lại và các lỗi thị giác phát hiện qua ảnh đã được sửa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-4-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "ui/src/styles.css",
+    "ui/src/App.tsx",
+    "ui/src/icons.tsx",
+    "ui/src/screens/**",
+    ".harnix/tmp/ui-check/**"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Test giao diện trọng tâm (uifixes, screens, polish) sau redesign",
+      "command": "npm run test -- uifixes screens polish",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-2",
+      "description": "Build TypeScript và Vite production",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-3",
+      "description": "Toàn bộ test giao diện (Vitest)",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-4",
+      "description": "Chạy UI và chụp ảnh tất cả màn hình ở 2 kích thước, 2 theme",
+      "command": "node .harnix/tmp/ui-check/capture.mjs",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-20T09:25:53.736+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- uifixes screens polish — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7092020f33e2571d7fef172d7cb30993822e28560c4adf7246396c13374b8318",
+      "durationMs": 12447
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-20T09:26:03.507+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0c3e04e24ee822f89dd2f562c1a06736ac89c0d20839d38988026b87c82eedf8",
+      "durationMs": 1432
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-20T09:26:38.087+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node .harnix/tmp/ui-check/capture.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d7b2f967ee1435eacc8f5b14fdc339f6f83aefd85e172d94b3b6220d621a7e83",
+      "durationMs": 26535
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-20T09:27:02.816+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "58ae27a0d55b7848a0943f60ca38d53fc402c4ec41d1d4e10e098c28ad381518",
+      "durationMs": 16619
+    }
+  ],
+  "decisions": [
+    {
+      "id": "d-lite",
+      "text": "Task Lite vì chỉ thay đổi CSS/markup/icon UI, rủi ro thấp, không đổi hành vi hay hợp đồng",
+      "rationale": "Kiểm chứng bằng Vitest, Vite build, ảnh chụp Playwright và smoke app"
+    },
+    {
+      "id": "d-svg-inline",
+      "text": "Icon vẽ bằng SVG inline dùng currentColor trong file icons.tsx mới, không thêm thư viện icon",
+      "rationale": "Không thêm dependency, tự đổi màu theo theme và token hiện có"
+    },
+    {
+      "id": "d-sidebar-shell",
+      "text": "Doi khung ung dung sang sidebar doc co icon va thanh dieu huong ngang o 900px, giu nguyen toan bo id/role/aria va logic man hinh",
+      "rationale": "Tao khac biet thi giac ro ret tren desktop ma khong doi hanh vi hay hop dong API; CSS/media query hien co van duoc giu"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-visual-subjective",
+      "text": "Đánh giá thẩm mỹ mang tính chủ quan; kiểm chứng dựa trên ảnh chụp và checklist bố cục",
+      "severity": "low"
+    }
+  ],
+  "createdAt": "2026-12-20T09:19:57.035+07:00",
+  "updatedAt": "2026-12-20T09:27:44.450+07:00",
+  "completedAt": "2026-12-20T09:27:44.450+07:00"
+}

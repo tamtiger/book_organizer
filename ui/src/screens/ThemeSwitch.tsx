@@ -25,11 +25,13 @@ export function ThemeSwitch() {
   return (
     <fieldset>
       <legend>{S.settings.themeTitle}</legend>
-      {CHOICES.map((c) => (
-        <label key={c.value}>
-          <input type="radio" name="theme" value={c.value} checked={pref === c.value} onChange={() => choose(c.value)} /> {c.label}
-        </label>
-      ))}
+      <div className="theme-options">
+        {CHOICES.map((c) => (
+          <label key={c.value}>
+            <input type="radio" name="theme" value={c.value} checked={pref === c.value} onChange={() => choose(c.value)} /> {c.label}
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }

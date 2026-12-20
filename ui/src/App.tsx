@@ -9,6 +9,7 @@ import { RenameScreen } from "./screens/RenameScreen";
 import { ScanScreen } from "./screens/ScanScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { SimilarScreen } from "./screens/SimilarScreen";
+import { NavIcon, BookIcon } from "./icons";
 import { defaultSelection, keepOnly, mergeSelection, toggle, type Selection } from "./selection";
 import { S } from "./strings";
 import type { GroupDto } from "./types";
@@ -73,23 +74,32 @@ export function App({ api }: { api: Api }) {
 
   return (
     <div className="app">
-      <header>
-        <h1>{S.appName}</h1>
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="brand-mark">
+            <BookIcon />
+          </span>
+          <h1>{S.appName}</h1>
+        </div>
         <nav aria-label={S.nav.label}>
           {nav.map(([id, label]) => (
             <button key={id} aria-current={screen === id ? "page" : undefined} onClick={() => go(id)}>
-              {label}
+              <span className="nav-icon">
+                <NavIcon name={id} />
+              </span>
+              <span>{label}</span>
             </button>
           ))}
         </nav>
-      </header>
-      {error && (
-        <div role="alert" className="error">
-          <span>{error}</span>
-          <button onClick={() => setError(null)}>{S.errors.dismiss}</button>
-        </div>
-      )}
-      <main>
+      </aside>
+      <div className="content">
+        {error && (
+          <div role="alert" className="error">
+            <span>{error}</span>
+            <button onClick={() => setError(null)}>{S.errors.dismiss}</button>
+          </div>
+        )}
+        <main>
         {/* Always mounted (only hidden) so scan events are never missed while on another screen. */}
         <div hidden={screen !== "scan"}>
           <ScanScreen
@@ -159,7 +169,8 @@ export function App({ api }: { api: Api }) {
           setDataVersion((v) => v + 1);
           if (groups !== null) void loadGroups(true, false);
         }} onKeepRulesChanged={() => groups !== null && void loadGroups(false, false)} />}
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

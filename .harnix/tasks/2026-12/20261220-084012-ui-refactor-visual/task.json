@@ -1,0 +1,220 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-084012-ui-refactor-visual",
+  "title": "Refactor giao diện UI và sửa lỗi khoảng cách bố cục",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Refactor giao diện Book Organizer đẹp, nhất quán và sửa các lỗi khoảng cách/bố cục như khoảng cách giữa các input, label, fieldset, checkbox, bảng, modal, thanh hành động; giữ nguyên hành vi, theme sáng/tối và kiểm chứng bằng test, build và ảnh chụp màn hình.",
+  "nonGoals": [
+    "Không thay đổi logic nghiệp vụ, state, luồng gọi API, DTO hay backend Rust",
+    "Không thêm thư viện UI/CSS hoặc dependency mới",
+    "Không đổi nội dung tiếng Việt trong strings.ts",
+    "Không commit, branch, push hay mở pull request"
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Giao diện được refactor bằng CSS thuần với token spacing/typography/control nhất quán; sửa các lỗi khoảng cách/bố cục (input trong .row, label/form/fieldset, checkbox, select/number, header/nav, bảng, modal, thanh hành động, banner) ở cả theme sáng/tối và kích thước 900x600 lẫn 1280x800.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1",
+        "ev-check-4-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Không thay đổi hành vi nghiệp vụ, logic/trạng thái, API/DTO/backend, nội dung strings hay thêm dependency; toàn bộ test giao diện và build TypeScript/Vite pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1",
+        "ev-check-2-1",
+        "ev-check-3-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "App chạy được bằng npm --prefix ui run dev; ảnh chụp tất cả màn hình chính ở 1280x800 và 900x600, cả dark/light được lưu trong .harnix/tmp/ui-check/, được xem lại và các lỗi thị giác phát hiện qua ảnh đã được sửa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-4-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "ui/src/styles.css",
+    "ui/src/App.tsx",
+    "ui/src/Modal.tsx",
+    "ui/src/screens/**",
+    "ui/src/theme.ts",
+    ".harnix/tmp/ui-check/**"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Test giao diện trọng tâm (uifixes, screens, polish) sau refactor",
+      "command": "npm run test -- uifixes screens polish",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-2",
+      "description": "Build TypeScript và Vite production",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-3",
+      "description": "Toàn bộ test giao diện (Vitest)",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-4",
+      "description": "Chay UI va chup anh tat ca man hinh o 2 kich thuoc, 2 theme",
+      "command": "node .harnix/tmp/ui-check/capture.mjs",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-20T08:56:36.911+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- uifixes screens polish — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "54f84e661b8358fca5887adcb4d5a00653759d06685336de9fad93aabd02313e",
+      "durationMs": 19501
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-20T08:56:57.003+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "44257428b7da62cac9609d27295bf5d1c2e270ef899aac7ce0dac1344bc8d7d1",
+      "durationMs": 3812
+    },
+    {
+      "id": "task-contract-revision-01",
+      "recordedAt": "2026-12-20T08:57:26.057+07:00",
+      "result": "skipped",
+      "summary": "Task contract revised at persisted replan: Scratch capture script lives in gitignored .harnix/tmp; digest covers the UI inputs under test",
+      "artifactPaths": [
+        ".harnix/tasks/20261220-084012-ui-refactor-visual/task.json"
+      ]
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-20T08:58:30.994+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node .harnix/tmp/ui-check/capture.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "413e5c5db4c18d4cefb237857ec534d0d25b9d3ae0f51a4589b2749dbc45c938",
+      "durationMs": 31789
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-20T08:59:11.223+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "3cf20c0afbd44a2e3b59ef89aabe998a36011adac915c38d78a1715857b5cad9",
+      "durationMs": 22658
+    }
+  ],
+  "decisions": [
+    {
+      "id": "d-lite",
+      "text": "Task Lite vì chỉ thay đổi CSS/markup UI, rủi ro thấp, hợp đồng rõ ràng (không đổi hành vi/API)",
+      "rationale": "Phạm vi gói gọn ở ui/src, kiểm chứng bằng Vitest, Vite build và ảnh chụp màn hình"
+    },
+    {
+      "id": "d-no-deps",
+      "text": "Dùng CSS thuần và công cụ browser/headless có sẵn để chụp ảnh, không thêm dependency vào package.json",
+      "rationale": "Giữ diff gọn và không ảnh hưởng đóng gói app"
+    },
+    {
+      "id": "d-single-stylesheet",
+      "text": "Gop toan bo thay doi giao dien trong mot lan sua styles.css va 3 file tsx nho de giu bo cuc nhat quan",
+      "rationale": "Cac token spacing, control va fieldset anh huong lan nhau tren moi man hinh; tach nho de lai ghi de CSS va khoang cach khong dong deu"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-visual-subjective",
+      "text": "Đánh giá thẩm mỹ mang tính chủ quan; kiểm chứng dựa trên ảnh chụp và checklist bố cục",
+      "severity": "low"
+    }
+  ],
+  "createdAt": "2026-12-20T08:40:12.767+07:00",
+  "updatedAt": "2026-12-20T09:00:27.910+07:00",
+  "completedAt": "2026-12-20T09:00:27.910+07:00"
+}
