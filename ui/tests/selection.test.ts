@@ -20,6 +20,7 @@ const group = (id: string, ids: number[], keepIndex = 0, size = 100): GroupDto =
   members: ids.map((i) => member(i, size)),
   keepIndex,
   keepReason: "x",
+  keepDetails: [],
   reclaimableByVolume: {},
   reclaimableBytes: 0,
 });

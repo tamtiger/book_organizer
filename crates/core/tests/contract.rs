@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use bo_core::service::{
-    ApplyResultDto, BatchDto, ErrorDto, GroupDto, HistoryDto, MemberDto, PlanDto, PlanOpDto, ProgressDto,
-    ScanResultDto, SelectionDto, UndoResultDto,
+    ApplyResultDto, BatchDto, ErrorDto, GroupDto, HistoryDto, KeepDetailDto, MemberDto, PlanDto, PlanOpDto,
+    ProgressDto, ScanResultDto, SelectionDto, UndoResultDto,
 };
 use serde_json::json;
 
@@ -28,6 +28,12 @@ fn group_dto_uses_camel_case_and_hex_id() {
         }],
         keep_index: 0,
         keep_reason: "giữ bản có ngày sửa cũ nhất".into(),
+        keep_details: vec![KeepDetailDto {
+            member_id: 7,
+            rank: 0,
+            factors: vec!["Tên file đầy đủ thông tin".into()],
+            summary: "Được đề xuất giữ".into(),
+        }],
         reclaimable_by_volume: BTreeMap::from([("1A2B3C4D".to_string(), 140000u64)]),
         reclaimable_bytes: 140000,
     };
@@ -39,6 +45,7 @@ fn group_dto_uses_camel_case_and_hex_id() {
             "members": [{"id": 7, "path": "C:\\books\\a.pdf", "size": 70000, "mtimeSecs": 1600000000i64, "volumeId": "1A2B3C4D", "ext": "pdf"}],
             "keepIndex": 0,
             "keepReason": "giữ bản có ngày sửa cũ nhất",
+            "keepDetails": [{"memberId": 7, "rank": 0, "factors": ["Tên file đầy đủ thông tin"], "summary": "Được đề xuất giữ"}],
             "reclaimableByVolume": {"1A2B3C4D": 140000},
             "reclaimableBytes": 140000
         })

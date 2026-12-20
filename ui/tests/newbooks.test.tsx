@@ -121,6 +121,7 @@ describe("Xuất nhóm trùng", () => {
       ],
       keepIndex: 0,
       keepReason: "x",
+      keepDetails: [],
       reclaimableByVolume: {},
       reclaimableBytes: 1024,
     };

@@ -1,4 +1,4 @@
-use bo_core::keep::{Contender, KeepRules, rank};
+use bo_core::keep::{Contender, KeepRules, explain, rank};
 
 const DAY: i64 = 86_400_000_000_000;
 
@@ -279,6 +279,43 @@ fn custom_uncategorized_folders_replace_the_default_list() {
     let (o, why) = order(&mut v, &rules);
     assert!(o[0].contains("Other"), "{o:?}");
     assert!(why.contains("thư mục đã phân loại"), "{why}");
+}
+
+#[test]
+fn explain_reports_rank_factors_and_member_summaries() {
+    let rules = KeepRules {
+        preferred_roots: vec!["Selfhelp".into()],
+        uncategorized_folders: vec!["other".into()],
+        ..KeepRules::default()
+    };
+    let mut v = vec![
+        c("D:/Other/Sach (scan) - Tac Gia.pdf", "pdf", 5, 1, Some(1)),
+        c("D:/Selfhelp/Sach - Tac Gia.pdf", "pdf", 5, 99, Some(99)),
+    ];
+    rank(&mut v, &rules);
+    let details = explain(&v, &rules);
+    assert_eq!(details.len(), 2);
+    let kept = details.iter().find(|d| d.path.contains("Selfhelp")).unwrap();
+    assert_eq!(kept.rank, 0);
+    assert_eq!(kept.summary, "Được đề xuất giữ");
+    assert!(
+        kept.factors.iter().any(|f| f == "Thư mục ưu tiên"),
+        "{:?}",
+        kept.factors
+    );
+    assert!(
+        kept.factors.iter().any(|f| f == "Thư mục đã phân loại"),
+        "{:?}",
+        kept.factors
+    );
+    let other = details.iter().find(|d| d.path.contains("Other")).unwrap();
+    assert_eq!(other.rank, 1);
+    assert!(other.summary.contains("thư mục ưu tiên"), "{}", other.summary);
+    assert!(
+        other.factors.iter().any(|f| f.contains("Tên file")),
+        "{:?}",
+        other.factors
+    );
 }
 
 #[test]

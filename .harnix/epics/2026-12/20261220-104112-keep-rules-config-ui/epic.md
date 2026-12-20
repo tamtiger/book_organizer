@@ -6,15 +6,15 @@ Mở rộng quy tắc chọn bản giữ và giải thích ưu tiên
 
 ## Next task
 
-- `20261220-104114-keep-preferred-folder-names` — Ưu tiên thư mục theo tên trong danh sách ưu tiên (`planning`)
+- `20261220-104429-skip-project-folder-files` — Bỏ qua file nằm trong thư mục dự án khi quét (`planning`)
 
 ## Members (5 tasks)
 
 | # | Task ID | Title | Mode | Status |
 |---|---------|-------|------|--------|
 | 1 | `20261220-104113-keep-config-folders-scan` | Cấu hình thư mục chưa phân loại và ưu tiên bản scan | `full` | `completed` |
-| 2 | `20261220-104114-keep-preferred-folder-names` | Ưu tiên thư mục theo tên trong danh sách ưu tiên | `full` | `planning` |
-| 3 | `20261220-104115-group-keep-reason-breakdown` | Hiển thị lý do và điểm ưu tiên từng bản trong nhóm trùng | `full` | `planning` |
+| 2 | `20261220-104114-keep-preferred-folder-names` | Ưu tiên thư mục theo tên trong danh sách ưu tiên | `full` | `completed` |
+| 3 | `20261220-104115-group-keep-reason-breakdown` | Hiển thị lý do và điểm ưu tiên từng bản trong nhóm trùng | `full` | `completed` |
 | 4 | `20261220-104429-skip-project-folder-files` | Bỏ qua file nằm trong thư mục dự án khi quét | `full` | `planning` |
 | 5 | `20261220-105427-optimize-duplicate-groups-display` | Tối ưu hiển thị danh sách nhóm trùng | `full` | `planning` |
 
@@ -28,13 +28,13 @@ Mở rộng quy tắc chọn bản giữ và giải thích ưu tiên
 
 ### 2. `20261220-104114-keep-preferred-folder-names` — Ưu tiên thư mục theo tên trong danh sách ưu tiên
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Mở rộng thư mục ưu tiên để khớp cả theo tên thư mục thành phần (ví dụ Selfhelp) ngoài khớp đường dẫn đầy đủ; cập nhật trợ giúp Cài đặt, tài liệu và test.
 - **Tiêu chí nghiệm thu:** 2 tiêu chí
 
 ### 3. `20261220-104115-group-keep-reason-breakdown` — Hiển thị lý do và điểm ưu tiên từng bản trong nhóm trùng
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Backend trả về lý do/điểm ưu tiên cho từng bản trong nhóm trùng; màn Nhóm trùng hiển thị badge/lý do ngắn, dễ hiểu, có trợ năng ở cả hai theme và kích thước 900x600.
 - **Tiêu chí nghiệm thu:** 3 tiêu chí
 

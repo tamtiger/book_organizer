@@ -1,0 +1,222 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-104115-group-keep-reason-breakdown",
+  "title": "Hiển thị lý do và điểm ưu tiên từng bản trong nhóm trùng",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Backend trả về lý do/điểm ưu tiên cho từng bản trong nhóm trùng; màn Nhóm trùng hiển thị badge/lý do ngắn, dễ hiểu, có trợ năng ở cả hai theme và kích thước 900x600.",
+  "nonGoals": [],
+  "epicId": "20261220-104112-keep-rules-config-ui",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Backend trả về cho từng bản trong nhóm trùng thông tin giải thích/điểm ưu tiên theo các tiêu chí chọn bản giữ (thư mục ưu tiên, thư mục đã phân loại, định dạng, tên file, metadata, dung lượng, ngày, đường dẫn); hợp đồng DTO Rust và TypeScript khớp và tương thích ngược.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-core-1",
+        "ev-check-suite-1",
+        "ev-check-ui-tests-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Màn Nhóm trùng hiển thị badge/lý do ngắn cho từng bản (ít nhất phân biệt bản được giữ và các bản còn lại) đúng dữ liệu backend, có tooltip/aria giải thích đầy đủ, ổn ở cả theme sáng/tối và kích thước 900x600 không tràn ngang.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-capture-1",
+        "ev-check-core-1",
+        "ev-check-suite-1",
+        "ev-check-ui-tests-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Toàn bộ test Rust, test giao diện, build TypeScript/Vite và bộ ảnh chụp kiểm chứng các màn hình chính ở 1280x800 và 900x600, cả hai theme đều pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-capture-1",
+        "ev-check-suite-1",
+        "ev-check-ui-build-1",
+        "ev-check-ui-tests-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test Rust workspace",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "check-core",
+      "description": "Test quy tắc giữ bản và nhóm trùng ở Rust",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test keep --test dedupe --test service"
+    },
+    {
+      "id": "check-ui-tests",
+      "description": "Test man Nhom trung, hop dong DTO va cac man lien quan",
+      "command": "npm run test -- groups contract screens",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-ui-build",
+      "description": "Build TypeScript va Vite",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-capture",
+      "description": "Chạy UI và chụp ảnh kiểm chứng màn Nhóm trùng và các màn chính ở 2 theme, 2 kích thước",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ],
+      "command": "node .harnix/tmp/ui-check/capture.mjs"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-core-1",
+      "checkId": "check-core",
+      "recordedAt": "2026-12-20T11:06:55.303+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test keep --test dedupe --test service — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "98b18efc92c5a5b3f3db0eec66488ed15368cb86936073da0eab503ad3e3f44a",
+      "durationMs": 5572
+    },
+    {
+      "id": "ev-check-ui-tests-1",
+      "checkId": "check-ui-tests",
+      "recordedAt": "2026-12-20T11:07:12.710+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- groups contract screens — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "199efe9db1c73f141f802fe5b9e1c62da8023504ae4ff91212e1f6aa36e55e18",
+      "durationMs": 9311
+    },
+    {
+      "id": "ev-check-ui-build-1",
+      "checkId": "check-ui-build",
+      "recordedAt": "2026-12-20T11:07:18.156+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "bac7f7f840b1834c0df5c8d48d06699da6e8246adce43d4063616f8fe78114de",
+      "durationMs": 1339
+    },
+    {
+      "id": "ev-check-capture-1",
+      "checkId": "check-capture",
+      "recordedAt": "2026-12-20T11:07:52.605+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node .harnix/tmp/ui-check/capture.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "6b4a753cdecdf3975710f7cd5866ce03bbd976b8f822f05fcb02402271de7992",
+      "durationMs": 26069
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T11:09:00.336+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "312e2e793822532014839c1ceb55f1140ae8bb1500b0e9fb552c6919e09cad85",
+      "durationMs": 58611
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-20T10:41:15.834+07:00",
+  "updatedAt": "2026-12-20T11:09:26.235+07:00",
+  "decisions": [
+    {
+      "id": "d-breakdown-dto",
+      "text": "Backend tính và trả về giải thích/điểm ưu tiên cho từng bản trong nhóm trùng; UI chỉ hiển thị, không tự suy đoán quy tắc",
+      "rationale": "Một nguồn sự thật duy nhất cho quy tắc chọn bản giữ; tránh lặp logic giữa Rust và TypeScript"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-ui-space",
+      "text": "Badge/lý do trên từng dòng có thể gây rối hoặc tràn ở cửa sổ 900x600; cần ảnh chụp kiểm chứng",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-20T11:09:26.235+07:00"
+}

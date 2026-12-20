@@ -393,6 +393,18 @@ fn keep_settings_change_which_exact_copy_is_suggested() {
         keeper.starts_with(&folder),
         "bản trong thư mục ưu tiên phải được giữ: {keeper}"
     );
+    assert_eq!(g2.keep_details.len(), g2.members.len());
+    let kept = g2
+        .keep_details
+        .iter()
+        .find(|d| d.member_id == g2.members[g2.keep_index].id)
+        .unwrap();
+    assert_eq!(kept.rank, 0);
+    assert_eq!(kept.summary, "Được đề xuất giữ");
+    assert!(kept.factors.iter().any(|f| f == "Thư mục ưu tiên"));
+    let other = g2.keep_details.iter().find(|d| d.member_id != kept.member_id).unwrap();
+    assert_eq!(other.rank, 1);
+    assert!(!other.summary.is_empty());
 }
 
 #[test]

@@ -59,6 +59,7 @@ export function GroupsScreen({ api, onError, groups, selection, needsRescan, onT
                   {g.members.map((m) => {
                     const marked = isMarked(selection, g, m.id);
                     const allowed = canMark(selection, g, m.id);
+                    const detail = g.keepDetails?.find((d) => d.memberId === m.id);
                     return (
                       <li key={m.id}>
                         <label>
@@ -68,6 +69,16 @@ export function GroupsScreen({ api, onError, groups, selection, needsRescan, onT
                         <code>{m.path}</code>
                         {m.ext && <span className="badge ext">{m.ext.toUpperCase()}</span>}
                         {!marked && <span className="badge">{S.groups.keep}</span>}
+                        {detail?.summary && (
+                          <span
+                            className="badge keep-detail"
+                            data-rank={detail.rank}
+                            title={[detail.summary, ...detail.factors].join(" · ")}
+                            aria-label={[detail.summary, ...detail.factors].join(" · ")}
+                          >
+                            {detail.summary}
+                          </span>
+                        )}
                         {marked && !needsRescan && (
                           <button aria-label={S.groups.keepThisFile(m.path)} onClick={() => onKeep(g, m.id)}>
                             {S.groups.keepThis}

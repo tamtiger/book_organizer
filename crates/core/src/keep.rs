@@ -283,6 +283,124 @@ pub fn rank(items: &mut Vec<Contender>, rules: &KeepRules) -> String {
     reason
 }
 
+/// Per-member explanation derived from the same keys that order the copies.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeepDetail {
+    pub path: String,
+    pub rank: usize,
+    pub factors: Vec<String>,
+    pub summary: String,
+}
+
+fn effective_date(c: &Contender, by_ctime: bool) -> i64 {
+    if by_ctime { c.ctime.unwrap_or(0) } else { c.mtime }
+}
+
+fn member_summary(a: &Key, b: &Key, by_ctime: bool) -> String {
+    if a.0 != b.0 {
+        "Không ở thư mục ưu tiên".to_string()
+    } else if a.1 != b.1 {
+        "Thư mục chưa phân loại".to_string()
+    } else if a.2 != b.2 {
+        "Định dạng ít ưu tiên hơn".to_string()
+    } else if a.3 != b.3 {
+        "Tên file ít thông tin hơn".to_string()
+    } else if a.4 != b.4 {
+        "Metadata ít đầy đủ hơn".to_string()
+    } else if a.5 != b.5 {
+        "Dung lượng nhỏ hơn".to_string()
+    } else if a.6 != b.6 {
+        if by_ctime {
+            "Ngày tạo mới hơn".to_string()
+        } else {
+            "Ngày sửa mới hơn".to_string()
+        }
+    } else if a.7 != b.7 {
+        "Đường dẫn dài hơn".to_string()
+    } else {
+        "Thứ tự chữ cái xếp sau".to_string()
+    }
+}
+
+/// Explains each contender in input order: its rank in the keep order, positive factors that
+/// apply to it and a short summary of why it is kept or loses to the kept copy.
+pub fn explain(items: &[Contender], rules: &KeepRules) -> Vec<KeepDetail> {
+    let (keys, by_ctime) = keys(items, rules);
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    order.sort_by(|&a, &b| keys[a].cmp(&keys[b]));
+    let best = order.first().copied();
+    let same_ext = items.windows(2).all(|w| w[0].ext.eq_ignore_ascii_case(&w[1].ext));
+    items
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let rank = order.iter().position(|&x| x == i).unwrap_or(0);
+            let mut factors: Vec<String> = Vec::new();
+            if preferred_index(c, rules) != usize::MAX {
+                factors.push("Thư mục ưu tiên".to_string());
+            }
+            if folder_rank(c, rules) == 0 {
+                factors.push("Thư mục đã phân loại".to_string());
+            }
+            if format_rank(c, rules) < rules.format_order.len() {
+                factors.push(format!("Định dạng ưu tiên ({})", c.ext.to_uppercase()));
+            }
+            if name_info(&c.path, rules.prefer_scan_names) > 0 {
+                factors.push("Tên file đầy đủ thông tin".to_string());
+            }
+            if c.meta_score > 0 {
+                factors.push("Metadata đầy đủ".to_string());
+            }
+            if items.len() > 1 {
+                let others = || items.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, o)| o);
+                if same_ext
+                    && items.iter().any(|o| !std::ptr::eq(o, c) && c.size > o.size)
+                    && others().all(|o| c.size >= o.size)
+                {
+                    factors.push("Dung lượng lớn hơn".to_string());
+                }
+                let date = effective_date(c, by_ctime);
+                if items
+                    .iter()
+                    .enumerate()
+                    .any(|(j, o)| j != i && date < effective_date(o, by_ctime))
+                    && others().all(|o| date <= effective_date(o, by_ctime))
+                {
+                    factors.push(
+                        if by_ctime {
+                            "Ngày tạo cũ hơn"
+                        } else {
+                            "Ngày sửa cũ hơn"
+                        }
+                        .to_string(),
+                    );
+                }
+                if items
+                    .iter()
+                    .enumerate()
+                    .any(|(j, o)| j != i && c.path.len() < o.path.len())
+                    && others().all(|o| c.path.len() <= o.path.len())
+                {
+                    factors.push("Đường dẫn ngắn hơn".to_string());
+                }
+            }
+            let summary = if rank == 0 {
+                "Được đề xuất giữ".to_string()
+            } else if let Some(b) = best {
+                member_summary(&keys[i], &keys[b], by_ctime)
+            } else {
+                String::new()
+            };
+            KeepDetail {
+                path: c.path.clone(),
+                rank,
+                factors,
+                summary,
+            }
+        })
+        .collect()
+}
+
 fn decide(a: &Key, b: &Key, best: &Contender, by_ctime: bool, rules: &KeepRules) -> String {
     if a.0 != b.0 {
         "giữ bản nằm trong thư mục ưu tiên".to_string()

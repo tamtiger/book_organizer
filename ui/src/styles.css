@@ -393,6 +393,7 @@ fieldset > ul > li button, fieldset > ol > li button { min-height: 28px; padding
   white-space: nowrap;
 }
 .badge.ext { color: var(--badge-ext-text); background: var(--badge-ext-bg); }
+.badge.keep-detail { color: var(--text-soft); background: var(--surface-2); border: 1px solid var(--border); font-weight: 500; white-space: normal; text-align: left; }
 
 /* Action bar and tables */
 .bar {

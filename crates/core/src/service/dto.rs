@@ -75,12 +75,24 @@ pub struct MemberDto {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct KeepDetailDto {
+    pub member_id: i64,
+    pub rank: usize,
+    /// Positive criteria that apply to this copy, e.g. "Thư mục ưu tiên".
+    pub factors: Vec<String>,
+    /// Short Vietnamese explanation: "Được đề xuất giữ" or why it loses to the kept copy.
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GroupDto {
     pub id: String,
     pub size: i64,
     pub members: Vec<MemberDto>,
     pub keep_index: usize,
     pub keep_reason: String,
+    pub keep_details: Vec<KeepDetailDto>,
     pub reclaimable_by_volume: BTreeMap<String, u64>,
     pub reclaimable_bytes: u64,
 }

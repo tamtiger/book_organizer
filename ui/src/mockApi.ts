@@ -81,6 +81,12 @@ function sampleGroups(): GroupDto[] {
     })),
     keepIndex: 0,
     keepReason: "giữ bản có ngày sửa cũ nhất",
+    keepDetails: copies.map((_, i) => ({
+      memberId: Number(id.slice(0, 2)) * 10 + i,
+      rank: i,
+      factors: i === 0 ? ["Thư mục đã phân loại"] : [],
+      summary: i === 0 ? "Được đề xuất giữ" : "Ngày sửa mới hơn",
+    })),
     reclaimableByVolume: { "1A2B3C4D": size * (copies.length - 1) },
     reclaimableBytes: size * (copies.length - 1),
   });

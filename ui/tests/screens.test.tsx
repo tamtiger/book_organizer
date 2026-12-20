@@ -11,6 +11,12 @@ const mkGroup = (id: string, name: string, size: number, ids: number[]): GroupDt
   members: ids.map((i) => ({ id: i, path: `D:\\Sach\\${i}\\${name}`, size, mtimeSecs: 1_600_000_000, volumeId: "V", ext: "pdf" })),
   keepIndex: 0,
   keepReason: "giữ bản có ngày sửa cũ nhất",
+  keepDetails: ids.map((i, rank) => ({
+    memberId: i,
+    rank,
+    factors: rank === 0 ? ["Thư mục đã phân loại"] : [],
+    summary: rank === 0 ? "Được đề xuất giữ" : "Ngày sửa mới hơn",
+  })),
   reclaimableByVolume: { V: size * (ids.length - 1) },
   reclaimableBytes: size * (ids.length - 1),
 });
@@ -197,6 +203,16 @@ describe("groups screen", () => {
     expect(boxes[0]).toBeChecked();
     expect(boxes[2]).toBeDisabled(); // it is the last copy of g1 now
     expect(screen.getAllByText(/^Phải giữ lại ít nhất một bản/).length).toBeGreaterThan(0);
+  });
+
+  it("shows a short keep explanation badge for every member with full factors in the tooltip", async () => {
+    const api = fakeApi();
+    await toGroups(api);
+    const kept = await screen.findAllByText("Được đề xuất giữ");
+    expect(kept).toHaveLength(2);
+    expect(kept[0]).toHaveAttribute("title", "Được đề xuất giữ · Thư mục đã phân loại");
+    expect(kept[0]).toHaveClass("badge", "keep-detail");
+    expect(screen.getAllByText("Ngày sửa mới hơn")).toHaveLength(3);
   });
 
   it("shows a positive message when nothing is duplicated", async () => {

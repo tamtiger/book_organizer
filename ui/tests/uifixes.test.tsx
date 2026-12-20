@@ -30,6 +30,12 @@ const mkGroup = (id: string, name: string, ids: number[]): GroupDto => ({
   members: ids.map((i) => ({ id: i, path: `D:\\Sach\\${i}\\${name}`, size: 100, mtimeSecs: 1_600_000_000, volumeId: "V", ext: "pdf" })),
   keepIndex: 0,
   keepReason: "giữ bản cũ nhất",
+  keepDetails: ids.map((i, rank) => ({
+    memberId: i,
+    rank,
+    factors: rank === 0 ? ["Thư mục đã phân loại"] : [],
+    summary: rank === 0 ? "Được đề xuất giữ" : "Ngày sửa mới hơn",
+  })),
   reclaimableByVolume: { V: 100 * (ids.length - 1) },
   reclaimableBytes: 100 * (ids.length - 1),
 });

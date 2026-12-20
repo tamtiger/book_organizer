@@ -54,12 +54,22 @@ export interface MemberDto {
   ext: string;
 }
 
+export interface KeepDetailDto {
+  memberId: number;
+  rank: number;
+  /** Positive criteria that apply to this copy. */
+  factors: string[];
+  /** Short Vietnamese explanation shown under the group header. */
+  summary: string;
+}
+
 export interface GroupDto {
   id: string;
   size: number;
   members: MemberDto[];
   keepIndex: number;
   keepReason: string;
+  keepDetails: KeepDetailDto[];
   reclaimableByVolume: Record<string, number>;
   reclaimableBytes: number;
 }

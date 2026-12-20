@@ -259,7 +259,7 @@ impl Service {
         let mut gs: Vec<GroupDto> = exact_groups_with(&store, &rules)
             .map_err(store_err)?
             .iter()
-            .map(group_dto)
+            .map(|g| group_dto(g, &rules))
             .collect();
         gs.sort_by(|a, b| {
             b.reclaimable_bytes

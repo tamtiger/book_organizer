@@ -53,13 +53,38 @@ pub(super) fn from_hex(s: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-pub(super) fn group_dto(g: &Group) -> GroupDto {
+pub(super) fn group_dto(g: &Group, rules: &crate::keep::KeepRules) -> GroupDto {
+    let contenders: Vec<crate::keep::Contender> = g
+        .members
+        .iter()
+        .map(|m| crate::keep::Contender {
+            path: m.path.clone(),
+            ext: m.ext.clone(),
+            size: m.size,
+            mtime: m.mtime,
+            ctime: m.ctime,
+            meta_score: m.meta_score,
+        })
+        .collect();
+    let details = crate::keep::explain(&contenders, rules);
+    let keep_details = g
+        .members
+        .iter()
+        .zip(details)
+        .map(|(m, d)| KeepDetailDto {
+            member_id: m.file_row_id,
+            rank: d.rank,
+            factors: d.factors,
+            summary: d.summary,
+        })
+        .collect();
     GroupDto {
         id: to_hex(&g.hash),
         size: g.size,
         members: g.members.iter().map(member_dto).collect(),
         keep_index: g.keep,
         keep_reason: g.keep_reason.clone(),
+        keep_details,
         reclaimable_by_volume: g.reclaimable_by_volume.clone(),
         reclaimable_bytes: g.reclaimable_by_volume.values().sum(),
     }
