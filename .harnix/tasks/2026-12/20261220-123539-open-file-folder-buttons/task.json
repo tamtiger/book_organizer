@@ -1,0 +1,241 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-123539-open-file-folder-buttons",
+  "title": "Thêm nút mở file và mở thư mục trong nhóm trùng",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Cho phép người dùng mở trực tiếp từng bản trong nhóm trùng bằng ứng dụng mặc định của Windows và mở thư mục chứa file trong Explorer để kiểm tra trước khi xóa, với backend an toàn chỉ mở file đã quét và còn tồn tại.",
+  "nonGoals": [
+    "Không thay đổi thuật toán nhóm trùng hay chọn bản giữ",
+    "Không thêm thư viện UI hoặc dependency mới ngoài windows-sys đã có trong workspace",
+    "Không mở thư mục/file ngoài danh sách đã quét hoặc chứa dấu nháy"
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Mỗi bản trong nhóm trùng có nút Mở file (mở bằng ứng dụng mặc định Windows) và nút Mở thư mục (mở Explorer chọn file); thao tác gọi đúng đường dẫn của bản đó, lỗi hiển thị qua banner lỗi chung, không ảnh hưởng checkbox/chọn bản giữ hay nút áp dụng trang.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-capture-1",
+        "ev-check-suite-1",
+        "ev-check-ui-tests-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Backend Tauri có lệnh open_file chỉ mở file đã có trong chỉ mục và còn tồn tại (qua kiểm tra reveal_target), dùng ShellExecuteW trực tiếp không qua shell; UI Api có openFile, mock/fake cập nhật; có test Rust cho trường hợp hợp lệ, không có trong chỉ mục, file đã mất và chặn dấu nháy.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-core-1",
+        "ev-check-suite-1",
+        "ev-check-ui-tests-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Toàn bộ test Rust, test giao diện, build TypeScript/Vite và ảnh chụp 1280x800/900x600 cả hai theme đều pass, không tràn ngang và giữ trợ năng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-capture-1",
+        "ev-check-suite-1",
+        "ev-check-ui-build-1",
+        "ev-check-ui-tests-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/service/mod.rs",
+    "src-tauri/Cargo.toml",
+    "src-tauri/src/core.rs",
+    "src-tauri/src/lib.rs",
+    "src-tauri/tests/core.rs",
+    "ui/src/api.ts",
+    "ui/src/mockApi.ts",
+    "ui/src/screens/GroupsScreen.tsx",
+    "ui/src/strings.ts",
+    "ui/src/styles.css",
+    "ui/tests/fakes.ts",
+    "ui/tests/screens.test.tsx"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "check-core",
+      "description": "Test Tauri Core cho open_file và reveal",
+      "command": "cargo test -p bo_app --test core",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/src/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "check-ui-tests",
+      "description": "Test giao diện nút mở file/folder và hợp đồng",
+      "command": "npm run test -- groups screens contract",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-ui-build",
+      "description": "Build TypeScript và Vite",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-capture",
+      "description": "Chụp ảnh kiểm chứng giao diện",
+      "command": "node .harnix/tmp/ui-check/capture.mjs",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test Rust workspace",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-core-1",
+      "checkId": "check-core",
+      "recordedAt": "2026-12-20T12:39:37.932+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app --test core — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9494725a09aaad22dc4a1fe7e767ab219f9aae85ba3cd3c083a96209b3d0044e",
+      "durationMs": 1585
+    },
+    {
+      "id": "ev-check-ui-tests-1",
+      "checkId": "check-ui-tests",
+      "recordedAt": "2026-12-20T12:39:55.243+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- groups screens contract — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7abaaa32e1ed146815d917ca14bed369fa8c19c7fb45297e4da789abf34e008b",
+      "durationMs": 13121
+    },
+    {
+      "id": "ev-check-ui-build-1",
+      "checkId": "check-ui-build",
+      "recordedAt": "2026-12-20T12:40:00.235+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c7c6875bdad4bb9279e8cfd793188b1e010380d80af2269cd6a1c9598ccff1df",
+      "durationMs": 1203
+    },
+    {
+      "id": "ev-check-capture-1",
+      "checkId": "check-capture",
+      "recordedAt": "2026-12-20T12:40:36.051+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node .harnix/tmp/ui-check/capture.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "cc8b9b52e517fdb4f6f79fb8a4ee1d6a39ce482f6175f8542974e483063294ee",
+      "durationMs": 26520
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T12:41:52.167+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "89ca2c246e528d2a7f23d3114ea47efd40af1174fe3ee66e54241081c2e7745c",
+      "durationMs": 67152
+    }
+  ],
+  "decisions": [
+    {
+      "id": "d-open-shellexecute",
+      "text": "Mở file bằng ShellExecuteW trực tiếp từ Rust (windows-sys), kiểm tra đường dẫn qua reveal_target trước; mở thư mục dùng lệnh reveal sẵn có của Explorer",
+      "rationale": "Không đi qua shell nên tránh injection; dùng lại kiểm tra file đã quét/còn tồn tại và test injectable launch"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-association",
+      "text": "File không có ứng dụng liên kết trong Windows sẽ báo lỗi open_failed; UI hiển thị banner lỗi chung",
+      "severity": "low"
+    }
+  ],
+  "createdAt": "2026-12-20T12:35:39.004+07:00",
+  "updatedAt": "2026-12-20T12:46:43.002+07:00",
+  "completedAt": "2026-12-20T12:46:43.002+07:00"
+}

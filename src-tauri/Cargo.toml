@@ -19,6 +19,7 @@ tauri-build = { version = "2", features = [] }
 bo_core = { path = "../crates/core" }
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = "2.9.0"
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"

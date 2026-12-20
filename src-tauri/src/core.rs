@@ -309,6 +309,17 @@ impl Core {
         self.reveal_with(path, explorer_select)
     }
 
+    /// Opens an indexed, existing file with its default Windows application. `launch` is injectable
+    /// so tests never start a process.
+    pub fn open_file_with(&self, path: &str, launch: impl FnOnce(&Path) -> io::Result<()>) -> Result<(), ErrorDto> {
+        let target = self.service.reveal_target(path)?;
+        launch(&target).map_err(|_| ErrorDto::new("open_failed", "Không mở được file bằng ứng dụng mặc định."))
+    }
+
+    pub fn open_file(&self, path: &str) -> Result<(), ErrorDto> {
+        self.open_file_with(path, shell_open)
+    }
+
     pub fn topics(&self) -> Result<Vec<TopicDto>, ErrorDto> {
         self.service.topics()
     }
@@ -430,6 +441,34 @@ fn explorer_select(path: &Path) -> io::Result<()> {
         .raw_arg(format!("/select,\"{}\"", path.display()))
         .spawn()
         .map(|_| ())
+}
+
+/// Opens a file with the Windows default application through `ShellExecuteW`, never through a shell.
+fn shell_open(path: &Path) -> io::Result<()> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    fn wide(s: &OsStr) -> Vec<u16> {
+        s.encode_wide().chain(std::iter::once(0)).collect()
+    }
+    let op = wide(OsStr::new("open"));
+    let file = wide(path.as_os_str());
+    // SAFETY: both strings are NUL-terminated, live for the call and the other pointers are NULL.
+    let result = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            op.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            1,
+        )
+    };
+    if result as isize > 32 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
 }
 
 /// Wraps `sink` so scan progress reaches it at most once per `min_interval` (by `clock`).

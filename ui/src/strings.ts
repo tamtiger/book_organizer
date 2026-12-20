@@ -350,6 +350,8 @@ export const S = {
       `Đã áp dụng trang: xong ${done}, bỏ qua ${skipped}, lỗi ${failed}, bị chặn ${blocked}.`,
     collapse: "Thu gọn nhóm",
     expand: "Mở rộng nhóm",
+    openFile: "Mở file",
+    openFolder: "Mở thư mục",
   },
   plan: {
     title: "Kế hoạch",

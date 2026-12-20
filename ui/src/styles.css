@@ -686,6 +686,8 @@ ul.blocked { padding-left: var(--space-8); }
 .group > ul:not(.compare) > li > label { gap: 4px; font-size: var(--font-xs); }
 .group > ul:not(.compare) > li > code { flex: 1 1 220px; font-size: var(--font-xs); }
 .group > ul:not(.compare) > li > button { min-height: 28px; padding: 3px 9px; font-size: var(--font-xs); }
+.group > ul:not(.compare) > li > button.link-btn { min-height: 24px; padding: 2px 7px; color: var(--text-muted); box-shadow: none; }
+.group > ul:not(.compare) > li > button.link-btn:hover:not(:disabled) { color: var(--text); }
 .group > ul:not(.compare) > li .badge { padding: 1px 7px; font-size: 0.72rem; }
 .badge.keep-detail[data-rank="0"] { color: var(--ok-text); background: var(--ok-bg); border-color: transparent; font-weight: 600; }
 .groups-pager { display: flex; align-items: center; justify-content: center; gap: var(--space-3); margin: 10px 0 0; }

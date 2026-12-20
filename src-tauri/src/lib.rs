@@ -140,6 +140,11 @@ async fn reveal(core: Shared<'_>, path: String) -> Result<(), ErrorDto> {
 }
 
 #[tauri::command]
+async fn open_file(core: Shared<'_>, path: String) -> Result<(), ErrorDto> {
+    blocking(&core, move |c| c.open_file(&path)).await
+}
+
+#[tauri::command]
 async fn get_topics(core: Shared<'_>) -> Result<Vec<TopicDto>, ErrorDto> {
     blocking(&core, |c| c.topics()).await
 }
@@ -301,6 +306,7 @@ pub fn run() {
             get_settings,
             save_settings,
             reveal,
+            open_file,
             get_topics,
             apply_template,
             add_topic,

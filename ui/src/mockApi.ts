@@ -410,6 +410,7 @@ export function createMockApi(): Api {
       return settings;
     },
     async reveal() {},
+    async openFile() {},
     async topics() {
       return topics;
     },

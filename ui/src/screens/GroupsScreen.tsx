@@ -96,6 +96,22 @@ export function GroupsScreen({ api, onError, groups, selection, needsRescan, onT
     }
   };
 
+  const openFile = async (path: string) => {
+    try {
+      await api.openFile(path);
+    } catch (e) {
+      onError(e);
+    }
+  };
+
+  const reveal = async (path: string) => {
+    try {
+      await api.reveal(path);
+    } catch (e) {
+      onError(e);
+    }
+  };
+
   const applyPage = async () => {
     if (!plan || busy || pending.length === 0) return;
     setBusy(true);
@@ -222,6 +238,20 @@ export function GroupsScreen({ api, onError, groups, selection, needsRescan, onT
                                       {detail.summary}
                                     </span>
                                   )}
+                                  <button
+                                    className="link-btn open-file"
+                                    aria-label={`${S.groups.openFile}: ${m.path}`}
+                                    onClick={() => void openFile(m.path)}
+                                  >
+                                    {S.groups.openFile}
+                                  </button>
+                                  <button
+                                    className="link-btn open-folder"
+                                    aria-label={`${S.groups.openFolder}: ${m.path}`}
+                                    onClick={() => void reveal(m.path)}
+                                  >
+                                    {S.groups.openFolder}
+                                  </button>
                                   {marked && !needsRescan && (
                                     <button aria-label={S.groups.keepThisFile(m.path)} onClick={() => onKeep(g, m.id)}>
                                       {S.groups.keepThis}

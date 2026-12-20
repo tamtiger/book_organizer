@@ -82,7 +82,8 @@ function fakeApi(
     dismissSimilar: async () => {},
     settings: async () => ({ preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0, scanExtensions: ["pdf"], uncategorizedFolders: [], preferScanNames: true, skipProjectFolders: true, projectFolders: [] }),
     saveSettings: async (s) => s,
-    reveal: async () => {},
+    reveal: async (...a) => void rec("reveal", ...a),
+    openFile: async (...a) => void rec("openFile", ...a),
     topics: async () => [],
     applyTemplate: async () => [],
     addTopic: async (name, parentId) => ({ id: 1, name, parentId, keywords: [], position: 0 }),
@@ -297,6 +298,23 @@ describe("groups screen", () => {
     expect(screen.queryByTitle(longPath)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Mở rộng nhóm" }));
     expect(screen.getByTitle(longPath)).toBeInTheDocument();
+  });
+
+  it("opens a file or reveals its folder from a member row", async () => {
+    const api = fakeApi();
+    const user = await toGroups(api);
+    const path = "D:\\Sach\\1\\a.pdf";
+    await user.click(screen.getByRole("button", { name: `Mở file: ${path}` }));
+    await waitFor(() => expect(api.calls.openFile).toEqual([[path]]));
+    await user.click(screen.getByRole("button", { name: `Mở thư mục: ${path}` }));
+    await waitFor(() => expect(api.calls.reveal).toEqual([[path]]));
+  });
+
+  it("shows the error banner when opening a file fails", async () => {
+    const api = fakeApi({}, { openFile: async () => Promise.reject({ code: "open_failed", message: "Không mở được file." }) });
+    const user = await toGroups(api);
+    await user.click(screen.getByRole("button", { name: "Mở file: D:\\Sach\\1\\a.pdf" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Không mở được file.");
   });
 
   it("shows a positive message when nothing is duplicated", async () => {

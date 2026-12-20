@@ -63,6 +63,8 @@ export interface Api {
   saveSettings(s: SettingsDto): Promise<SettingsDto>;
   /** Opens Explorer with the file selected (only files known to the app). */
   reveal(path: string): Promise<void>;
+  /** Opens an indexed file with its default Windows application. */
+  openFile(path: string): Promise<void>;
   topics(): Promise<TopicDto[]>;
   applyTemplate(): Promise<TopicDto[]>;
   addTopic(name: string, parentId: number | null): Promise<TopicDto>;
@@ -121,6 +123,7 @@ export async function createTauriApi(): Promise<Api> {
     settings: () => invoke("get_settings"),
     saveSettings: (settings) => invoke("save_settings", { settings }),
     reveal: (path) => invoke("reveal", { path }),
+    openFile: (path) => invoke("open_file", { path }),
     topics: () => invoke("get_topics"),
     applyTemplate: () => invoke("apply_template"),
     addTopic: (name, parentId) => invoke("add_topic", { name, parentId }),
