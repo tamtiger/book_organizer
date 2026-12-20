@@ -24,15 +24,14 @@ interface Props {
 const PAGE = 25;
 const SHORT_PATH_MAX = 72;
 
-/** Keeps short paths intact for tests and reading; long paths keep the file name and nearest folder. */
+/** Keeps short paths intact; long paths drop only leading folders and never cut the file name. */
 function compactPath(path: string): string {
   if (path.length <= SHORT_PATH_MAX) return path;
   const parts = path.split(/[\\/]/).filter(Boolean);
-  if (parts.length < 2) return `…${path.slice(-(SHORT_PATH_MAX - 1))}`;
-  const tail = parts.slice(-2).join("\\");
-  if (`…\\${tail}`.length <= SHORT_PATH_MAX) return `…\\${tail}`;
-  const name = baseName(path);
-  return name.length + 2 <= SHORT_PATH_MAX ? `…\\${name}` : `…${name.slice(-(SHORT_PATH_MAX - 1))}`;
+  const name = baseName(path) || parts.at(-1) || path;
+  const parent = parts.length >= 2 ? parts.at(-2) : undefined;
+  if (parent && `…\\${parent}\\${name}`.length <= SHORT_PATH_MAX) return `…\\${parent}\\${name}`;
+  return name;
 }
 
 // This screen only marks files for the plan or applies the reviewed page. It has no delete or move action.
@@ -125,6 +124,8 @@ export function GroupsScreen({ api, onError, groups, selection, needsRescan, onT
       setPending([]);
       setResultNote(S.groups.pageApplied(r.done, r.skipped, r.failed, r.blocked));
       onPageApplied(ids, clean);
+      // After applying a page the list shifts to the next page: bring the user back to the top.
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
       setConfirming(false);
       setPlan(null);
@@ -226,37 +227,43 @@ export function GroupsScreen({ api, onError, groups, selection, needsRescan, onT
                                     <span>{S.groups.mark}</span>
                                   </label>
                                   <code title={m.path}>{compactPath(m.path)}</code>
-                                  {m.ext && <span className="badge ext">{m.ext.toUpperCase()}</span>}
-                                  {!marked && <span className="badge">{S.groups.keep}</span>}
-                                  {detail?.summary && (
-                                    <span
-                                      className="badge keep-detail"
-                                      data-rank={detail.rank}
-                                      title={[detail.summary, ...detail.factors].join(" · ")}
-                                      aria-label={[detail.summary, ...detail.factors].join(" · ")}
+                                  <span className="member-badges">
+                                    {m.ext && <span className="badge ext">{m.ext.toUpperCase()}</span>}
+                                    {!marked && <span className="badge">{S.groups.keep}</span>}
+                                    {detail?.summary && (
+                                      <span
+                                        className="badge keep-detail"
+                                        data-rank={detail.rank}
+                                        title={[detail.summary, ...detail.factors].join(" · ")}
+                                        aria-label={[detail.summary, ...detail.factors].join(" · ")}
+                                      >
+                                        {detail.summary}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="member-actions">
+                                    <button
+                                      className="link-btn open-file"
+                                      aria-label={`${S.groups.openFile}: ${m.path}`}
+                                      onClick={() => void openFile(m.path)}
                                     >
-                                      {detail.summary}
-                                    </span>
-                                  )}
-                                  <button
-                                    className="link-btn open-file"
-                                    aria-label={`${S.groups.openFile}: ${m.path}`}
-                                    onClick={() => void openFile(m.path)}
-                                  >
-                                    {S.groups.openFile}
-                                  </button>
-                                  <button
-                                    className="link-btn open-folder"
-                                    aria-label={`${S.groups.openFolder}: ${m.path}`}
-                                    onClick={() => void reveal(m.path)}
-                                  >
-                                    {S.groups.openFolder}
-                                  </button>
-                                  {marked && !needsRescan && (
-                                    <button aria-label={S.groups.keepThisFile(m.path)} onClick={() => onKeep(g, m.id)}>
-                                      {S.groups.keepThis}
+                                      {S.groups.openFile}
                                     </button>
-                                  )}
+                                    <button
+                                      className="link-btn open-folder"
+                                      aria-label={`${S.groups.openFolder}: ${m.path}`}
+                                      onClick={() => void reveal(m.path)}
+                                    >
+                                      {S.groups.openFolder}
+                                    </button>
+                                    {marked && !needsRescan ? (
+                                      <button className="keep-this" aria-label={S.groups.keepThisFile(m.path)} onClick={() => onKeep(g, m.id)}>
+                                        {S.groups.keepThis}
+                                      </button>
+                                    ) : (
+                                      <span className="action-placeholder" aria-hidden="true" />
+                                    )}
+                                  </span>
                                 </li>
                               );
                             })}

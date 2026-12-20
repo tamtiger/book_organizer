@@ -249,9 +249,11 @@ describe("groups screen", () => {
   });
 
   it("applies only the selected files of the current page after preview and confirmation", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const many = Array.from({ length: 27 }, (_, i) => mkGroup(`g${i + 1}`, `x${i + 1}.pdf`, 100, [i * 2 + 1, i * 2 + 2]));
     const api = fakeApi({ groups: many });
     const user = await toGroups(api);
+    scrollTo.mockClear();
     expect(await screen.findByText("Trang 1/2")).toBeInTheDocument();
     const applyPage = screen.getByRole("button", { name: "Áp dụng trang này (25 file)" });
     await user.click(applyPage);
@@ -265,13 +267,16 @@ describe("groups screen", () => {
     expect(applied.length).toBe(25);
     expect(applied.map((s) => s.groupId)).not.toContain("g26");
     expect(await screen.findByText(/Đã áp dụng trang: xong 25/)).toBeInTheDocument();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
     expect(await screen.findByText("D:\\Sach\\51\\x26.pdf")).toBeInTheDocument();
     expect(screen.getByText("D:\\Sach\\53\\x27.pdf")).toBeInTheDocument();
     expect(screen.getByText("Trang 1/1")).toBeInTheDocument();
     expect(screen.queryByText("D:\\Sach\\1\\x1.pdf")).not.toBeInTheDocument();
+    scrollTo.mockRestore();
   });
 
   it("keeps the page and asks to rescan when a page apply is incomplete", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const api = fakeApi(
       { groups: [mkGroup("g1", "a.pdf", 2048, [1, 2, 3])] },
       { apply: async () => ({ batchId: 1, done: 1, skipped: 1, failed: 0, blocked: 0, cancelled: false }) },
@@ -283,6 +288,7 @@ describe("groups screen", () => {
     expect(await screen.findByText(/Đã áp dụng trang: xong 1, bỏ qua 1/)).toBeInTheDocument();
     expect(await screen.findByText(/Danh sách đã cũ/)).toBeInTheDocument();
     expect(screen.getByText("D:\\Sach\\1\\a.pdf")).toBeInTheDocument();
+    scrollTo.mockRestore();
   });
 
   it("collapses a group and shows a shortened long path with the full path in title", async () => {
@@ -300,6 +306,18 @@ describe("groups screen", () => {
     expect(screen.getByTitle(longPath)).toBeInTheDocument();
   });
 
+  it("never cuts the file name when shortening a very long path", async () => {
+    const fileName = "1742455082014-Radical Remission - Surviving Cancer Against All Odds - Kelly A Turner - 9780062268747 - Anna's Archive.epub";
+    const longPath = `D:\\ProjectAcer\\MyProject\\dual-read\\be\\uploads\\${fileName}`;
+    const g = mkGroup("g-very-long", "x.pdf", 2048, [201, 202]);
+    g.members[0]!.path = longPath;
+    const api = fakeApi({ groups: [g] });
+    await toGroups(api);
+    const code = screen.getByTitle(longPath);
+    expect(code.textContent).toBe(fileName);
+    expect(code.textContent).not.toContain("…");
+  });
+
   it("opens a file or reveals its folder from a member row", async () => {
     const api = fakeApi();
     const user = await toGroups(api);
@@ -308,6 +326,15 @@ describe("groups screen", () => {
     await waitFor(() => expect(api.calls.openFile).toEqual([[path]]));
     await user.click(screen.getByRole("button", { name: `Mở thư mục: ${path}` }));
     await waitFor(() => expect(api.calls.reveal).toEqual([[path]]));
+  });
+
+  it("reserves the same action slot for kept rows so open buttons line up", async () => {
+    const api = fakeApi();
+    await toGroups(api);
+    const keptRow = screen.getByText("D:\\Sach\\1\\a.pdf").closest("li") as HTMLElement;
+    expect(keptRow.querySelector(".member-actions .action-placeholder")).not.toBeNull();
+    expect(within(keptRow).getByRole("button", { name: /^Mở file:/ })).toBeInTheDocument();
+    expect(within(keptRow).getByRole("button", { name: /^Mở thư mục:/ })).toBeInTheDocument();
   });
 
   it("shows the error banner when opening a file fails", async () => {
