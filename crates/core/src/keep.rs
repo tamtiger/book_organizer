@@ -1,11 +1,39 @@
 //! "Which copy to keep" rules (docs/04), in priority order:
-//! 1. preferred folder, 2. preferred format, 3. richer metadata, 4. larger size (same format),
-//! 5. older creation date (falls back to modification date when the creation date is not
-//!    trustworthy), then shorter path, then alphabetical.
+//! 1. preferred folder, 2. categorised folder (not a generic/inbox folder), 3. preferred format,
+//! 4. informative file name (scan marker, author, year), 5. richer metadata,
+//! 6. larger size (same format), 7. older creation date (falls back to modification date when
+//!    the creation date is not trustworthy), then shorter path, then alphabetical.
 
 use std::cmp::Reverse;
 
 const DAY_NANOS: i64 = 86_400_000_000_000;
+
+/// Folder names treated as an inbox / not-yet-categorised place. Matched on the immediate parent
+/// folder, case-insensitively (both unaccented and accented Vietnamese spellings are listed).
+const GENERIC_FOLDERS: &[&str] = &[
+    "other",
+    "others",
+    "khac",
+    "khác",
+    "chua phan loai",
+    "chưa phân loại",
+    "unsorted",
+    "unclassified",
+    "inbox",
+    "download",
+    "downloads",
+    "tai ve",
+    "tải về",
+    "new",
+    "moi",
+    "mới",
+    "mix",
+    "tong hop",
+    "tổng hợp",
+    "temp",
+    "tmp",
+    "incoming",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeepRules {
@@ -36,8 +64,116 @@ pub struct Contender {
     pub meta_score: i64,
 }
 
+fn is_sep(c: char) -> bool {
+    c == '\\' || c == '/'
+}
+
 fn norm_path(p: &str) -> String {
     p.replace('/', "\\").to_lowercase()
+}
+
+fn file_name(path: &str) -> &str {
+    path.rsplit(is_sep).next().unwrap_or(path)
+}
+
+fn file_stem(path: &str) -> &str {
+    let name = file_name(path);
+    match name.rfind('.') {
+        Some(i) if i > 0 => &name[..i],
+        _ => name,
+    }
+}
+
+fn parent_folder(path: &str) -> Option<&str> {
+    let trimmed = path.trim_end_matches(is_sep);
+    let idx = trimmed.rfind(is_sep)?;
+    let parent = &trimmed[..idx];
+    let name = parent.rsplit(is_sep).next().unwrap_or("");
+    (!name.is_empty()).then_some(name)
+}
+
+fn folder_rank(c: &Contender) -> usize {
+    match parent_folder(&c.path) {
+        Some(name) => {
+            let lower = name.trim().trim_end_matches('.').to_lowercase();
+            if GENERIC_FOLDERS.contains(&lower.as_str()) {
+                1
+            } else {
+                0
+            }
+        }
+        None => 1,
+    }
+}
+
+fn has_scan_marker(stem_lower: &str) -> bool {
+    stem_lower.match_indices("scan").any(|(i, _)| {
+        let before = stem_lower[..i].chars().next_back();
+        let after = stem_lower[i + 4..].chars().next();
+        !before.is_some_and(|c| c.is_alphanumeric()) && !after.is_some_and(|c| c.is_alphanumeric())
+    })
+}
+
+fn has_author_suffix(stem: &str) -> bool {
+    [" - ", " – ", " — "].iter().any(|sep| {
+        stem.split_once(sep)
+            .is_some_and(|(before, after)| !before.trim().is_empty() && !after.trim().is_empty())
+    })
+}
+
+fn has_year(stem: &str) -> bool {
+    let bytes = stem.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_digit() {
+            let start = i;
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                i += 1;
+            }
+            if i - start == 4 {
+                if let Ok(y) = stem[start..i].parse::<u32>() {
+                    if (1000..=2999).contains(&y) {
+                        return true;
+                    }
+                }
+            }
+        } else {
+            i += 1;
+        }
+    }
+    false
+}
+
+fn has_copy_marker(stem_lower: &str) -> bool {
+    let s = stem_lower.trim_end();
+    if s.ends_with(')') {
+        if let Some(open) = s.rfind('(') {
+            let inside = &s[open + 1..s.len() - 1];
+            // `(1)`, `(2)`... are copy counters; four digits like `(2008)` are a year.
+            if !inside.is_empty() && inside.len() <= 3 && inside.chars().all(|c| c.is_ascii_digit()) {
+                return true;
+            }
+        }
+    }
+    s.ends_with("- copy") || s.ends_with(" copy") || s.starts_with("copy of ")
+}
+
+fn b2i(v: bool) -> i64 {
+    if v { 1 } else { 0 }
+}
+
+/// How much useful information the file name carries: explicit scan marker, author after a
+/// ` - ` separator, a plausible year; a trailing copy suffix lowers it when the name also carries
+/// useful information. Plain names stay at 0 so the older tie-breakers still decide between them.
+fn name_info(path: &str) -> i64 {
+    let stem = file_stem(path);
+    let lower = stem.to_lowercase();
+    let cues = b2i(has_scan_marker(&lower)) * 2 + b2i(has_author_suffix(stem)) * 2 + b2i(has_year(stem));
+    if cues == 0 {
+        0
+    } else {
+        (cues - b2i(has_copy_marker(&lower)) * 2).max(0)
+    }
 }
 
 fn preferred_index(c: &Contender, rules: &KeepRules) -> usize {
@@ -70,7 +206,17 @@ fn use_ctime(items: &[Contender]) -> bool {
 }
 
 /// Sort key per contender; the tuple order is the rule order, so the sort is a total order.
-type Key = (usize, usize, Reverse<i64>, Reverse<i64>, i64, usize, String);
+type Key = (
+    usize,
+    usize,
+    usize,
+    Reverse<i64>,
+    Reverse<i64>,
+    Reverse<i64>,
+    i64,
+    usize,
+    String,
+);
 
 fn keys(items: &[Contender], rules: &KeepRules) -> (Vec<Key>, bool) {
     let same_ext = items.windows(2).all(|w| w[0].ext.eq_ignore_ascii_case(&w[1].ext));
@@ -80,7 +226,9 @@ fn keys(items: &[Contender], rules: &KeepRules) -> (Vec<Key>, bool) {
         .map(|c| {
             (
                 preferred_index(c, rules),
+                folder_rank(c),
                 format_rank(c, rules),
+                Reverse(name_info(&c.path)),
                 Reverse(c.meta_score),
                 Reverse(if same_ext { c.size } else { 0 }),
                 if by_ctime { c.ctime.unwrap_or(0) } else { c.mtime },
@@ -111,18 +259,22 @@ fn decide(a: &Key, b: &Key, best: &Contender, by_ctime: bool) -> String {
     if a.0 != b.0 {
         "giữ bản nằm trong thư mục ưu tiên".to_string()
     } else if a.1 != b.1 {
-        format!("giữ bản có định dạng ưu tiên ({})", best.ext.to_uppercase())
+        "giữ bản nằm trong thư mục đã phân loại".to_string()
     } else if a.2 != b.2 {
-        "giữ bản có metadata đầy đủ hơn".to_string()
+        format!("giữ bản có định dạng ưu tiên ({})", best.ext.to_uppercase())
     } else if a.3 != b.3 {
-        "cùng định dạng: giữ bản có dung lượng lớn hơn".to_string()
+        "giữ bản có tên file đầy đủ thông tin hơn".to_string()
     } else if a.4 != b.4 {
+        "giữ bản có metadata đầy đủ hơn".to_string()
+    } else if a.5 != b.5 {
+        "cùng định dạng: giữ bản có dung lượng lớn hơn".to_string()
+    } else if a.6 != b.6 {
         if by_ctime {
             "giữ bản có ngày tạo cũ hơn".to_string()
         } else {
             "giữ bản có ngày sửa cũ hơn".to_string()
         }
-    } else if a.5 != b.5 {
+    } else if a.7 != b.7 {
         "cùng ngày: giữ bản có đường dẫn ngắn hơn".to_string()
     } else {
         "mọi tiêu chí bằng nhau: giữ bản đứng đầu theo thứ tự chữ cái".to_string()

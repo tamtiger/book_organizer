@@ -34,12 +34,14 @@ Mục tiêu: 50.000 file so khớp tên trong thời gian cùng bậc với qué
 
 ## Quy tắc chọn bản giữ (cấu hình, xếp theo ưu tiên)
 1. Thư mục được đánh dấu "ưu tiên".
-2. Định dạng ưu tiên (mặc định: EPUB > PDF > MOBI > khác; cấu hình được).
-3. Metadata đầy đủ hơn.
-4. Dung lượng lớn hơn (giả định chất lượng cao hơn) khi cùng định dạng.
-5. Ngày tạo cũ hơn khi mọi thứ còn lại bằng nhau. Dùng ngày tạo thay vì ngày sửa vì ngày sửa dễ bị đổi khi sao chép; nếu hai giá trị chênh nhau bất thường thì không dùng tiêu chí này.
+2. Thư mục đã phân loại: file nằm trong thư mục chủ đề/con (ví dụ `Selfhelp`, `Kien thuc`) được ưu tiên hơn file nằm trực tiếp trong thư mục chưa phân loại (`Other`, `Downloads`, `Inbox`, `Chưa phân loại`, `Tải về`, `New`, `Temp`...).
+3. Định dạng ưu tiên (mặc định: EPUB > PDF > MOBI > khác; cấu hình được).
+4. Tên file đầy đủ thông tin hơn: có dấu hiệu bản scan (`scan`), có tác giả sau ` - ` (hoặc ` – `), có năm; tên có hậu tố sao chép `(1)`, `- Copy`, `Copy of` bị xếp sau khi tên có thông tin hữu ích.
+5. Metadata đầy đủ hơn.
+6. Dung lượng lớn hơn (giả định chất lượng cao hơn) khi cùng định dạng.
+7. Ngày tạo cũ hơn khi mọi thứ còn lại bằng nhau. Dùng ngày tạo thay vì ngày sửa vì ngày sửa dễ bị đổi khi sao chép; nếu hai giá trị chênh nhau bất thường thì không dùng tiêu chí này.
 
-Mỗi lần gợi ý hiển thị **lý do** ("giữ vì: định dạng ưu tiên").
+Sau các tiêu chí trên là đường dẫn ngắn hơn, rồi thứ tự chữ cái. Mỗi lần gợi ý hiển thị **lý do** ("giữ vì: thư mục đã phân loại", "giữ vì: tên file đầy đủ thông tin hơn", ...).
 
 ## Trường hợp biên
 - Hardlink/symlink/junction: nhận diện qua `link_count`/file ID và không tính là bản trùng thật; không cộng vào dung lượng thu hồi.

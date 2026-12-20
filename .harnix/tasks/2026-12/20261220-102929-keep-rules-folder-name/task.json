@@ -1,0 +1,166 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-102929-keep-rules-folder-name",
+  "title": "Ưu tiên thư mục đã phân loại và tên file đầy đủ khi chọn bản giữ",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Cập nhật quy tắc chọn bản giữ trong nhóm trùng để ưu tiên file nằm trong thư mục đã phân loại (ví dụ Selfhelp, Kien thuc) thay vì thư mục chưa phân loại (Other, Downloads...), và ưu tiên tên file có thông tin hữu ích như dấu hiệu bản scan (scan), tác giả sau ' - ', năm; xếp sau tên có hậu tố sao chép; giữ nguyên các tiêu chí cũ khi hòa.",
+  "nonGoals": [
+    "Không thay đổi API/DTO, schema settings, frontend UI hay thêm dependency",
+    "Không đổi thuật toán hash/nhóm trùng hay hành vi xóa/move",
+    "Không thêm cấu hình giao diện mới trong task này"
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Khi xếp hạng bản giữ, file nằm trong thư mục đã phân loại (ví dụ Selfhelp, Kien thuc) được ưu tiên hơn file nằm trực tiếp trong thư mục chưa phân loại (Other, Downloads, Inbox, Chưa phân loại...), và lý do giữ nêu đúng tiêu chí thư mục đã phân loại.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1",
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "File có tên chứa thông tin hữu ích (dấu hiệu bản scan như (scan), tác giả sau ' - ', năm) được ưu tiên hơn tên ít thông tin hơn; tên có hậu tố sao chép (1), - Copy, Copy of bị xếp sau tên sạch; lý do giữ nêu đúng tiêu chí tên file.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1",
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Thứ tự ưu tiên cũ (preferred folder cấu hình, format, metadata, dung lượng cùng định dạng, ngày, đường dẫn ngắn/chữ cái) vẫn giữ nguyên khi các tiêu chí mới bằng nhau; toàn bộ test Rust, test UI và kiểm tra tài liệu pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1",
+        "ev-check-3-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/keep.rs",
+    "crates/core/tests/keep.rs",
+    "crates/core/tests/dedupe.rs",
+    "docs/04-duplicate-detection.md"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md",
+    "docs/04-duplicate-detection.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "check-2",
+      "description": "Toan bo test Rust workspace",
+      "command": "cargo test",
+      "cwd": ".",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "check-3",
+      "description": "Kiểm tra tài liệu sau cập nhật quy tắc",
+      "command": "python tools/check_docs.py",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "README.md",
+        "docs/**",
+        "tools/check_docs.py"
+      ]
+    },
+    {
+      "id": "check-1",
+      "description": "Test don vi quy tac chon ban giu (keep)",
+      "command": "cargo test -p bo_core --test keep",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-20T10:35:44.739+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test keep — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "89b09b3697976f9c04c16864c8d38289c1457d1a7fc6d7c81dc8aee3b325f26b",
+      "durationMs": 4530
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-20T10:35:51.040+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a335c7e1bfdf757632a89208aac3279050cb80958d029db7458267ce6022a50f",
+      "durationMs": 179
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-20T10:36:59.528+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "898005d0ef5cea16058624f51a58b68c142969d736812de1eb098988c72285fe",
+      "durationMs": 61308
+    }
+  ],
+  "decisions": [
+    {
+      "id": "d-auto-category",
+      "text": "Tự nhận diện thư mục chưa phân loại theo tên thư mục cha (Other, Downloads, Inbox, Chưa phân loại...); file ở thư mục khác được coi là đã phân loại, không cần thêm cấu hình",
+      "rationale": "Giữ tương thích settings/DTO hiện có và xử lý ngay ví dụ Other/Selfhelp trong ảnh"
+    },
+    {
+      "id": "d-name-info",
+      "text": "Tính điểm tên file từ dấu hiệu scan, tác giả sau ' - ', năm; trừ điểm hậu tố sao chép; đặt sau preferred folder/format và trước metadata/dung lượng/ngày",
+      "rationale": "Phản ánh yêu cầu ưu tiên tên đầy đủ mà vẫn giữ các quy tắc cũ khi tên tương đương"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-heuristic-name",
+      "text": "Nhận diện tên file và thư mục chưa phân loại là heuristic theo tên; tên sách có chứa ' - ' hoặc 'scan' hợp lệ có thể được cộng điểm",
+      "severity": "low"
+    }
+  ],
+  "createdAt": "2026-12-20T10:29:29.026+07:00",
+  "updatedAt": "2026-12-20T10:37:19.352+07:00",
+  "completedAt": "2026-12-20T10:37:19.352+07:00"
+}

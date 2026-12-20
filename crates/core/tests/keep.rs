@@ -147,3 +147,121 @@ fn single_item_has_no_reason() {
     let mut v = vec![c("x\\a.pdf", "pdf", 1, 1, None)];
     assert_eq!(rank(&mut v, &KeepRules::default()), "");
 }
+
+#[test]
+fn categorized_folder_beats_uncategorized_even_when_older_or_larger() {
+    let rules = KeepRules::default();
+    for category in ["Selfhelp", "Kien thuc"] {
+        let mut v = vec![
+            c("D:\\ProjectAcer\\Other\\Sach.pdf", "pdf", 9_000, 1, Some(1)),
+            c(
+                &format!("D:\\ProjectAcer\\Other\\{category}\\Sach.pdf"),
+                "pdf",
+                5,
+                99,
+                Some(99),
+            ),
+        ];
+        let (o, why) = order(&mut v, &rules);
+        assert!(o[0].contains(category), "{category}: {o:?}");
+        assert!(o[1].contains("Other\\Sach.pdf"), "{category}: {o:?}");
+        assert!(why.contains("thư mục đã phân loại"), "{category}: {why}");
+    }
+}
+
+#[test]
+fn ranked_generic_folders_are_uncategorized() {
+    for generic in ["Other", "Downloads", "Inbox", "Chưa phân loại", "Tải về"] {
+        let rules = KeepRules::default();
+        let mut v = vec![
+            c(&format!("D:/Books/{generic}/Sach.pdf"), "pdf", 5, 1, None),
+            c("D:/Books/Selfhelp/Sach.pdf", "pdf", 5, 99, None),
+        ];
+        let (o, why) = order(&mut v, &rules);
+        assert!(o[0].contains("Selfhelp"), "{generic}: {o:?}");
+        assert!(why.contains("thư mục đã phân loại"), "{generic}: {why}");
+    }
+}
+
+#[test]
+fn explicitly_preferred_root_still_beats_an_automatic_category_folder() {
+    let rules = KeepRules {
+        preferred_roots: vec!["D:/Other".into()],
+        ..KeepRules::default()
+    };
+    let mut v = vec![
+        c("D:/Other/Sach.pdf", "pdf", 5, 99, None),
+        c("D:/Selfhelp/Sach.pdf", "pdf", 5, 1, None),
+    ];
+    let (o, why) = order(&mut v, &rules);
+    assert!(o[0].contains("Other"), "{o:?}");
+    assert!(why.contains("thư mục ưu tiên"), "{why}");
+}
+
+#[test]
+fn informative_filename_beats_plain_name_even_when_older_or_larger() {
+    let rules = KeepRules::default();
+    let mut v = vec![
+        c("D:\\Books\\Selfhelp\\Sach.pdf", "pdf", 9_000, 1, Some(1)),
+        c(
+            "D:\\Books\\Selfhelp\\Sach (scan) - Nguyen Van A.pdf",
+            "pdf",
+            5,
+            99,
+            Some(99),
+        ),
+    ];
+    let (o, why) = order(&mut v, &rules);
+    assert!(o[0].contains("(scan)"), "{o:?}");
+    assert!(why.contains("tên file"), "{why}");
+}
+
+#[test]
+fn author_or_year_makes_the_filename_more_informative() {
+    let rules = KeepRules::default();
+    let mut author = vec![
+        c("D:/Books/Selfhelp/Sach.pdf", "pdf", 5, 1, None),
+        c("D:/Books/Selfhelp/Sach - Tac Gia.pdf", "pdf", 5, 1, None),
+    ];
+    let (o, why) = order(&mut author, &rules);
+    assert!(o[0].contains("Tac Gia"), "{o:?}");
+    assert!(why.contains("tên file"), "{why}");
+
+    let mut year = vec![
+        c("D:/Books/Selfhelp/Sach.pdf", "pdf", 5, 1, None),
+        c("D:/Books/Selfhelp/Sach (2008).pdf", "pdf", 5, 1, None),
+    ];
+    let (o, why) = order(&mut year, &rules);
+    assert!(o[0].contains("2008"), "{o:?}");
+    assert!(why.contains("tên file"), "{why}");
+}
+
+#[test]
+fn copy_suffix_loses_when_a_filename_carries_useful_information() {
+    let rules = KeepRules::default();
+    let mut v = vec![
+        c("D:/Books/Selfhelp/Sach (scan).pdf", "pdf", 5, 50, None),
+        c("D:/Books/Selfhelp/Sach (scan) (1).pdf", "pdf", 5, 1, None),
+    ];
+    let (o, why) = order(&mut v, &rules);
+    assert_eq!(o[0], "D:/Books/Selfhelp/Sach (scan).pdf");
+    assert!(why.contains("tên file"), "{why}");
+}
+
+#[test]
+fn categorized_folder_outranks_format_and_filename_cues() {
+    let rules = KeepRules::default();
+    let mut v = vec![
+        c(
+            "D:/ProjectAcer/Other/Sach (scan) - Tac Gia.epub",
+            "epub",
+            9_000,
+            1,
+            Some(1),
+        ),
+        c("D:/ProjectAcer/Other/Selfhelp/Sach.pdf", "pdf", 5, 99, Some(99)),
+    ];
+    let (o, why) = order(&mut v, &rules);
+    assert!(o[0].contains("Selfhelp"), "{o:?}");
+    assert!(why.contains("thư mục đã phân loại"), "{why}");
+}
