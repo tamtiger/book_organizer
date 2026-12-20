@@ -467,6 +467,51 @@ fn project_folders_are_skipped_when_enabled() {
 }
 
 #[test]
+fn project_build_artifacts_are_skipped_even_without_a_root_marker() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    fs::create_dir_all(
+        r.join("MyRealEstateProject")
+            .join("artifacts")
+            .join("bin")
+            .join("Domain.UnitTests")
+            .join("debug")
+            .join("EmptyFiles")
+            .join("document"),
+    )
+    .unwrap();
+    fs::write(
+        r.join("MyRealEstateProject")
+            .join("artifacts")
+            .join("bin")
+            .join("Domain.UnitTests")
+            .join("debug")
+            .join("EmptyFiles")
+            .join("document")
+            .join("empty.pdf"),
+        b"project artifact",
+    )
+    .unwrap();
+    fs::write(r.join("MyRealEstateProject").join("notes.pdf"), b"project source file").unwrap();
+    fs::create_dir_all(r.join("Other")).unwrap();
+    fs::write(r.join("Other").join("Sach.pdf"), b"real book").unwrap();
+    let mut store = Store::open_in_memory().unwrap();
+    let opts = ScanOptions {
+        skip_project_folders: true,
+        ..Default::default()
+    };
+    let s = scan(&mut store, &[r.to_path_buf()], &opts, &ScanControl::new(), &mut |_| {}).unwrap();
+    assert!(s.skipped_project_dirs >= 1);
+    let rows = rows(&store);
+    assert!(
+        rows.iter().all(|x| !x.path.ends_with("empty.pdf")),
+        "{:?}",
+        rows.iter().map(|x| &x.path).collect::<Vec<_>>()
+    );
+    assert!(rows.iter().any(|x| x.path.ends_with("Sach.pdf")));
+}
+
+#[test]
 fn project_folders_are_read_when_detection_is_disabled() {
     let dir = tempfile::tempdir().unwrap();
     let r = dir.path();

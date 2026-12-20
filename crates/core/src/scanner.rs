@@ -83,6 +83,34 @@ pub struct ScanOptions {
     pub project_folders: Vec<String>,
 }
 
+/// Well-known generated/build/upload folder names skipped even when the project marker is not at
+/// the top of the scanned tree (e.g. `Project/artifacts/bin/.../debug/empty.pdf`).
+const GENERATED_PROJECT_DIRS: &[&str] = &[
+    "artifacts",
+    "bin",
+    "obj",
+    "debug",
+    "release",
+    "node_modules",
+    "target",
+    ".vs",
+    ".git",
+    ".svn",
+    ".hg",
+    "dist",
+    "build",
+    "out",
+    "uploads",
+    "testresults",
+    "__pycache__",
+    ".pytest_cache",
+];
+
+fn is_generated_project_dir(name: &str) -> bool {
+    let lower = name.trim().trim_end_matches('.').to_lowercase();
+    GENERATED_PROJECT_DIRS.contains(&lower.as_str())
+}
+
 fn is_project_marker(name: &str) -> bool {
     let lower = name.to_lowercase();
     matches!(
@@ -418,7 +446,10 @@ pub fn scan(
                     row.size = 0;
                     sum.reparse += 1;
                 } else if attrs & ATTR_DIRECTORY != 0 {
-                    if project_folders.iter().any(|f| *f == name.trim().to_lowercase()) {
+                    let lower_name = name.trim().to_lowercase();
+                    if project_folders.iter().any(|f| *f == lower_name)
+                        || (opts.skip_project_folders && is_generated_project_dir(&name))
+                    {
                         sum.skipped_project_dirs += 1;
                         continue;
                     }
