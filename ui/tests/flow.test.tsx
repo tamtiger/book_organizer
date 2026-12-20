@@ -8,7 +8,7 @@ import { defaultSelection, isMarked, keepOnly } from "../src/selection";
 import type { ApplyResultDto, GroupDto, PlanDto } from "../src/types";
 import { makeApi } from "./fakes";
 
-const DONE_SCAN = { status: "completed" as const, filesSeen: 1, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0, metadataRead: 0, scanPdfs: 0, offlineRoots: [] };
+const DONE_SCAN = { status: "completed" as const, filesSeen: 1, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0, metadataRead: 0, scanPdfs: 0, offlineRoots: [], skippedProjectDirs: 0 };
 const result = (over: Partial<ApplyResultDto> = {}): ApplyResultDto => ({ batchId: 5, done: 1, skipped: 0, failed: 0, blocked: 0, cancelled: false, ...over });
 
 function deferred<T>() {

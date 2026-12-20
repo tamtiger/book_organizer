@@ -77,6 +77,32 @@ pub struct ScanOptions {
     pub excludes: Vec<String>,
     /// Only files with these extensions (lower case, no dot) are indexed; empty = no filter.
     pub extensions: Vec<String>,
+    /// Skip directories carrying programming-project markers (`.git`, `package.json`, `*.sln`...).
+    pub skip_project_folders: bool,
+    /// Extra folder names always skipped as project folders (case-insensitive).
+    pub project_folders: Vec<String>,
+}
+
+fn is_project_marker(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    matches!(
+        lower.as_str(),
+        ".git"
+            | ".svn"
+            | ".hg"
+            | "package.json"
+            | "cargo.toml"
+            | "pyproject.toml"
+            | "go.mod"
+            | "pom.xml"
+            | "build.gradle"
+            | "composer.json"
+            | "gemfile"
+            | "tsconfig.json"
+            | "cmakelists.txt"
+    ) || [".sln", ".csproj", ".fsproj", ".vbproj", ".xcodeproj", ".xcworkspace"]
+        .iter()
+        .any(|ext| lower.ends_with(ext))
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -109,6 +135,7 @@ pub struct ScanSummary {
     pub errors: u64,
     pub reparse: u64,
     pub cloud_only: u64,
+    pub skipped_project_dirs: u64,
 }
 
 /// `\\?\`-prefixed form so paths longer than 260 characters work.
@@ -279,6 +306,7 @@ pub fn scan(
         errors: 0,
         reparse: 0,
         cloud_only: 0,
+        skipped_project_dirs: 0,
     };
     let mut prog = Progress::default();
     let mut pending = 0u64;
@@ -290,6 +318,12 @@ pub fn scan(
     // that still exist. Everything else in the root is purged as usual.
     let mut walked: Vec<(i64, Vec<String>)> = Vec::new();
     let extensions = crate::settings::normalize_extensions(&opts.extensions);
+    let project_folders: Vec<String> = opts
+        .project_folders
+        .iter()
+        .map(|f| f.trim().to_lowercase())
+        .filter(|f| !f.is_empty())
+        .collect();
     let mut scanned: Vec<(i64, String)> = Vec::new();
     'roots: for root in normalize_roots(roots)? {
         let vol = identity(&root, true).ok().map(|i| hex_id(i.volume, i.index).0);
@@ -298,7 +332,7 @@ pub fn scan(
         let mut stack: Vec<(PathBuf, String)> = vec![(root.clone(), String::new())];
         let mut protected: Vec<String> = Vec::new();
         while let Some((dir, rel_dir)) = stack.pop() {
-            let entries = match fs::read_dir(long_path(&dir)) {
+            let entries_iter = match fs::read_dir(long_path(&dir)) {
                 Ok(e) => e,
                 Err(_) => {
                     sum.errors += 1;
@@ -307,14 +341,27 @@ pub fn scan(
                     continue;
                 }
             };
+            let mut entries = Vec::new();
+            for entry in entries_iter {
+                match entry {
+                    Ok(e) => entries.push(e),
+                    Err(_) => {
+                        // The entry's name is unknown: protect the whole directory it was listed in.
+                        sum.errors += 1;
+                        prog.errors += 1;
+                        protected.push(plain_path(&dir.to_string_lossy()));
+                    }
+                }
+            }
+            if opts.skip_project_folders
+                && entries
+                    .iter()
+                    .any(|e| is_project_marker(&e.file_name().to_string_lossy()))
+            {
+                sum.skipped_project_dirs += 1;
+                continue;
+            }
             for entry in entries {
-                let Ok(entry) = entry else {
-                    // The entry's name is unknown: protect the whole directory it was listed in.
-                    sum.errors += 1;
-                    prog.errors += 1;
-                    protected.push(plain_path(&dir.to_string_lossy()));
-                    continue;
-                };
                 if !ctl.checkpoint() {
                     sum.status = RunStatus::Cancelled;
                     break 'roots;
@@ -371,6 +418,10 @@ pub fn scan(
                     row.size = 0;
                     sum.reparse += 1;
                 } else if attrs & ATTR_DIRECTORY != 0 {
+                    if project_folders.iter().any(|f| *f == name.trim().to_lowercase()) {
+                        sum.skipped_project_dirs += 1;
+                        continue;
+                    }
                     stack.push((path.clone(), rel));
                     continue;
                 } else if attrs & ATTR_CLOUD != 0 {

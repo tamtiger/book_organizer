@@ -17,6 +17,8 @@ Book Organizer giúp bạn dọn kho sách trên nhiều ổ đĩa: tìm file tr
 
 **Định dạng quét.** Trong **Cài đặt** chọn các đuôi file cần quét (mặc định pdf, epub, mobi, azw3, djvu, chm; có thể bật thêm txt, docx). Ảnh bìa, `.opf`, `.exe` không bị tính là trùng. Nếu bạn bỏ một định dạng rồi quét lại, các dòng của định dạng đó biến khỏi danh sách; riêng sách đã có chủ đề hoặc ghi chú được **giữ ẩn** và khôi phục nguyên vẹn khi bạn bật lại định dạng và quét lại. File trên đĩa không bao giờ bị đụng tới.
 
+**Bỏ qua thư mục dự án.** Khi quét, app tự bỏ qua cả cây con của các thư mục có dấu hiệu dự án lập trình (`.git`, `.sln`/`.csproj`, `package.json`, `Cargo.toml`, `pyproject.toml`...) để file build/upload không lọt vào kho sách. Trong **Cài đặt → Bỏ qua thư mục dự án** có thể tắt tự nhận diện hoặc thêm tên thư mục dự án cần bỏ qua; file sách ngoài dự án không bị ảnh hưởng và app không xóa/sửa file trên đĩa.
+
 **Thư mục không truy cập được.** Nếu một ổ bị rút, các thư mục còn lại vẫn được quét; thư mục của ổ đó được đánh dấu không truy cập được và mọi thao tác trên file của nó bị chặn. Thư mục nằm trong thư mục khác được gộp thành một. Nếu bạn cố ý xóa hẳn một thư mục, vào **Cài đặt → Thư mục đã quét** và bấm *Quên thư mục này* (chỉ xóa dữ liệu của app về nó, không xóa file trên đĩa; chỉ dùng được cho thư mục không truy cập được).
 
 ## File trùng chắc chắn

@@ -69,7 +69,7 @@ describe("ac-1 bố cục hẹp và focus", () => {
 });
 
 // ------------------------------------------------------------------ helpers
-const OK_RESULT: ScanResultDto = { status: "completed", filesSeen: 10, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 1, fullHashed: 1, metadataRead: 0, scanPdfs: 0, offlineRoots: [] };
+const OK_RESULT: ScanResultDto = { status: "completed", filesSeen: 10, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 1, fullHashed: 1, metadataRead: 0, scanPdfs: 0, offlineRoots: [], skippedProjectDirs: 0 };
 
 function scanApi(over: Partial<Api> = {}) {
   let handlers: ScanHandlers | null = null;

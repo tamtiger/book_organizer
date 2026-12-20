@@ -50,6 +50,8 @@ pub struct ScanResultDto {
     pub scan_pdfs: u64,
     /// Requested folders that could not be reached and were skipped (their rows are kept).
     pub offline_roots: Vec<String>,
+    /// Project folders automatically skipped during the scan walk.
+    pub skipped_project_dirs: u64,
 }
 
 /// A file the scanner could not open.

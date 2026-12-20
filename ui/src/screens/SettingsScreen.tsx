@@ -30,6 +30,7 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
   const [loadFailed, setLoadFailed] = useState(false);
   const [tries, setTries] = useState(0);
   const [folderText, setFolderText] = useState("");
+  const [projectText, setProjectText] = useState("");
   // the keep rules as last loaded or saved, to tell whether a save changed them
   const keepBase = useRef<string | null>(null);
   const keepKey = (s: SettingsDto) => JSON.stringify([s.preferredRoots, s.formatOrder, s.uncategorizedFolders, s.preferScanNames]);
@@ -44,6 +45,7 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
         keepBase.current = keepKey(s);
         setForm(s);
         setFolderText(s.uncategorizedFolders.join("\n"));
+        setProjectText(s.projectFolders.join("\n"));
       })
       .catch((e: unknown) => {
         if (!alive) return;
@@ -118,6 +120,7 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
       const next = await api.saveSettings(form);
       setForm(next);
       setFolderText(next.uncategorizedFolders.join("\n"));
+      setProjectText(next.projectFolders.join("\n"));
       setSaved(true);
       onSaved?.();
       const changed = keepBase.current !== keepKey(next);
@@ -219,6 +222,27 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
             {S.settings.scanNeedOne}
           </p>
         )}
+      </fieldset>
+      <fieldset>
+        <legend>{S.settings.projectTitle}</legend>
+        <div className="field">
+          <label>
+            <input type="checkbox" checked={form.skipProjectFolders} onChange={(e) => change({ skipProjectFolders: e.target.checked })} /> {S.settings.skipProjectFolders}
+          </label>
+          <p className="note">{S.settings.skipProjectFoldersNote}</p>
+        </div>
+        <label className="block">
+          {S.settings.projectFolders}
+          <textarea
+            rows={2}
+            value={projectText}
+            onChange={(e) => {
+              setProjectText(e.target.value);
+              change({ projectFolders: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) });
+            }}
+          />
+        </label>
+        <p className="note">{S.settings.projectFoldersNote}</p>
       </fieldset>
       <fieldset>
         <legend>{S.settings.watchTitle}</legend>

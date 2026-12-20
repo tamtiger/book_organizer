@@ -6,7 +6,7 @@ Mở rộng quy tắc chọn bản giữ và giải thích ưu tiên
 
 ## Next task
 
-- `20261220-104429-skip-project-folder-files` — Bỏ qua file nằm trong thư mục dự án khi quét (`planning`)
+- `20261220-105427-optimize-duplicate-groups-display` — Tối ưu hiển thị danh sách nhóm trùng (`planning`)
 
 ## Members (5 tasks)
 
@@ -15,7 +15,7 @@ Mở rộng quy tắc chọn bản giữ và giải thích ưu tiên
 | 1 | `20261220-104113-keep-config-folders-scan` | Cấu hình thư mục chưa phân loại và ưu tiên bản scan | `full` | `completed` |
 | 2 | `20261220-104114-keep-preferred-folder-names` | Ưu tiên thư mục theo tên trong danh sách ưu tiên | `full` | `completed` |
 | 3 | `20261220-104115-group-keep-reason-breakdown` | Hiển thị lý do và điểm ưu tiên từng bản trong nhóm trùng | `full` | `completed` |
-| 4 | `20261220-104429-skip-project-folder-files` | Bỏ qua file nằm trong thư mục dự án khi quét | `full` | `planning` |
+| 4 | `20261220-104429-skip-project-folder-files` | Bỏ qua file nằm trong thư mục dự án khi quét | `full` | `completed` |
 | 5 | `20261220-105427-optimize-duplicate-groups-display` | Tối ưu hiển thị danh sách nhóm trùng | `full` | `planning` |
 
 ## Task Overview & Scope
@@ -40,7 +40,7 @@ Mở rộng quy tắc chọn bản giữ và giải thích ưu tiên
 
 ### 4. `20261220-104429-skip-project-folder-files` — Bỏ qua file nằm trong thư mục dự án khi quét
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Tự nhận diện và bỏ qua các file nằm trong thư mục dự án lập trình (như MyProject, dual-read, MyRealEstateProject) và thư mục build/upload của dự án khi quét, để chúng không vào nhóm trùng hay ảnh hưởng việc chọn bản giữ.
 - **Tiêu chí nghiệm thu:** 3 tiêu chí
 

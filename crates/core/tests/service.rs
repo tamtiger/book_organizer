@@ -353,10 +353,14 @@ fn settings_round_trip_and_invalid_values_are_rejected() {
     s.max_block = 100;
     s.uncategorized_folders = vec![" Other ".into(), "SelfHelp".into()];
     s.prefer_scan_names = false;
+    s.skip_project_folders = false;
+    s.project_folders = vec![" MyProject ".into(), "Dual-Read".into()];
     let saved = e.svc.save_settings(&s).unwrap();
     assert_eq!(saved.format_order, ["pdf", "epub"], "chuẩn hóa chữ thường");
     assert_eq!(saved.uncategorized_folders, ["other", "selfhelp"]);
     assert!(!saved.prefer_scan_names);
+    assert!(!saved.skip_project_folders);
+    assert_eq!(saved.project_folders, ["myproject", "dual-read"]);
     assert_eq!(e.svc.settings().unwrap(), saved);
     for bad in [
         |s: &mut bo_core::settings::Settings| s.name_threshold = 0.2,
@@ -367,6 +371,8 @@ fn settings_round_trip_and_invalid_values_are_rejected() {
         |s: &mut bo_core::settings::Settings| s.preferred_roots = vec!["  ".into()],
         |s: &mut bo_core::settings::Settings| s.uncategorized_folders = vec!["  ".into()],
         |s: &mut bo_core::settings::Settings| s.uncategorized_folders = vec!["a/b".into()],
+        |s: &mut bo_core::settings::Settings| s.project_folders = vec!["  ".into()],
+        |s: &mut bo_core::settings::Settings| s.project_folders = vec!["a/b".into()],
     ] {
         let mut t = saved.clone();
         bad(&mut t);

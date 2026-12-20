@@ -1,0 +1,217 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-104429-skip-project-folder-files",
+  "title": "Bỏ qua file nằm trong thư mục dự án khi quét",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Tự nhận diện và bỏ qua các file nằm trong thư mục dự án lập trình (như MyProject, dual-read, MyRealEstateProject) và thư mục build/upload của dự án khi quét, để chúng không vào nhóm trùng hay ảnh hưởng việc chọn bản giữ.",
+  "nonGoals": [],
+  "epicId": "20261220-104112-keep-rules-config-ui",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Khi quét, toàn bộ file nằm trong thư mục dự án lập trình bị bỏ qua (không đưa vào chỉ mục, nhóm trùng hay gợi ý): nhận diện thư mục dự án qua dấu hiệu như .git, .sln/.csproj, package.json, Cargo.toml, pyproject.toml và bỏ qua các thư mục build/artifact/upload đi kèm (node_modules, target, bin, obj, debug, release, artifacts, dist, build, .vs, uploads...); các ví dụ trong ảnh như MyRealEstateProject/artifacts/bin/.../EmptyFiles/document/empty.pdf và dual-read/be/uploads/...epub không xuất hiện, còn sách ngoài dự án như Other\\Y Học, Sức Khỏe\\... vẫn được quét bình thường.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-scan-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Có cấu hình trong Cài đặt để bật/tắt tự nhận diện thư mục dự án và/hoặc thêm danh sách thư mục dự án cần bỏ qua; lưu/đọc qua API, validate và tương thích settings cũ; thống kê quét báo rõ số thư mục/file đã bỏ qua và không xóa hay sửa file trên đĩa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-scan-1",
+        "ev-check-settings-ui-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Hợp đồng DTO Rust và TypeScript khớp; giao diện Cài đặt giải thích rõ tùy chọn bỏ qua thư mục dự án; test Rust, test giao diện, build và kiểm tra tài liệu đều pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-docs-1",
+        "ev-check-scan-1",
+        "ev-check-settings-ui-1",
+        "ev-check-suite-1",
+        "ev-check-ui-build-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test Rust workspace",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "check-scan",
+      "description": "Test nhận diện thư mục dự án, bỏ qua file và settings liên quan",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test scanner --test scan_hardening --test service"
+    },
+    {
+      "id": "check-settings-ui",
+      "description": "Test giao dien Cai dat va hop dong DTO",
+      "command": "npm run test -- settings contract",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-ui-build",
+      "description": "Build TypeScript va Vite",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-docs",
+      "description": "Kiểm tra tài liệu sau khi mô tả quy tắc bỏ qua thư mục dự án",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "README.md",
+        "docs/**",
+        "tools/check_docs.py"
+      ],
+      "command": "python tools/check_docs.py"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-scan-1",
+      "checkId": "check-scan",
+      "recordedAt": "2026-12-20T11:13:50.396+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test scanner --test scan_hardening --test service — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7b66924909fdfb2a12744d1f47a8e15530d97c8d21f4cf53620fe019bf643830",
+      "durationMs": 8477
+    },
+    {
+      "id": "ev-check-settings-ui-1",
+      "checkId": "check-settings-ui",
+      "recordedAt": "2026-12-20T11:14:03.584+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- settings contract — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "883eb00d7ececacd24be9d480fe04855d4d5426cbaf3a1cf2037b4d408c9b63f",
+      "durationMs": 5118
+    },
+    {
+      "id": "ev-check-ui-build-1",
+      "checkId": "check-ui-build",
+      "recordedAt": "2026-12-20T11:14:10.540+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "76314c62c20583a3c2fe2ac53a609ccf5a8d2ba9739446485712787f1c628035",
+      "durationMs": 1650
+    },
+    {
+      "id": "ev-check-docs-1",
+      "checkId": "check-docs",
+      "recordedAt": "2026-12-20T11:14:13.615+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "cec59e2bb462e5efd50c517d288ac543a3250868ca5815f826f7c8a56b9f5931",
+      "durationMs": 166
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T11:15:21.349+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "3f341a96d0b1a644e5fa3a53abfa49858a839dec83ff4c0c40b33e8131b03843",
+      "durationMs": 58754
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-20T10:44:29.366+07:00",
+  "updatedAt": "2026-12-20T11:15:38.046+07:00",
+  "decisions": [
+    {
+      "id": "d-auto-detect-project",
+      "text": "Tự nhận diện thư mục dự án theo dấu hiệu file dự án (.git, .sln/.csproj, package.json, Cargo.toml, pyproject.toml...) và bỏ qua cả cây con; bổ sung danh sách thư mục/loại trừ thủ công trong Cài đặt",
+      "rationale": "Các ví dụ trong ảnh đều nằm dưới dự án (artifacts/bin/debug, uploads); tự nhận diện giúp không phải thêm từng đường dẫn, cấu hình vẫn cho phép ngoại lệ"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-project-detection",
+      "text": "Thư mục sách có tên giống dự án hoặc chứa file dự án có thể bị bỏ qua nhầm; cần quy tắc ưu tiên và tùy chọn tắt tự nhận diện",
+      "severity": "medium"
+    }
+  ],
+  "completedAt": "2026-12-20T11:15:38.046+07:00"
+}

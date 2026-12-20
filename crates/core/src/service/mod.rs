@@ -139,11 +139,12 @@ impl Service {
         let offline = normalize_roots(&missing).map_err(|_| root_missing_err())?;
         let online = normalize_roots(&reachable).map_err(|_| root_missing_err())?;
         mark_offline(store.conn(), &offline).map_err(sqlite_err)?;
+        let settings = Settings::load(&store).map_err(store_err)?;
         let opts = ScanOptions {
             excludes: excludes.to_vec(),
-            extensions: crate::settings::normalize_extensions(
-                &Settings::load(&store).map_err(store_err)?.scan_extensions,
-            ),
+            extensions: crate::settings::normalize_extensions(&settings.scan_extensions),
+            skip_project_folders: settings.skip_project_folders,
+            project_folders: settings.project_folders.clone(),
         };
         let mut last = Progress::default();
         let s = scan_roots(&mut store, &online, &opts, ctl, &mut |p| {
@@ -170,6 +171,7 @@ impl Service {
             metadata_read: 0,
             scan_pdfs: 0,
             offline_roots: offline.iter().map(|p| p.to_string_lossy().into_owned()).collect(),
+            skipped_project_dirs: s.skipped_project_dirs,
         };
         if s.status == RunStatus::Cancelled {
             progress(&ProgressDto {
@@ -323,6 +325,7 @@ impl Service {
             .iter()
             .map(|f| f.trim().to_lowercase())
             .collect();
+        clean.project_folders = clean.project_folders.iter().map(|f| f.trim().to_lowercase()).collect();
         clean.validate().map_err(|m| ErrorDto::new("bad_settings", &m))?;
         clean.format_order = clean.format_order.iter().map(|e| e.to_lowercase()).collect();
         clean.save(&self.store()?).map_err(store_err)?;

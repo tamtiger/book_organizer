@@ -431,3 +431,54 @@ fn unreadable_directory_protects_only_its_own_rows_and_a_clean_scan_purges_the_r
     assert_eq!(s.errors, 0);
     assert_eq!(count_files(&store), 1);
 }
+
+#[test]
+fn project_folders_are_skipped_when_enabled() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    fs::create_dir_all(r.join("Other").join("Y Học")).unwrap();
+    fs::write(r.join("Other").join("Y Học").join("Sach.epub"), b"book").unwrap();
+    fs::create_dir_all(r.join("MyRealEstateProject").join("artifacts").join("bin")).unwrap();
+    fs::write(r.join("MyRealEstateProject").join("App.sln"), b"solution").unwrap();
+    fs::write(
+        r.join("MyRealEstateProject")
+            .join("artifacts")
+            .join("bin")
+            .join("empty.pdf"),
+        b"x",
+    )
+    .unwrap();
+    fs::create_dir_all(r.join("dual-read").join("be").join("uploads")).unwrap();
+    fs::write(r.join("dual-read").join("package.json"), b"{}").unwrap();
+    fs::write(r.join("dual-read").join("be").join("uploads").join("draft.epub"), b"y").unwrap();
+    fs::create_dir_all(r.join("MyProject").join("sub")).unwrap();
+    fs::write(r.join("MyProject").join("sub").join("noise.pdf"), b"z").unwrap();
+    let mut store = Store::open_in_memory().unwrap();
+    let opts = ScanOptions {
+        skip_project_folders: true,
+        project_folders: vec!["myproject".into()],
+        ..Default::default()
+    };
+    let s = scan(&mut store, &[r.to_path_buf()], &opts, &ScanControl::new(), &mut |_| {}).unwrap();
+    assert_eq!(s.skipped_project_dirs, 3, "MyRealEstateProject, dual-read, MyProject");
+    let rows = rows(&store);
+    assert_eq!(rows.len(), 1, "{:?}", rows.iter().map(|x| &x.path).collect::<Vec<_>>());
+    assert!(rows[0].path.ends_with("Sach.epub"));
+}
+
+#[test]
+fn project_folders_are_read_when_detection_is_disabled() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = dir.path();
+    fs::create_dir_all(r.join("dual-read").join("be").join("uploads")).unwrap();
+    fs::write(r.join("dual-read").join("package.json"), b"{}").unwrap();
+    fs::write(r.join("dual-read").join("be").join("uploads").join("draft.epub"), b"y").unwrap();
+    let mut store = Store::open_in_memory().unwrap();
+    let opts = ScanOptions {
+        skip_project_folders: false,
+        ..Default::default()
+    };
+    let s = scan(&mut store, &[r.to_path_buf()], &opts, &ScanControl::new(), &mut |_| {}).unwrap();
+    assert_eq!(s.skipped_project_dirs, 0);
+    assert!(rows(&store).iter().any(|x| x.path.ends_with("draft.epub")));
+}

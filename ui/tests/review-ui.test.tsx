@@ -7,7 +7,7 @@ import type { Api, ScanHandlers } from "../src/api";
 import type { ApplyResultDto, GroupDto, MovePlanDto, PlanDto, SuggestionDto } from "../src/types";
 import { makeApi, SIMILAR } from "./fakes";
 
-const DONE_SCAN = { status: "completed" as const, filesSeen: 1, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0, metadataRead: 0, scanPdfs: 0, offlineRoots: [] };
+const DONE_SCAN = { status: "completed" as const, filesSeen: 1, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0, metadataRead: 0, scanPdfs: 0, offlineRoots: [], skippedProjectDirs: 0 };
 const result = (over: Partial<ApplyResultDto> = {}): ApplyResultDto => ({ batchId: 5, done: 1, skipped: 0, failed: 0, blocked: 0, cancelled: false, ...over });
 
 function deferred<T>() {
@@ -160,7 +160,7 @@ describe("R5: dữ liệu cũ không làm mất trạng thái màn đang chạy"
     const api = makeApi({
       topics: async () => TOPICS,
       suggestions: async () => page(),
-      settings: async () => ({ preferredRoots: [], formatOrder: ["epub"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "E:\\Kho", watchMinutes: 0, scanExtensions: ["pdf"], uncategorizedFolders: [], preferScanNames: true }),
+      settings: async () => ({ preferredRoots: [], formatOrder: ["epub"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "E:\\Kho", watchMinutes: 0, scanExtensions: ["pdf"], uncategorizedFolders: [], preferScanNames: true, skipProjectFolders: true, projectFolders: [] }),
       previewMove: async () => MOVE,
       applyMove: () => gate.promise,
     });
@@ -296,7 +296,7 @@ describe("R7: không có gì để hoàn tác", () => {
     const api = makeApi({
       topics: async () => TOPICS,
       suggestions: async () => page(),
-      settings: async () => ({ preferredRoots: [], formatOrder: ["epub"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "E:\\Kho", watchMinutes: 0, scanExtensions: ["pdf"], uncategorizedFolders: [], preferScanNames: true }),
+      settings: async () => ({ preferredRoots: [], formatOrder: ["epub"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "E:\\Kho", watchMinutes: 0, scanExtensions: ["pdf"], uncategorizedFolders: [], preferScanNames: true, skipProjectFolders: true, projectFolders: [] }),
       previewMove: async () => MOVE,
       applyMove: async () => result({ done, failed: done === 0 ? 1 : 0 }),
     });

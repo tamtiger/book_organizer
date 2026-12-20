@@ -14,6 +14,8 @@ export const DEFAULT_SETTINGS: SettingsDto = {
   scanExtensions: ["pdf", "epub", "mobi", "azw3", "djvu", "chm"],
   uncategorizedFolders: ["other", "downloads", "inbox", "chưa phân loại", "tải về"],
   preferScanNames: true,
+  skipProjectFolders: true,
+  projectFolders: [],
 };
 
 export const member = (id: number, name: string, ext: string, size: number): MemberDto => ({

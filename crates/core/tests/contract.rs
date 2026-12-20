@@ -131,8 +131,9 @@ fn progress_scan_result_and_history_dtos() {
             metadata_read: 5,
             scan_pdfs: 6,
             offline_roots: vec!["E:\\Sach".into()],
+            skipped_project_dirs: 7,
         }),
-        json!({"status": "completed", "filesSeen": 10, "errors": 0, "reparse": 1, "cloudOnly": 2, "headTailHashed": 3, "fullHashed": 4, "metadataRead": 5, "scanPdfs": 6, "offlineRoots": ["E:\\Sach"]})
+        json!({"status": "completed", "filesSeen": 10, "errors": 0, "reparse": 1, "cloudOnly": 2, "headTailHashed": 3, "fullHashed": 4, "metadataRead": 5, "scanPdfs": 6, "offlineRoots": ["E:\\Sach"], "skippedProjectDirs": 7})
     );
     let h = HistoryDto {
         batches: vec![BatchDto {
@@ -214,7 +215,9 @@ fn similar_and_settings_dtos_have_stable_fields() {
                 "unsorted", "unclassified", "inbox", "download", "downloads", "tai ve", "tải về",
                 "new", "moi", "mới", "mix", "tong hop", "tổng hợp", "temp", "tmp", "incoming"
             ],
-            "preferScanNames": true
+            "preferScanNames": true,
+            "skipProjectFolders": true,
+            "projectFolders": []
         })
     );
 }

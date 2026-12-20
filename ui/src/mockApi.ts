@@ -60,6 +60,7 @@ function checkSettings(s: SettingsDto): string | null {
   if (s.watchMinutes !== 0 && !(Number.isInteger(s.watchMinutes) && s.watchMinutes >= 5 && s.watchMinutes <= 1440)) return "Chu kỳ theo dõi phải là 0 (tắt) hoặc từ 5 đến 1440 phút.";
   if (s.scanExtensions.length === 0 || s.scanExtensions.length > 30 || s.scanExtensions.some((e) => !/^[A-Za-z0-9]{1,8}$/.test(e))) return "Danh sách định dạng cần quét không được để trống, tối đa 30 mục, mỗi mục chỉ gồm chữ và số (tối đa 8 ký tự).";
   if (s.uncategorizedFolders.length > 100 || s.uncategorizedFolders.some((f) => { const t = f.trim(); return !t || [...t].length > 80 || /[\\/]/.test(t); })) return "Danh sách thư mục chưa phân loại tối đa 100 mục, mỗi mục là tên thư mục (1-80 ký tự, không chứa \\ hoặc /).";
+  if (s.projectFolders.length > 100 || s.projectFolders.some((f) => { const t = f.trim(); return !t || [...t].length > 80 || /[\\/]/.test(t); })) return "Danh sách thư mục dự án tối đa 100 mục, mỗi mục là tên thư mục (1-80 ký tự, không chứa \\ hoặc /).";
   if (s.destRoot.trim() !== "" && !ABSOLUTE.test(s.destRoot.trim())) return "Thư mục đích phải là đường dẫn đầy đủ (ví dụ D:\\Sách).";
   return null;
 }
@@ -133,7 +134,7 @@ export function createMockApi(): Api {
   const groups = sampleGroups();
   let similar = sampleSimilar();
   const ghostRoots: RootDto[] = [];
-  let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0, scanExtensions: ["pdf", "epub", "mobi", "azw3", "djvu", "chm"], uncategorizedFolders: ["other", "others", "khac", "chưa phân loại", "unsorted", "inbox", "download", "downloads", "tải về", "new", "temp", "tmp"], preferScanNames: true };
+  let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0, scanExtensions: ["pdf", "epub", "mobi", "azw3", "djvu", "chm"], uncategorizedFolders: ["other", "others", "khac", "chưa phân loại", "unsorted", "inbox", "download", "downloads", "tải về", "new", "temp", "tmp"], preferScanNames: true, skipProjectFolders: true, projectFolders: [] };
   const batches: BatchDto[] = [];
   /** What each batch moved, so undo can put it back (delete batches have nothing to restore). */
   const moved = new Map<number, { id: number; from: string; to: string }[]>();
@@ -307,7 +308,7 @@ export function createMockApi(): Api {
         if (seen >= 1500) {
           window.clearInterval(timer);
           timer = undefined;
-          emit((h) => h.onFinished({ status: "completed", filesSeen: seen, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 12, fullHashed: 5, metadataRead: 0, scanPdfs: 0, offlineRoots: [] }));
+          emit((h) => h.onFinished({ status: "completed", filesSeen: seen, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 12, fullHashed: 5, metadataRead: 0, scanPdfs: 0, offlineRoots: [], skippedProjectDirs: 2 }));
         }
       }, 300);
     },
@@ -315,7 +316,7 @@ export function createMockApi(): Api {
       if (timer === undefined) return false;
       window.clearInterval(timer);
       timer = undefined;
-      emit((h) => h.onFinished({ status: "cancelled", filesSeen: 0, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0, metadataRead: 0, scanPdfs: 0, offlineRoots: [] }));
+      emit((h) => h.onFinished({ status: "cancelled", filesSeen: 0, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 0, fullHashed: 0, metadataRead: 0, scanPdfs: 0, offlineRoots: [], skippedProjectDirs: 0 }));
       return true;
     },
     async batchCancel() {
@@ -405,7 +406,7 @@ export function createMockApi(): Api {
     async saveSettings(s) {
       const bad = checkSettings(s);
       if (bad) return fail("bad_settings", bad);
-      settings = { ...s, scanExtensions: [...new Set(s.scanExtensions.map((e) => e.trim().replace(/^\./, "").toLowerCase()))], uncategorizedFolders: s.uncategorizedFolders.map((f) => f.trim().toLowerCase()) };
+      settings = { ...s, scanExtensions: [...new Set(s.scanExtensions.map((e) => e.trim().replace(/^\./, "").toLowerCase()))], uncategorizedFolders: s.uncategorizedFolders.map((f) => f.trim().toLowerCase()), projectFolders: s.projectFolders.map((f) => f.trim().toLowerCase()) };
       return settings;
     },
     async reveal() {},

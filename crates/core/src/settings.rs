@@ -14,6 +14,10 @@ fn default_prefer_scan_names() -> bool {
     true
 }
 
+fn default_skip_project_folders() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -38,6 +42,12 @@ pub struct Settings {
     /// Prefer file names carrying a scan marker when choosing which copy to keep.
     #[serde(default = "default_prefer_scan_names")]
     pub prefer_scan_names: bool,
+    /// Automatically skip directories that look like programming projects while scanning.
+    #[serde(default = "default_skip_project_folders")]
+    pub skip_project_folders: bool,
+    /// Extra folder names always treated as project folders while scanning.
+    #[serde(default)]
+    pub project_folders: Vec<String>,
 }
 
 /// Formats indexed by default (books only; `txt` and `docx` are opt-in).
@@ -71,6 +81,8 @@ impl Default for Settings {
             scan_extensions: DEFAULT_SCAN_EXTENSIONS.iter().map(|e| e.to_string()).collect(),
             uncategorized_folders: r.uncategorized_folders,
             prefer_scan_names: r.prefer_scan_names,
+            skip_project_folders: true,
+            project_folders: Vec::new(),
         }
     }
 }
@@ -167,6 +179,17 @@ impl Settings {
         {
             return Err("Danh sách thư mục chưa phân loại tối đa 100 mục, mỗi mục là tên thư mục (1-80 ký tự, không chứa \\ hoặc /).".into());
         }
+        if self.project_folders.len() > 100
+            || self.project_folders.iter().any(|f| {
+                let t = f.trim();
+                t.is_empty() || t.chars().count() > 80 || t.contains(['\\', '/'])
+            })
+        {
+            return Err(
+                "Danh sách thư mục dự án tối đa 100 mục, mỗi mục là tên thư mục (1-80 ký tự, không chứa \\ hoặc /)."
+                    .into(),
+            );
+        }
         Ok(())
     }
 
@@ -206,5 +229,7 @@ mod tests {
         let s: Settings = serde_json::from_str(old).unwrap();
         assert_eq!(s.uncategorized_folders, Settings::default().uncategorized_folders);
         assert!(s.prefer_scan_names);
+        assert!(s.skip_project_folders);
+        assert!(s.project_folders.is_empty());
     }
 }

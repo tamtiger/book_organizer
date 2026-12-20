@@ -32,6 +32,12 @@ export function ScanSummary({ api, result, onError, onViewGroups }: { api: Api; 
           <dd>{nf(result.cloudOnly)}</dd>
           <dt>{S.scan.summaryReparse}</dt>
           <dd>{nf(result.reparse)}</dd>
+          {result.skippedProjectDirs > 0 && (
+            <>
+              <dt>{S.scan.skippedProjects}</dt>
+              <dd>{nf(result.skippedProjectDirs)}</dd>
+            </>
+          )}
         </dl>
         {result.offlineRoots.length > 0 && <p className="warn">{S.scan.offline(result.offlineRoots.join(", "))}</p>}
       </div>

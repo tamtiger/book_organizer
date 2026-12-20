@@ -26,7 +26,7 @@ describe("Cài đặt", () => {
 
   it("removes a folder and reorders formats", async () => {
     const api = makeApi({
-      settings: async () => ({ preferredRoots: ["D:\\A", "D:\\B"], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0, scanExtensions: ["pdf"], uncategorizedFolders: [], preferScanNames: true }),
+      settings: async () => ({ preferredRoots: ["D:\\A", "D:\\B"], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0, scanExtensions: ["pdf"], uncategorizedFolders: [], preferScanNames: true, skipProjectFolders: true, projectFolders: [] }),
     });
     const { user } = await openSettings(api).catch(async () => {
       // this fake has folders, so the empty-text wait above is skipped
@@ -70,6 +70,20 @@ describe("Cài đặt", () => {
     const saved = api.calls.saveSettings![0]![0] as { uncategorizedFolders: string[]; preferScanNames: boolean };
     expect(saved.uncategorizedFolders).toEqual(["Selfhelp", "Downloads"]);
     expect(saved.preferScanNames).toBe(false);
+  });
+
+  it("saves project-folder skip toggle and folder names", async () => {
+    const { user, api } = await openSettings();
+    const skip = screen.getByRole("checkbox", { name: /Tự động bỏ qua thư mục dự án/ });
+    expect(skip).toBeChecked();
+    await user.click(skip);
+    const fields = screen.getByLabelText(/Tên thư mục dự án bổ sung/);
+    fireEvent.change(fields, { target: { value: "MyProject\nDual-Read" } });
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(api.calls.saveSettings).toHaveLength(1));
+    const saved = api.calls.saveSettings![0]![0] as { projectFolders: string[]; skipProjectFolders: boolean };
+    expect(saved.projectFolders).toEqual(["MyProject", "Dual-Read"]);
+    expect(saved.skipProjectFolders).toBe(false);
   });
 
   it("shows the server message for bad settings and keeps the user's input", async () => {

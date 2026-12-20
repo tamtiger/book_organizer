@@ -27,6 +27,8 @@ export interface ScanResultDto {
   scanPdfs: number;
   /** Requested folders that could not be reached and were skipped. */
   offlineRoots: string[];
+  /** Project folders automatically skipped during the scan walk. */
+  skippedProjectDirs: number;
 }
 
 /** A file the scan could not open. */
@@ -163,6 +165,10 @@ export interface SettingsDto {
   uncategorizedFolders: string[];
   /** Prefer file names carrying a scan marker when choosing which copy to keep. */
   preferScanNames: boolean;
+  /** Automatically skip directories that look like programming projects while scanning. */
+  skipProjectFolders: boolean;
+  /** Extra folder names always skipped as project folders. */
+  projectFolders: string[];
 }
 
 export interface TopicDto {
