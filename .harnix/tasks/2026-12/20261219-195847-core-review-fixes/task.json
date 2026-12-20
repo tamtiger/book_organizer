@@ -1,0 +1,460 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261219-195847-core-review-fixes",
+  "title": "Sửa lõi: giữ dữ liệu khi lọc đuôi, gộp gốc, so khớp Unicode, gốc offline",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Sửa lõi: giữ dữ liệu khi lọc đuôi, gộp gốc, so khớp Unicode, gốc offline",
+  "nonGoals": [],
+  "epicId": "20261219-195846-review-explore-fixes",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "R1: quét lại với bộ lọc đuôi hẹp hơn KHÔNG xóa dòng `files` có `assignments`, `book_meta` hoặc ghi chú: dòng đó được giữ và đánh `status = 'filtered'`, loại khỏi nhóm trùng, nghi trùng, kế hoạch, xem trước, thống kê thu hồi và `scan_errors`. Bật lại đuôi rồi quét lại đưa dòng về `ok` với chủ đề, ghi chú còn nguyên. Dòng ngoài bộ lọc không có dữ liệu người dùng vẫn bị dọn như cũ; DB cũ đã quét mọi đuôi (txt, docx có chủ đề) nâng cấp không mất dữ liệu. File trên đĩa không bị đụng tới.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "R2: `absorb_old_roots` không xóa dòng của gốc cũ khi một thư mục con của nó đọc lỗi trong lần quét gốc cha: dòng không ghép được hoặc nằm dưới thư mục `protected` được giữ nguyên cùng `assignments`/`book_meta`; chỉ dòng đã ghép được mới chuyển dữ liệu rồi xóa. Có test tái hiện: gốc cũ có chủ đề, quét gốc cha với thư mục con đọc lỗi.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "R3: đường dẫn gốc so khớp bằng MỘT quy tắc gập hoa thường Unicode duy nhất ở `upsert_root`, `mark_offline` và ghép trong `absorb_old_roots` (không còn `COLLATE NOCASE` chỉ ASCII lệch với `to_lowercase`): gõ lại `d:\\đại học` cho gốc đã lưu `D:\\Đại học` không tạo dòng gốc thứ hai, không mất `assignments`, `mark_offline` tìm đúng dòng. Có test với tiếng Việt có chữ Đ.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "R6: `watch_tick` truyền cả gốc offline cho dịch vụ để `roots.online` được cập nhật ở lần quét của watcher; có `Service::forget_root(root_id)` và lệnh Tauri `forget_root` chỉ xóa dòng DB của gốc đang offline (từ chối gốc online bằng mã lỗi, không đụng file trên đĩa); sau khi quên, nhóm trùng không còn bản ma của gốc đó; `types.ts`, `api.ts`, `mockApi.ts` đồng bộ và test hợp đồng xanh.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1",
+        "ev-check-4-1",
+        "ev-check-5-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "R8: `dest_system_dir` áp dụng cho cả `preview_move_to`/`apply_move_to` (đích chính xác); nhận diện tên ngắn 8.3, đuôi dấu chấm và chia sẻ quản trị (`\\\\localhost\\c$\\Windows`); test không phụ thuộc môi trường máy (tiêm danh sách thư mục hệ thống hoặc đặt biến môi trường trong test, dùng thư mục tạm riêng).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "R9: hoàn tác lô `interrupted`/`cancelled` cho trạng thái cuối nhất quán: lô di chuyển và lô xóa không còn op `done` thành `nothing_done` (không còn `interrupted` hay `undone` sai nghĩa); không mất khả năng hoàn tác lần hai khi còn op `done`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "R10: việc băm bản giữ trong `has_surviving_copy` kiểm `ctl` nên Hủy có hiệu lực giữa chừng (dừng, không xóa gì thêm); kiểm bản bị xóa vẫn bằng size và mtime là rủi ro đã biết, ghi trong quyết định.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-8",
+      "text": "R11: `Service::scan_errors` chỉ trả lỗi của gốc còn quét và của lần quét cuối cùng; số lỗi trong `ScanResultDto` khớp danh sách (lỗi băm được liệt kê hoặc đếm riêng rõ ràng) nên không còn \"N lỗi\" mà danh sách rỗng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-9",
+      "text": "R12 (lõi): test `scanning_many_same_size_files_is_not_quadratic` không còn phụ thuộc so sánh thời gian đồng hồ (kiểm số thao tác hoặc ngưỡng rất rộng trên quy mô nhỏ hơn); `bo-cli` quét dùng cùng bộ lọc đuôi mặc định như GUI hoặc có cờ rõ ràng để tắt.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1"
+      ]
+    },
+    {
+      "id": "ac-10",
+      "text": "R13: `twin()` (`mover/plan.rs`) hoạt động cho đích ở gốc ổ đĩa (`D:\\`): khóa dựng đúng, phát hiện bản sinh đôi NFC; có test.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-11",
+      "text": "Không hồi quy: test Rust toàn workspace, clippy, rustfmt, kiểm tra tài liệu và test hợp đồng giao diện đều sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-10-1",
+        "ev-check-6-1",
+        "ev-check-7-1",
+        "ev-check-8-1",
+        "ev-check-9-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Test sửa lõi: giữ dữ liệu khi lọc, gộp gốc, hoa thường Unicode, gốc offline, forget_root, lỗi quét, twin (ac-1,2,3,4,10,11)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-10",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-8"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test review_fixes"
+    },
+    {
+      "id": "check-2",
+      "description": "Test áp dụng: thư mục hệ thống, trạng thái lô, hủy khi băm (ac-5,6,7)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5",
+        "ac-6",
+        "ac-7"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test review_apply_fixes"
+    },
+    {
+      "id": "check-3",
+      "description": "Test scan_hardening cập nhật không phụ thuộc đồng hồ và bo-cli (ac-9)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-9"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test scan_hardening"
+    },
+    {
+      "id": "check-4",
+      "description": "Lệnh Tauri forget_root và watcher (ac-4)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test -p bo_app"
+    },
+    {
+      "id": "check-5",
+      "description": "Hợp đồng giao diện và Rust khớp nhau (ac-4)",
+      "command": "npm run test -- contract",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-6",
+      "description": "Toàn bộ test giao diện (ac-11)",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-11"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-7",
+      "description": "clippy không cảnh báo (ac-11)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-11"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo clippy --workspace --all-targets -- -D warnings"
+    },
+    {
+      "id": "check-8",
+      "description": "rustfmt (ac-11)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-11"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "rustfmt.toml",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo fmt --all --check"
+    },
+    {
+      "id": "check-9",
+      "description": "Tài liệu khớp code (ac-11)",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-11"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "python tools/check_docs.py"
+    },
+    {
+      "id": "check-10",
+      "description": "Toàn bộ test workspace (ac-11)",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-11"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/Cargo.toml",
+        "src-tauri/src/**",
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tests/**"
+      ],
+      "command": "cargo test"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-19T20:14:02.994+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test review_fixes — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c93ca52660f5d6b98f329f21e50996bb202bf4f2c43e9e00beb4c82a4251cd67",
+      "durationMs": 4936
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-19T20:14:09.790+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test review_apply_fixes — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "18d4a7ae6cbc274f3196eaaad259128e0d243a2b4c835ddabf06828059755c76",
+      "durationMs": 1982
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-19T20:14:18.354+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test scan_hardening — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "710562275293aa3094391fa958f0edeb3152ecf551fc130548c5b3ea5bd90304",
+      "durationMs": 4039
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-19T20:14:31.228+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_app — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a291ae370255370014efaf6c2bf43fa4b7f5b684089a4bad970e0d9299948271",
+      "durationMs": 8216
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-19T20:14:37.694+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- contract — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c631768111417f2e717a250d911dcc3eb7896b5eeb51e4b396884d0a03c66ab4",
+      "durationMs": 2532
+    },
+    {
+      "id": "ev-check-6-1",
+      "checkId": "check-6",
+      "recordedAt": "2026-12-19T20:14:55.836+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "5ae1188118e1b7b398498e686ea2c7b01556e44277189ff3f2de55d5713078ca",
+      "durationMs": 14625
+    },
+    {
+      "id": "ev-check-7-1",
+      "checkId": "check-7",
+      "recordedAt": "2026-12-19T20:15:01.100+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a59ad49260f33685e7921a5eaec102d2f8e5763c48a47bc266da3858b58c6e8c",
+      "durationMs": 1101
+    },
+    {
+      "id": "ev-check-8-1",
+      "checkId": "check-8",
+      "recordedAt": "2026-12-19T20:15:04.768+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0ef0dd334e222b8b1ace57252b0186da0c27d70f3ec26aa4d853ebbe701e5665",
+      "durationMs": 490
+    },
+    {
+      "id": "ev-check-9-1",
+      "checkId": "check-9",
+      "recordedAt": "2026-12-19T20:15:08.705+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "f5b01439e1ccf2e40a16571257b21666f8277e65731dd08d4c3b4aa815046ddd",
+      "durationMs": 166
+    },
+    {
+      "id": "ev-check-10-1",
+      "checkId": "check-10",
+      "recordedAt": "2026-12-19T20:15:29.269+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "97a3649858638cc29baa1dfc5af6902b758de6e3fc6eef59b7cf586c59eb76ad",
+      "durationMs": 16122
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-19T19:58:47.041+07:00",
+  "updatedAt": "2026-12-19T20:15:57.107+07:00",
+  "decisions": [
+    {
+      "id": "d-filtered",
+      "text": "Dòng ngoài bộ lọc nhưng có dữ liệu người dùng được giữ với status='filtered' thay vì xóa; mọi truy vấn nhóm, nghi trùng, kế hoạch, thống kê loại filtered",
+      "rationale": "Không mất chủ đề và ghi chú khi người dùng đổi bộ lọc; bật lại khôi phục được; dòng không có dữ liệu vẫn được dọn"
+    },
+    {
+      "id": "d-victim-check",
+      "text": "Bản bị xóa vẫn kiểm bằng size và mtime, không băm lại",
+      "rationale": "Băm lại mọi bản trùng nhân đôi chi phí I/O của lần quét; bản giữ đã được băm; xóa vào Thùng rác khôi phục được. Rủi ro đã biết"
+    },
+    {
+      "id": "d-forget-root",
+      "text": "forget_root chỉ cho gốc đang offline và chỉ xóa dòng DB",
+      "rationale": "Lối thoát cho gốc người dùng cố ý xóa mà không mở đường xóa dữ liệu của gốc đang dùng"
+    },
+    {
+      "id": "d-shell-plumbing",
+      "text": "Member này thêm lệnh Tauri và kiểu giao diện đủ để hợp đồng khớp; nút bấm ở member ui-review-fixes",
+      "rationale": "Test hợp đồng buộc Rust, types.ts, api.ts, mockApi.ts đổi cùng nhau"
+    }
+  ],
+  "completedAt": "2026-12-19T20:15:57.107+07:00"
+}

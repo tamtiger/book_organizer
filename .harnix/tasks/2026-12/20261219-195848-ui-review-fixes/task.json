@@ -1,0 +1,241 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261219-195848-ui-review-fixes",
+  "title": "Sửa giao diện: khóa sau apply lỗi, giữ trạng thái màn, nút Hoàn tác, test ổn định",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Sửa giao diện: khóa sau apply lỗi, giữ trạng thái màn, nút Hoàn tác, test ổn định",
+  "nonGoals": [],
+  "epicId": "20261219-195846-review-explore-fixes",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "R4: khi `apply` bị từ chối trước khi chạy (mã lỗi `scan_running`, `busy` hoặc `bad_*`), giao diện KHÔNG khóa danh sách, KHÔNG đặt `needsRescan` và giữ nguyên các dấu chọn thủ công; chỉ khóa và buộc quét lại khi lỗi có thể đã làm đổi file. Test dùng `makeApi` trả `scan_running` ở `apply` rồi khẳng định ô tích vẫn bấm được và lựa chọn còn nguyên.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "R5: `dataVersion`/`planVersion` không còn remount màn đang chạy hoặc đang có kết quả: màn ẩn được đánh dấu cần tải lại và chỉ tải khi mở; không tăng `planVersion` khi màn Kế hoạch đang có `result`; màn chưa mở hoặc đang ẩn không gọi `similar_groups`. Test: lưu Cài đặt giữa lúc đang áp dụng ở Phân loại hoặc Đổi tên không làm mất kết quả, nút Hoàn tác và nút Hủy; watcher quét xong khi màn Kế hoạch có kết quả không xóa bảng kết quả.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "R7: nút Hoàn tác trong kết quả áp dụng (PlanScreen, MovePanel và màn tương tự như Đổi tên) bị ẩn khi `done = 0` (lô `nothing_done`); vẫn hiện khi có file xong.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-1-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "R6 (giao diện): Cài đặt liệt kê thư mục gốc (`listRoots`) kèm trạng thái offline; gốc offline có nút \"Quên thư mục này\" mở Modal xác nhận (nói rõ chỉ xóa dữ liệu trong ứng dụng, không xóa file trên đĩa), xác nhận thì gọi `forgetRoot` rồi tải lại danh sách và nhóm trùng; gốc online không có nút; lỗi `root_online` hiện cạnh điều khiển. Chuỗi nằm trong `strings.ts`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-2-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "R12 (giao diện): test `unsubscribes the system listener on unmount` dùng `waitFor` nên không còn phụ thuộc thời điểm `useEffect`; chạy lặp 5 lần liên tiếp đều xanh.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-3-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Không hồi quy: toàn bộ test giao diện, build Vite và test hợp đồng đều xanh.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-4-1",
+        "ev-check-5-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-1",
+      "description": "Test luồng: apply bị từ chối, giữ trạng thái màn, nút Hoàn tác (ac-1,2,3)",
+      "command": "npm run test -- review-ui",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-2",
+      "description": "Test Cài đặt: danh sách gốc và Quên thư mục (ac-4)",
+      "command": "npm run test -- roots",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-3",
+      "description": "Test theme ổn định (ac-5)",
+      "command": "npm run test -- theme",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-4",
+      "description": "Build Vite và kiểm kiểu (ac-6)",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-5",
+      "description": "Toàn bộ test giao diện (ac-6)",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-1-1",
+      "checkId": "check-1",
+      "recordedAt": "2026-12-19T20:21:41.131+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- review-ui — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7bca29bbd0202f959b808040669128dc2970ab01e880b1d8b5edf1a5a49f723e",
+      "durationMs": 7017
+    },
+    {
+      "id": "ev-check-2-1",
+      "checkId": "check-2",
+      "recordedAt": "2026-12-19T20:21:48.349+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- roots — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "60a9b6844ef3bbe4c6ed08a7f08ec3736ac71cfcb2d3a9397805c87f2a21c7e2",
+      "durationMs": 3301
+    },
+    {
+      "id": "ev-check-3-1",
+      "checkId": "check-3",
+      "recordedAt": "2026-12-19T20:21:54.932+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- theme — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "ce95720a68570de4ff07087a005dc9d52b053d90705e03e018b48c9b1b15064e",
+      "durationMs": 2972
+    },
+    {
+      "id": "ev-check-4-1",
+      "checkId": "check-4",
+      "recordedAt": "2026-12-19T20:21:59.550+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "2c561caba3f91c8115163513ec4473d2c35ee34a9f921cd51f2a5f196ee85c61",
+      "durationMs": 1204
+    },
+    {
+      "id": "ev-check-5-1",
+      "checkId": "check-5",
+      "recordedAt": "2026-12-19T20:22:18.086+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d8d6aa75ba0f9f6c2f63903d71c421dda3171d94f91afc46cdde0da4dfb5f88c",
+      "durationMs": 15112
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-19T19:58:48.041+07:00",
+  "updatedAt": "2026-12-19T20:22:31.153+07:00",
+  "decisions": [
+    {
+      "id": "d-dirty-screens",
+      "text": "Màn ẩn không remount bằng key; dùng cờ 'cần tải lại' tải khi màn được mở",
+      "rationale": "Remount bằng key làm mất kết quả đang chạy; tải khi mở tránh gọi similar_groups cho màn không ai nhìn"
+    },
+    {
+      "id": "d-apply-failure-class",
+      "text": "Lỗi apply chia hai nhóm: bị từ chối trước khi chạy (scan_running, busy, bad_*) không khóa; còn lại khóa và buộc quét lại",
+      "rationale": "An toàn: lỗi không rõ vẫn khóa để tránh dùng danh sách cũ"
+    }
+  ],
+  "completedAt": "2026-12-19T20:22:31.153+07:00"
+}

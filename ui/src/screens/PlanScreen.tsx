@@ -7,6 +7,7 @@ import { S } from "../strings";
 import type { ApplyResultDto, PlanDto, UndoResultDto } from "../types";
 import { CancelBatch } from "./CancelBatch";
 import { useFocusWhen } from "../useFocus";
+import { rejectedBeforeRunning } from "../useStale";
 
 interface Props {
   api: Api;
@@ -20,9 +21,11 @@ interface Props {
   /** False while another screen is shown: no new preview is requested, the rest of the state stays. */
   active: boolean;
   onGoHistory: () => void;
+  /** Bumped when a scan or an undo elsewhere made the plan obsolete; ignored while a result is shown. */
+  version: number;
 }
 
-export function PlanScreen({ api, selection, onError, onApplied, onApplyFailed, onUndone, active, onGoHistory }: Props) {
+export function PlanScreen({ api, selection, onError, onApplied, onApplyFailed, onUndone, active, onGoHistory, version }: Props) {
   const [plan, setPlan] = useState<PlanDto | null>(null);
   const [stale, setStale] = useState(true);
   const [confirming, setConfirming] = useState(false);
@@ -38,6 +41,18 @@ export function PlanScreen({ api, selection, onError, onApplied, onApplyFailed, 
   const [replan, setReplan] = useState(0);
   const cb = useRef({ onError, onApplied, onApplyFailed, onUndone });
   cb.current = { onError, onApplied, onApplyFailed, onUndone };
+
+  // a newer version starts the plan over, but never while the result (and its Undo) is on screen or an apply runs
+  const seenVersion = useRef(version);
+  useEffect(() => {
+    if (seenVersion.current === version || result || applying) return;
+    seenVersion.current = version;
+    frozen.current = null;
+    setConfirming(false);
+    setPlan(null);
+    setStale(true);
+    setReplan((n) => n + 1);
+  }, [version, result, applying]);
 
   const dtos = toDtos(frozen.current ?? selection);
   const key = JSON.stringify(dtos);
@@ -80,12 +95,24 @@ export function PlanScreen({ api, selection, onError, onApplied, onApplyFailed, 
       cb.current.onApplied();
     } catch (e) {
       frozen.current = null;
-      cb.current.onApplyFailed(); // files may already have moved: lock the list, keep the marks
+      // a request refused before it ran changed nothing: no lock, the marks stay usable
+      if (!rejectedBeforeRunning(e)) cb.current.onApplyFailed(); // files may already have moved: lock the list, keep the marks
       setReplan((n) => n + 1); // the plan is re-checked against the disk
       cb.current.onError(e);
     } finally {
       setApplying(false);
     }
+  };
+
+  // leave the result (a scan or an undo may have made it old) and plan again from the current marks
+  const newPlan = () => {
+    frozen.current = null;
+    setResult(null);
+    setUndone(null);
+    setConfirming(false);
+    setPlan(null);
+    setStale(true);
+    setReplan((n) => n + 1);
   };
 
   const undo = async () => {
@@ -115,10 +142,17 @@ export function PlanScreen({ api, selection, onError, onApplied, onApplyFailed, 
         {undoing && <CancelBatch api={api} onError={onError} />}
         {undone ? null : (
           <div className="row">
-            <button disabled={undoing} onClick={undo}>
-              {S.plan.undoNow}
-            </button>
+            {result.done > 0 && (
+              <button disabled={undoing} onClick={undo}>
+                {S.plan.undoNow}
+              </button>
+            )}
             <button onClick={onGoHistory}>{S.nav.history}</button>
+          </div>
+        )}
+        {!undoing && (
+          <div className="row">
+            <button onClick={newPlan}>{S.plan.newPlan}</button>
           </div>
         )}
         <p className="note">{S.history.undoWarning}</p>

@@ -8,7 +8,7 @@ use crate::settings::{kv_get, kv_set};
 use crate::store::{Result as StoreResult, Store};
 
 const REVIEWED: &str = "reviewed_run";
-const ROOTS: &str = "last_scan_roots";
+pub(crate) const ROOTS: &str = "last_scan_roots";
 const EXCLUDES: &str = "last_scan_excludes";
 
 /// Files whose `first_run` is greater than this are new. A library that was never scanned reports

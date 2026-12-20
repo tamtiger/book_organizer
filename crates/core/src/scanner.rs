@@ -17,7 +17,7 @@ use unicode_normalization::UnicodeNormalization;
 use windows_sys::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
 
 use crate::control::ScanControl;
-use crate::scanner_roots::{absorb_old_roots, normalize_roots, under_any, upsert_root};
+use crate::scanner_roots::{absorb_old_roots, normalize_roots, purge_unseen, upsert_root};
 use crate::store::{Store, StoreError};
 
 pub const FLAG_REPARSE: u32 = 1;
@@ -442,31 +442,13 @@ pub fn scan(
     }
     drop(stmt);
     if sum.status == RunStatus::Completed {
-        // Rows not seen in a completed scan are gone from disk, except under a failed path.
+        // Rows not seen in a completed scan are gone from disk (or outside the extension filter),
+        // except under a failed path; rows outside the filter that carry user data are kept hidden.
         for (root_id, protected) in &walked {
-            if protected.is_empty() {
-                conn.execute(
-                    "DELETE FROM files WHERE last_seen_run != ?1 AND root_id = ?2",
-                    rusqlite::params![run_id, root_id],
-                )?;
-                continue;
-            }
-            let stale: Vec<(i64, String)> = {
-                let mut st = conn.prepare("SELECT id, path FROM files WHERE last_seen_run != ?1 AND root_id = ?2")?;
-                st.query_map(rusqlite::params![run_id, root_id], |r| Ok((r.get(0)?, r.get(1)?)))?
-                    .collect::<std::result::Result<_, _>>()?
-            };
-            let mut del = conn.prepare("DELETE FROM files WHERE id = ?1")?;
-            for (id, path) in stale {
-                if !under_any(&path, protected) {
-                    del.execute([id])?;
-                }
-            }
+            purge_unseen(conn, run_id, *root_id, protected, &extensions)?;
         }
-    }
-    if sum.status == RunStatus::Completed {
         let all_protected: Vec<String> = walked.iter().flat_map(|(_, p)| p.iter().cloned()).collect();
-        absorb_old_roots(conn, &scanned, &all_protected)?;
+        absorb_old_roots(conn, &scanned, &all_protected, &extensions)?;
     }
     conn.execute_batch("COMMIT")?;
     let finished = std::time::SystemTime::now()

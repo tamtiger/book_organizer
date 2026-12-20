@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsScreen } from "../src/screens/SettingsScreen";
@@ -205,7 +205,7 @@ describe("ac-2 chọn giao diện trong Cài đặt", () => {
     const { unmount } = await open();
     expect(mm.listeners.size).toBe(1);
     unmount();
-    expect(mm.listeners.size).toBe(0);
+    await waitFor(() => expect(mm.listeners.size).toBe(0));
   });
 });
 

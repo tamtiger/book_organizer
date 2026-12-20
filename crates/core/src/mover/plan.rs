@@ -207,7 +207,7 @@ pub(super) fn plan_once(
                     if let Ok(rd) = fs::read_dir(long_path(Path::new(&parent))) {
                         for e in rd.flatten() {
                             let n = e.file_name().to_string_lossy().into_owned();
-                            m.entry(key(&format!("{parent}\\{n}"))).or_default().push(n);
+                            m.entry(key(&child_path(&parent, &n))).or_default().push(n);
                         }
                     }
                     m

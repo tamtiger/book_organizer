@@ -15,6 +15,7 @@ import type {
   RenameRequestDto,
   RulesetDto,
   ProgressDto,
+  RootDto,
   ScanErrorDto,
   ScanResultDto,
   SelectionDto,
@@ -46,6 +47,10 @@ export interface Api {
   history(): Promise<HistoryDto>;
   /** Files the scan could not open (locked, access denied...), by path, at most `limit`. */
   scanErrors(limit: number): Promise<ScanErrorDto[]>;
+  /** Every scan folder the index knows, with its online flag. */
+  listRoots(): Promise<RootDto[]>;
+  /** Forgets an offline folder (index rows only, never files on disk); fails with `root_online` otherwise. */
+  forgetRoot(rootId: number): Promise<void>;
   undo(batchId: number): Promise<UndoResultDto>;
   pickFolder(): Promise<string | null>;
   /** Asks where to save a CSV; `null` when the user cancels. */
@@ -108,6 +113,8 @@ export async function createTauriApi(): Promise<Api> {
     apply: (selections) => invoke("apply", { selections }),
     history: () => invoke("history"),
     scanErrors: (limit) => invoke("scan_errors", { limit }),
+    listRoots: () => invoke("list_roots"),
+    forgetRoot: (rootId) => invoke("forget_root", { rootId }),
     undo: (batchId) => invoke("undo", { batchId }),
     similarGroups: () => invoke("similar_groups"),
     dismissSimilar: (groupId) => invoke("dismiss_similar", { groupId }),

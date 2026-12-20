@@ -58,6 +58,29 @@ pub(crate) fn full(path: &Path) -> std::io::Result<[u8; 32]> {
     Ok(*h.finalize().as_bytes())
 }
 
+/// Full hash of everything `r` yields, checking `ctl` between chunks: `Err(Interrupted)` as soon as
+/// it is cancelled, so Cancel is felt even in the middle of a very large file.
+#[doc(hidden)]
+pub fn full_reader_ctl(r: &mut dyn Read, ctl: &ScanControl) -> std::io::Result<[u8; 32]> {
+    let mut h = blake3::Hasher::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        if ctl.is_cancelled() {
+            return Err(std::io::ErrorKind::Interrupted.into());
+        }
+        let n = r.read(&mut buf)?;
+        if n == 0 {
+            return Ok(*h.finalize().as_bytes());
+        }
+        h.update(&buf[..n]);
+    }
+}
+
+/// [`full`] that stops when `ctl` is cancelled.
+pub(crate) fn full_ctl(path: &Path, ctl: &ScanControl) -> std::io::Result<[u8; 32]> {
+    full_reader_ctl(&mut open(path)?, ctl)
+}
+
 struct Candidate {
     path: String,
     size: i64,

@@ -5,6 +5,7 @@ import type { Api, ScanHandlers } from "./api";
 import type {
   BatchDto,
   ErrorDto,
+  RootDto,
   GroupDto,
   MoveOpDto,
   PlanDto,
@@ -124,6 +125,7 @@ function sampleSimilar(): SimilarGroupDto[] {
 export function createMockApi(): Api {
   const groups = sampleGroups();
   let similar = sampleSimilar();
+  const ghostRoots: RootDto[] = [];
   let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0, scanExtensions: ["pdf", "epub", "mobi", "azw3", "djvu", "chm"] };
   const batches: BatchDto[] = [];
   /** What each batch moved, so undo can put it back (delete batches have nothing to restore). */
@@ -345,6 +347,16 @@ export function createMockApi(): Api {
         { path: "D:\\Sach\\Rieng tu.epub", reason: "access_denied" },
       ];
       return all.slice(0, Math.max(0, limit));
+    },
+    async listRoots() {
+      return [...ghostRoots];
+    },
+    async forgetRoot(rootId) {
+      const i = ghostRoots.findIndex((r) => r.id === rootId);
+      const root = ghostRoots[i];
+      if (!root) return fail("unknown_root", "Thư mục này không có trong danh sách.");
+      if (root.online) return fail("root_online", "Thư mục này đang truy cập được, chỉ có thể quên thư mục đang ngoại tuyến.");
+      ghostRoots.splice(i, 1);
     },
     async undo(batchId) {
       const b = batches.find((x) => x.id === batchId);

@@ -100,6 +100,16 @@ pub(super) fn with_suffix(to: &str, n: u32) -> String {
     p.with_file_name(name).to_string_lossy().into_owned()
 }
 
+/// `parent` + `name`: a parent that already ends in a separator (a drive root `D:\`) is not given a
+/// second one.
+pub fn child_path(parent: &str, name: &str) -> String {
+    if parent.ends_with(['\\', '/']) {
+        format!("{parent}{name}")
+    } else {
+        format!("{parent}\\{name}")
+    }
+}
+
 /// Comparison key of a path: NFC and lowercase, so names that look identical collide (NTFS
 /// itself folds case but not Unicode normalization forms).
 pub(super) fn key(path: &str) -> String {

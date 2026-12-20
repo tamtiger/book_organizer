@@ -894,3 +894,53 @@ fn throttled_emitter_still_delivers_the_finished_event_of_a_real_scan() {
     e.core.wait_scan();
     assert!(matches!(log.lock().unwrap().last().unwrap(), ScanEvent::Finished(_)));
 }
+
+#[test]
+fn watcher_marks_unplugged_folders_offline_and_forget_root_cleans_them() {
+    use bo_app::core::WatchOutcome::*;
+    use std::time::{Duration, Instant};
+    let e = env();
+    let second = e.tmp.path().join("drive3");
+    w(&second, "x.bin", b"on the other drive");
+    let both = vec![
+        e.root.to_string_lossy().into_owned(),
+        second.to_string_lossy().into_owned(),
+    ];
+    let (emit, _log) = collector();
+    e.core.scan_start(both, vec![], emit.clone()).unwrap();
+    e.core.wait_scan();
+    watch_on(&e, 5);
+    assert!(e.core.roots().unwrap().iter().all(|r| r.online));
+    let away = e.tmp.path().join("drive3_away");
+    fs::rename(&second, &away).unwrap();
+    let due = Instant::now() + Duration::from_secs(10 * 60);
+    // only the watcher runs: it must record the folder that is gone
+    assert_eq!(e.core.watch_tick(due, emit.clone()).unwrap(), Started);
+    e.core.wait_scan();
+    let roots = e.core.roots().unwrap();
+    let ghost = roots
+        .iter()
+        .find(|r| !r.online)
+        .expect("watcher marked the root offline");
+    assert_eq!(roots.iter().filter(|r| r.online).count(), 1);
+    // forget it (the other folder stays; disk untouched)
+    assert_eq!(
+        e.core
+            .forget_root(roots.iter().find(|r| r.online).unwrap().id)
+            .unwrap_err()
+            .code,
+        "root_online"
+    );
+    e.core.forget_root(ghost.id).unwrap();
+    assert_eq!(e.core.roots().unwrap().len(), 1);
+    assert!(away.join("x.bin").exists());
+    // when every remembered folder is gone, the tick still records it
+    let moved = e.tmp.path().join("lib_away2");
+    fs::rename(&e.root, &moved).unwrap();
+    assert_eq!(
+        e.core.watch_tick(due + Duration::from_secs(3600), emit).unwrap(),
+        Offline
+    );
+    assert!(e.core.roots().unwrap().iter().all(|r| !r.online));
+    fs::rename(&moved, &e.root).unwrap();
+}

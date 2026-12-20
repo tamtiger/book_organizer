@@ -26,9 +26,11 @@ pub(crate) mod service_export;
 pub(crate) mod service_move;
 pub(crate) mod service_new;
 pub(crate) mod service_rename;
+pub(crate) mod service_roots;
 pub(crate) mod service_semantic;
 pub mod settings;
 pub mod similar;
 pub mod store;
+pub mod sysdirs;
 #[doc(hidden)]
 pub mod testing;

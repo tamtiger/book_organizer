@@ -70,7 +70,7 @@ describe("Nghi trùng", () => {
     expect(screen.getByText("Không có nhóm nghi trùng nào cần xem.")).toBeInTheDocument();
   });
 
-  it("keeps the list when the screen is reopened and reloads it after saved settings", async () => {
+  it("keeps the list when the screen is reopened and reloads it when opened after saved settings", async () => {
     const api = makeApi();
     const { user } = await openSimilar(api);
     await user.click(screen.getByRole("button", { name: "Lịch sử" }));
@@ -79,6 +79,9 @@ describe("Nghi trùng", () => {
     await user.click(screen.getByRole("button", { name: "Cài đặt" }));
     await user.click(await screen.findByRole("button", { name: "Lưu" }));
     await screen.findByText("Đã lưu");
+    // hidden now: no request until the screen is opened again
+    expect(api.calls.similarGroups?.length).toBe(1);
+    await user.click(screen.getByRole("button", { name: "Nghi trùng" }));
     await waitFor(() => expect(api.calls.similarGroups?.length).toBe(2));
     expect(DEFAULT_SETTINGS.maxBlock).toBe(300);
   });

@@ -191,7 +191,7 @@ export function MovePanel({ api, items, selectedCount, onError, onMoved }: Props
             {result.cancelled && <p className="warn">{S.batch.cancelledNote}</p>}
             {undoNote && <p className="positive">{undoNote}</p>}
           </div>
-          {!undone && (
+          {!undone && result.done > 0 && (
             <button disabled={undoing} onClick={() => undo(result.batchId)}>
               {S.organize.undo}
             </button>

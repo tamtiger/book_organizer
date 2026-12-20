@@ -1,0 +1,204 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261219-202555-review2-fixes",
+  "title": "Sửa phát hiện review 2: lối thoát màn kết quả Kế hoạch và chỉ xóa dòng khi NotFound",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Sửa lỗi cao và mục 3 của review thứ hai",
+  "nonGoals": [],
+  "epicId": "20261219-195846-review-explore-fixes",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Màn kết quả của Kế hoạch có nút \"Kế hoạch mới\" đưa về lập kế hoạch từ dấu chọn hiện tại, không còn kẹt ở màn kết quả.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-check-ui-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "keep_filtered chỉ bỏ dòng ngoài bộ lọc khi file thật sự NotFound; lỗi đọc khác giữ dòng và dữ liệu người dùng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-core-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Toàn bộ test Rust, clippy, rustfmt và test giao diện vẫn sạch.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-clippy-1",
+        "ev-check-fmt-1",
+        "ev-check-suite-1",
+        "ev-check-ui-full-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "**"
+      ]
+    },
+    {
+      "id": "check-ui",
+      "description": "Test giao diện: lối thoát màn kết quả",
+      "command": "npm run test -- review-ui",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "check-ui-full",
+      "description": "Toàn bộ test giao diện",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "check-core",
+      "description": "Test lõi: giữ dòng khi lỗi đọc không phải NotFound",
+      "command": "cargo test -p bo_core --test review_fixes",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ]
+    },
+    {
+      "id": "check-clippy",
+      "description": "clippy",
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "src-tauri/src/**"
+      ]
+    },
+    {
+      "id": "check-fmt",
+      "description": "rustfmt",
+      "command": "cargo fmt --all --check",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/core/src/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-ui-1",
+      "checkId": "check-ui",
+      "recordedAt": "2026-12-19T20:26:22.244+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- review-ui — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "36591c01957b55439a2677421c49e5dc7fc78158c87272871b73f2c8d78d7f7a",
+      "durationMs": 7325
+    },
+    {
+      "id": "ev-check-core-1",
+      "checkId": "check-core",
+      "recordedAt": "2026-12-19T20:26:27.998+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test review_fixes — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "21cc0ca32a5df604f420e470e5ea6cdc5d138a1fc8b0bfd47a864d0b4d640374",
+      "durationMs": 4598
+    },
+    {
+      "id": "ev-check-clippy-1",
+      "checkId": "check-clippy",
+      "recordedAt": "2026-12-19T20:26:33.704+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets -- -D warnings — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "09ee4177ab9dd9e686b247f87aea665fa1e69adb5d4dc149051a74b557c13c37",
+      "durationMs": 4528
+    },
+    {
+      "id": "ev-check-fmt-1",
+      "checkId": "check-fmt",
+      "recordedAt": "2026-12-19T20:26:35.163+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --all --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c94b06e9102e73948e2cc32e202555acc91063b8d95cf011fdf21ba75bbbf8ef",
+      "durationMs": 505
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-19T20:27:22.616+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c58f7c78adda625f11adf124dd5a1399cb0f2e3248553b98c52434ccbb6b6b22",
+      "durationMs": 46092
+    },
+    {
+      "id": "ev-check-ui-full-1",
+      "checkId": "check-ui-full",
+      "recordedAt": "2026-12-19T20:27:38.977+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "1a4781a16789c48e7bb4b6eaa05462b66ac1fa15d9cd05d2c7966ee24872e1db",
+      "durationMs": 15084
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-19T20:25:55.972+07:00",
+  "updatedAt": "2026-12-19T20:27:45.609+07:00",
+  "completedAt": "2026-12-19T20:27:45.609+07:00"
+}

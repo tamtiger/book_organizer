@@ -3,6 +3,7 @@ import type { Api } from "../api";
 import { isErrorDto } from "../api";
 import { S } from "../strings";
 import type { SettingsDto } from "../types";
+import { RootsPanel } from "./RootsPanel";
 import { ThemeSwitch } from "./ThemeSwitch";
 
 /** Formats the scanner knows about; the first six are on by default. */
@@ -16,9 +17,11 @@ interface Props {
   onKeepRulesChanged?: () => void;
   /** Called after every successful save: settings shape what other screens show. */
   onSaved?: () => void;
+  /** An offline scan folder was forgotten. */
+  onRootForgotten?: () => void;
 }
 
-export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved }: Props) {
+export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRootForgotten }: Props) {
   const [form, setForm] = useState<SettingsDto | null>(null);
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -201,6 +204,7 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved }: Pr
         </label>
         <p className="note">{S.settings.watchNote}</p>
       </fieldset>
+      <RootsPanel api={api} onError={onError} onForgotten={() => onRootForgotten?.()} />
       <ThemeSwitch />
       <footer className="bar">
         <button className="primary" onClick={save}>

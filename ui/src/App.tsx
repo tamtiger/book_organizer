@@ -114,13 +114,13 @@ export function App({ api }: { api: Api }) {
             onToPlan={() => go("plan")}
           />
         )}
-        {kept("organize", <OrganizeScreen key={`o${dataVersion}`} api={api} onError={fail} />)}
-        {kept("rename", <RenameScreen key={`r${dataVersion}`} api={api} onError={fail} />)}
-        {kept("similar", <SimilarScreen key={`s${dataVersion}`} api={api} onError={fail} />)}
+        {kept("organize", <OrganizeScreen api={api} onError={fail} active={screen === "organize"} version={dataVersion} />)}
+        {kept("rename", <RenameScreen api={api} onError={fail} active={screen === "rename"} version={dataVersion} />)}
+        {kept("similar", <SimilarScreen api={api} onError={fail} active={screen === "similar"} version={dataVersion} />)}
         {kept(
           "plan",
           <PlanScreen
-            key={`p${planVersion}`}
+            version={planVersion}
             api={api}
             selection={selection}
             active={screen === "plan"}
@@ -155,6 +155,9 @@ export function App({ api }: { api: Api }) {
         {screen === "settings" && <SettingsScreen api={api} onError={fail} onSaved={() => {
           setError(null);
           setDataVersion((v) => v + 1);
+        }} onRootForgotten={() => {
+          setDataVersion((v) => v + 1);
+          if (groups !== null) void loadGroups(true, false);
         }} onKeepRulesChanged={() => groups !== null && void loadGroups(false, false)} />}
       </main>
     </div>

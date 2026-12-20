@@ -9,7 +9,7 @@ use bo_core::hasher::hash_pending;
 use bo_core::scanner::{RunStatus, ScanOptions, scan};
 use bo_core::store::Store;
 
-const USAGE: &str = "dùng: bo-cli scan <thư_mục>... --db <file> [--exclude <glob>]...";
+const USAGE: &str = "dùng: bo-cli scan <thư_mục>... --db <file> [--exclude <glob>]... [--all-extensions]\n  mặc định chỉ quét các đuôi file trong Cài đặt (như giao diện); --all-extensions quét mọi đuôi";
 
 fn main() -> ExitCode {
     match run() {
@@ -27,9 +27,11 @@ fn run() -> Result<(), String> {
         return Err(USAGE.into());
     }
     let (mut roots, mut db, mut opts) = (Vec::<PathBuf>::new(), None, ScanOptions::default());
+    let mut all_extensions = false;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--db" => db = Some(PathBuf::from(args.next().ok_or(USAGE)?)),
+            "--all-extensions" => all_extensions = true,
             "--exclude" => opts.excludes.push(args.next().ok_or(USAGE)?),
             s if s.starts_with("--") => return Err(format!("tùy chọn lạ {s}. {USAGE}")),
             _ => roots.push(PathBuf::from(a)),
@@ -44,6 +46,12 @@ fn run() -> Result<(), String> {
         return Err("một thư mục cần quét không tồn tại hoặc không phải thư mục".into());
     }
     let mut store = Store::open(&db).map_err(|e| e.to_string())?;
+    if !all_extensions {
+        // The same filter as the GUI: the extensions saved in Settings (its default when none).
+        opts.extensions = bo_core::settings::Settings::load(&store)
+            .map_err(|e| e.to_string())?
+            .scan_extensions;
+    }
     let ctl = ScanControl::new();
     let s = scan(&mut store, &roots, &opts, &ctl, &mut |_| {}).map_err(|e| e.to_string())?;
     let h = hash_pending(&mut store, &ctl, &mut |_| {}).map_err(|e| e.to_string())?;

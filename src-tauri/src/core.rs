@@ -12,8 +12,8 @@ use bo_core::control::ScanControl;
 use bo_core::service::{
     ApplyResultDto, AssignDto, AssignResultDto, ClassificationReportDto, ClustersDto, ErrorDto, ExportResultDto,
     GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto, ProgressDto, RecoverResultDto, RenamePlanDto,
-    RenameRequestDto, RulesetDto, ScanErrorDto, ScanResultDto, SelectionDto, Service, SettingsDto, SimilarReportDto,
-    SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
+    RenameRequestDto, RootDto, RulesetDto, ScanErrorDto, ScanResultDto, SelectionDto, Service, SettingsDto,
+    SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
 };
 
 #[derive(Debug, Clone)]
@@ -178,10 +178,6 @@ impl Core {
         if saved.is_empty() {
             return Ok(WatchOutcome::NoFolders);
         }
-        let reachable: Vec<String> = saved.into_iter().filter(|r| Path::new(r).is_dir()).collect();
-        if reachable.is_empty() {
-            return Ok(WatchOutcome::Offline);
-        }
         // Hold the writer lock while the scan flag is set: apply/undo take the same lock first, so
         // a scan and a write can never start at the same moment.
         let Ok(_w) = self.writer.try_lock() else {
@@ -190,8 +186,16 @@ impl Core {
         if self.busy.load(Ordering::SeqCst) {
             return Ok(WatchOutcome::Busy);
         }
+        if !saved.iter().any(|r| Path::new(r).is_dir()) {
+            // Nothing to scan, but the unplugged folders must still be recorded as offline.
+            let all: Vec<PathBuf> = saved.iter().map(PathBuf::from).collect();
+            self.service.mark_roots_offline(&all)?;
+            return Ok(WatchOutcome::Offline);
+        }
         let excludes = self.service.last_scan_excludes()?;
-        match self.scan_start_with(reachable, excludes, emit, false) {
+        // All remembered folders go to the scan: the service skips the unreachable ones and marks
+        // them offline (and back online when they return).
+        match self.scan_start_with(saved, excludes, emit, false) {
             Ok(()) => {
                 *self.last_watch.lock().unwrap() = now;
                 Ok(WatchOutcome::Started)
@@ -399,6 +403,15 @@ impl Core {
 
     pub fn history(&self) -> Result<HistoryDto, ErrorDto> {
         self.service.history()
+    }
+
+    pub fn roots(&self) -> Result<Vec<RootDto>, ErrorDto> {
+        self.service.roots()
+    }
+
+    /// Forgets an offline folder (database rows only; nothing on disk is touched).
+    pub fn forget_root(&self, root_id: i64) -> Result<(), ErrorDto> {
+        self.write_batch("quên thư mục", |_| self.service.forget_root(root_id))
     }
 
     pub fn scan_errors(&self, limit: usize) -> Result<Vec<ScanErrorDto>, ErrorDto> {

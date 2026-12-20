@@ -120,7 +120,7 @@ async function openRename(over: Partial<Api> = {}) {
   const api = filesApi({ renamePreview: async () => RPLAN, ...over });
   const user = userEvent.setup({ delay: null });
   const onError = vi.fn();
-  render(<RenameScreen api={api} onError={onError} />);
+  render(<RenameScreen api={api} onError={onError} active version={0} />);
   await screen.findByText("D:\\Sach\\a_b.pdf");
   await user.click(screen.getByRole("checkbox", { name: "Chọn D:\\Sach\\a_b.pdf" }));
   return { api, user, onError };
@@ -217,7 +217,7 @@ describe("ac-3 focus và vùng status", () => {
       undo: async (id: number) => ({ batchId: id, restored: 1, skipped: 0 }),
     });
     const user = userEvent.setup();
-    render(<PlanScreen api={api} selection={{ g: [2] }} active onError={vi.fn()} onApplied={vi.fn()} onApplyFailed={vi.fn()} onUndone={vi.fn()} onGoHistory={vi.fn()} />);
+    render(<PlanScreen api={api} selection={{ g: [2] }} active onError={vi.fn()} onApplied={vi.fn()} onApplyFailed={vi.fn()} onUndone={vi.fn()} onGoHistory={vi.fn()} version={0} />);
     const applyBtn = await screen.findByRole("button", { name: S.plan.apply });
     await waitFor(() => expect(applyBtn).toBeEnabled());
     await user.click(applyBtn);

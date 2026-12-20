@@ -232,7 +232,12 @@ pub(crate) fn skip_unrun_ops(store: &Store, batch: i64, status_before_undo: Opti
 /// a plain local file, a *different physical file* (or a hardlink with link count >= 2), and not
 /// itself going to be deleted by any batch. Fails closed: no group hash, no copy.
 /// Each keeper is hashed in full at most once per apply (`checked` caches path -> matches).
-fn has_surviving_copy(store: &Store, op: &OpRow, checked: &mut HashMap<String, bool>) -> Result<bool> {
+fn has_surviving_copy(
+    store: &Store,
+    op: &OpRow,
+    checked: &mut HashMap<String, bool>,
+    ctl: &ScanControl,
+) -> Result<bool> {
     let Some(hash) = &op.group_hash else { return Ok(false) };
     let Ok(victim) = file_identity(Path::new(&op.path)) else {
         return Ok(false);
@@ -262,9 +267,22 @@ fn has_surviving_copy(store: &Store, op: &OpRow, checked: &mut HashMap<String, b
             continue;
         }
         // size+mtime can be forged by a tool that restores them: read the content (fail closed).
-        let intact = *checked
-            .entry(path.clone())
-            .or_insert_with(|| crate::hasher::full(Path::new(&path)).is_ok_and(|h| h.as_slice() == hash.as_slice()));
+        let intact = match checked.get(&path) {
+            Some(&v) => v,
+            None => match crate::hasher::full_ctl(Path::new(&path), ctl) {
+                Ok(h) => {
+                    let v = h.as_slice() == hash.as_slice();
+                    checked.insert(path.clone(), v);
+                    v
+                }
+                // Cancelled in the middle of the hash: stop at once, delete nothing more.
+                Err(e) if e.kind() == io::ErrorKind::Interrupted && ctl.is_cancelled() => return Ok(false),
+                Err(_) => {
+                    checked.insert(path.clone(), false);
+                    false
+                }
+            },
+        };
         if intact {
             return Ok(true);
         }
@@ -328,7 +346,12 @@ pub fn apply(store: &mut Store, plan: &Plan, rec: &dyn Recycler, ctl: &ScanContr
             }
             Ok(_) => {}
         }
-        if !has_surviving_copy(store, &op, &mut verified_keepers)? {
+        if !has_surviving_copy(store, &op, &mut verified_keepers, ctl)? {
+            if ctl.is_cancelled() {
+                // Cancelled while the keeper was being hashed: this op stays pending.
+                sum.cancelled = true;
+                break;
+            }
             // Another copy vanished or changed since planning: this file may now be the last one.
             set_state(store, op.id, "skipped", Some("no_surviving_copy"))?;
             sum.skipped += 1;
@@ -456,9 +479,20 @@ pub fn undo_ctl(store: &mut Store, batch_id: i64, rec: &dyn Recycler, ctl: &Scan
         [batch_id],
         |r| r.get(0),
     )?;
+    let undone: i64 = store.conn().query_row(
+        "SELECT COUNT(*) FROM ops WHERE batch_id = ?1 AND state = 'undone'",
+        [batch_id],
+        |r| r.get(0),
+    )?;
+    // Nothing was ever done (an interrupted or cancelled batch) and nothing came back: not "undone".
+    let status = match (left, undone) {
+        (0, 0) => "nothing_done",
+        (0, _) => "undone",
+        _ => "partially_undone",
+    };
     store.conn().execute(
         "UPDATE batches SET status = ?1 WHERE id = ?2",
-        rusqlite::params![if left == 0 { "undone" } else { "partially_undone" }, batch_id],
+        rusqlite::params![status, batch_id],
     )?;
     Ok(sum)
 }

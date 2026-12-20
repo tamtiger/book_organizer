@@ -30,6 +30,14 @@ export interface ScanResultDto {
 }
 
 /** A file the scan could not open. */
+/** A scan folder known to the index. */
+export interface RootDto {
+  id: number;
+  path: string;
+  /** False when the folder could not be reached at the last check. */
+  online: boolean;
+}
+
 export interface ScanErrorDto {
   path: string;
   /** `locked`, `access_denied`, `unreadable` or `vanished`. */

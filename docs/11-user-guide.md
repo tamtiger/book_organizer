@@ -13,7 +13,11 @@ Book Organizer giúp bạn dọn kho sách trên nhiều ổ đĩa: tìm file tr
 1. Mở **Thư mục và quét**, bấm *Chọn thư mục…* (thêm nhiều thư mục, có thể ở nhiều ổ, kể cả ổ cứng rời hoặc thư mục pCloud).
 2. Thêm mẫu loại trừ nếu cần (mỗi dòng một mẫu, ví dụ `**/*.tmp`).
 3. Bấm *Bắt đầu quét*. Quét chỉ đọc. Lần quét lại chỉ xử lý file đã đổi nên nhanh hơn nhiều. Bấm *Hủy quét* để dừng giữa chừng: kết quả đã quét được giữ lại. Nếu một thư mục bị lỗi đọc giữa chừng (ví dụ ổ rớt), app **không** xóa khỏi danh sách các file của thư mục đó.
-4. Quét xong, app đọc metadata (tiêu đề, tác giả, năm, chủ đề nhúng) và phát hiện PDF scan.
+4. Quét xong, app đọc metadata (tiêu đề, tác giả, năm, chủ đề nhúng) và phát hiện PDF scan. Màn Quét hiện tóm tắt (số file, lỗi, file cloud-only, liên kết, thư mục không truy cập được); *Xem file lỗi* liệt kê file bị khóa hoặc không đọc được kèm lý do.
+
+**Định dạng quét.** Trong **Cài đặt** chọn các đuôi file cần quét (mặc định pdf, epub, mobi, azw3, djvu, chm; có thể bật thêm txt, docx). Ảnh bìa, `.opf`, `.exe` không bị tính là trùng. Nếu bạn bỏ một định dạng rồi quét lại, các dòng của định dạng đó biến khỏi danh sách; riêng sách đã có chủ đề hoặc ghi chú được **giữ ẩn** và khôi phục nguyên vẹn khi bạn bật lại định dạng và quét lại. File trên đĩa không bao giờ bị đụng tới.
+
+**Thư mục không truy cập được.** Nếu một ổ bị rút, các thư mục còn lại vẫn được quét; thư mục của ổ đó được đánh dấu không truy cập được và mọi thao tác trên file của nó bị chặn. Thư mục nằm trong thư mục khác được gộp thành một. Nếu bạn cố ý xóa hẳn một thư mục, vào **Cài đặt → Thư mục đã quét** và bấm *Quên thư mục này* (chỉ xóa dữ liệu của app về nó, không xóa file trên đĩa; chỉ dùng được cho thư mục không truy cập được).
 
 ## File trùng chắc chắn
 Mục **Nhóm trùng** liệt kê các file giống nhau từng byte. Mỗi nhóm có một bản được đề xuất giữ (theo thư mục ưu tiên và định dạng ưu tiên trong Cài đặt). Tick các bản muốn bỏ, sang **Kế hoạch** để xem trước, rồi *Áp dụng*: file đi vào **Thùng rác Windows** (khôi phục được cả từ Thùng rác lẫn từ Lịch sử). File nằm trên ổ không có Thùng rác bị chặn, không bị xóa vĩnh viễn.
@@ -51,7 +55,10 @@ Mục **Đổi tên**:
 Nút *Xuất danh sách CSV* (mục Phân loại, theo bộ lọc hiện tại) và *Xuất nhóm trùng CSV* (mục Nhóm trùng) lưu file `.csv` mở được bằng Excel (UTF-8 có BOM). Ô bắt đầu bằng `=`, `+`, `-`, `@` được thêm dấu nháy để Excel không chạy như công thức.
 
 ## Lịch sử và hoàn tác
-Mục **Lịch sử** liệt kê mọi lô đã áp dụng (xóa, di chuyển, đổi tên) và cho *Hoàn tác* cả lô.
+Mục **Lịch sử** liệt kê mọi lô đã áp dụng (xóa, di chuyển, đổi tên) và cho *Hoàn tác* cả lô. Lô có thể ở trạng thái *Xong*, *Xong, có vấn đề* (một số file bị bỏ qua hoặc lỗi; vẫn hoàn tác được) hoặc *Không làm được gì* (không có gì để hoàn tác). Sau khi áp dụng ở màn Kế hoạch, nút *Kế hoạch mới* đưa bạn về lập kế hoạch tiếp.
+
+## Giao diện tối và sáng
+Giao diện **tối** là mặc định. Trong **Cài đặt** chọn *Tối*, *Sáng* hoặc *Theo hệ thống*; lựa chọn được nhớ trên máy này.
 
 Trong lúc áp dụng, di chuyển, đổi tên hoặc hoàn tác một lô lớn, nút *Hủy lô đang chạy* dừng lô giữa hai file: các file đã xử lý được giữ nguyên và vẫn hoàn tác được trong Lịch sử. Khi một lô đang chạy, lô khác (hoặc quét) bị từ chối cho tới khi nó xong. Nếu app bị tắt đột ngột giữa chừng, lần mở sau tự đối chiếu nhật ký và đưa mọi thứ về trạng thái nhất quán.
 

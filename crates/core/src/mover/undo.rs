@@ -129,6 +129,9 @@ pub fn undo_moves_ctl(
         Some("partially_undone")
     } else if count("'undone'")? > 0 {
         Some("undone")
+    } else if matches!(before.as_deref(), Some("interrupted" | "cancelled")) && count("'failed'")? == 0 {
+        // Every op was skipped as not run and nothing came back: nothing was ever done.
+        Some("nothing_done")
     } else {
         None
     };

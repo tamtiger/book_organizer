@@ -82,7 +82,7 @@ Thư mục `target/` có thể phình lên hàng chục GB: mỗi lần mã ngu�
 | `python -B tools/e2e/smoke_app.py` | Smoke test: build UI và `bo_app`, mở cửa sổ ứng dụng vài giây với DB tạm (`BO_DATA_DIR`), kiểm tra không sập |
 | `BO_BENCH_FILES=50000 cargo test --release -p bo_core --test perf -- --ignored --nocapture` | Benchmark hiệu năng kho lớn (bỏ qua mặc định) |
 
-Công cụ dòng lệnh không cần giao diện: `cargo run -p bo_core --bin bo-cli -- scan <thư_mục>... --db <file> [--exclude <glob>]...` quét rồi hash và in tóm tắt.
+Công cụ dòng lệnh không cần giao diện: `cargo run -p bo_core --bin bo-cli -- scan <thư_mục>... --db <file> [--exclude <glob>]...` quét rồi hash và in tóm tắt. Mặc định chỉ quét các đuôi file trong Cài đặt (pdf, epub, mobi, azw3, djvu, chm); thêm `--all-extensions` để quét mọi đuôi.
 
 Fixture thử nghiệm: `python tools/fixtures/generate.py <thư_mục_trống> [--seed N] [--bulk N]` (xem [tài liệu 09](docs/09-formats-and-test-data.md)); chỉ tạo file trong thư mục đích.
 

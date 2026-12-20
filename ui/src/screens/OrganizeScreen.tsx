@@ -7,6 +7,7 @@ import type { SuggestionDto, SuggestionFilterDto, SuggestionLevel, TopicDto } fr
 import { ExportButton } from "./ExportButton";
 import { ClusterPanel } from "./ClusterPanel";
 import { MovePanel } from "./MovePanel";
+import { useReloadWhenStale } from "../useStale";
 
 const PAGE = 100;
 /** The "Đã gán N file" note goes away by itself after this long. */
@@ -16,9 +17,13 @@ const LEVELS: ("all" | SuggestionLevel)[] = ["all", "high", "medium", "low", "as
 interface Props {
   api: Api;
   onError: (e: unknown) => void;
+  /** False while another screen is shown: stale data is reloaded when it is opened again. */
+  active: boolean;
+  /** Bumped when a scan, apply, undo or saved settings changed the data under this screen. */
+  version: number;
 }
 
-export function OrganizeScreen({ api, onError }: Props) {
+export function OrganizeScreen({ api, onError, active, version }: Props) {
   const [topics, setTopics] = useState<TopicDto[] | null>(null);
   const [level, setLevel] = useState<"all" | SuggestionLevel>("all");
   const [topicId, setTopicId] = useState<number | null>(null);
@@ -89,6 +94,11 @@ export function OrganizeScreen({ api, onError }: Props) {
   useEffect(() => {
     void reload();
   }, [reload]);
+  const [clusterTick, setClusterTick] = useState(0);
+  useReloadWhenStale(version, active, false, async () => {
+    setClusterTick((n) => n + 1);
+    await Promise.all([reload(), loadTopics()]);
+  });
 
   const more = async () => {
     const mine = seq.current;
@@ -256,6 +266,7 @@ export function OrganizeScreen({ api, onError }: Props) {
         <ClusterPanel
           api={api}
           onError={onError}
+          version={clusterTick}
           onChanged={() => {
             void loadTopics();
             void reload();

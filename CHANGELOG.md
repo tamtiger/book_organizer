@@ -21,6 +21,9 @@
 - Cài đặt có mục chọn định dạng quét (`scanExtensions`) và nút Thử lại khi tải cài đặt lỗi.
 - Dark theme mặc định, không nháy sáng khi khởi động (`ui/public/theme-init.js` áp theme trước khi React dựng; script ngoài vì CSP của Tauri); công tắc Tối, Sáng, Theo hệ thống trong Cài đặt, lưu trong `localStorage` (khóa `bo-theme`) và tự theo `prefers-color-scheme` khi chọn "Theo hệ thống".
 - Toàn bộ màu của giao diện nay là biến CSS (token) cho cả hai theme, tương phản chữ đạt WCAG AA; `--focus-ring` và chữ phụ của theme Sáng đậm hơn một chút để đạt ngưỡng này.
+- Lệnh Tauri `list_roots` và `forget_root`: quên một thư mục gốc đang offline (chỉ xóa dòng trong cơ sở dữ liệu, không đụng file trên đĩa); watcher cũng cập nhật cờ `online` của gốc rút ổ.
+- `bo-cli` quét theo đuôi file trong Cài đặt như giao diện; cờ `--all-extensions` để quét mọi đuôi.
+- Cài đặt liệt kê các thư mục đã quét kèm trạng thái; thư mục không truy cập được có nút "Quên thư mục này" (có xác nhận, chỉ xóa dữ liệu trong ứng dụng, không xóa file trên đĩa).
 
 ### Thay đổi
 - Tách `mover.rs`, `service.rs`, `service_classify.rs` thành các module con dưới 500 dòng; thu hẹp phạm vi `pub` của các module `service_*`; lưu trữ spike S1 sang `spikes/archive/s1-metadata`.
@@ -31,6 +34,13 @@
 - Cập nhật tài liệu `docs/02` đến `docs/11` cho khớp code, kể cả rủi ro mở R21 đến R24.
 
 ### Sửa
+- Bấm Áp dụng đúng lúc đang quét (hoặc bị từ chối trước khi chạy) không còn khóa danh sách và buộc quét lại, nên các dấu chọn thủ công được giữ.
+- Lưu Cài đặt, quét xong hoặc hoàn tác không còn dựng lại các màn đang chạy: kết quả, nút Hoàn tác và nút Hủy của Phân loại, Đổi tên và Kế hoạch được giữ; màn ẩn chỉ tải lại khi mở, nên `similar_groups` không chạy thừa.
+- Nút Hoàn tác không còn hiện khi lô không làm được gì (`done = 0`); màn kết quả của Kế hoạch có nút "Kế hoạch mới" để quay lại lập kế hoạch.
+- Đổi bộ lọc đuôi file không còn xóa chủ đề và ghi chú đã gán: dòng ngoài bộ lọc có dữ liệu người dùng được giữ ẩn (`status = 'filtered'`) và khôi phục khi bật lại đuôi đó rồi quét lại; dòng không có dữ liệu vẫn được dọn.
+- Gộp thư mục gốc cũ không còn xóa dữ liệu khi một thư mục con đọc lỗi; tên gốc khác nhau chỉ ở hoa thường Unicode (ví dụ `D:\Đại học` và `d:\đại học`) được coi là cùng một gốc.
+- Xem trước và áp dụng di chuyển tới đích chính xác cũng bị chặn ở thư mục hệ thống Windows (kể cả tên 8.3, đuôi dấu chấm, chia sẻ quản trị); hoàn tác lô bị gián đoạn hoặc bị hủy mà không còn op nào xong thì thành `nothing_done`; Hủy có hiệu lực khi đang băm bản giữ.
+- `scan_errors` chỉ liệt kê lỗi của lần quét hoàn tất cuối và của gốc còn quét; kiểm tra bản sinh đôi NFC hoạt động cho đích ở gốc ổ đĩa; test quét nhiều file cùng dung lượng không còn phụ thuộc đồng hồ.
 - Một lần quét mới không thể chen vào giữa lúc lần quét trước đang phát sự kiện kết thúc: `scan-progress` của lần sau không còn đến trước `scan-finished` của lần trước (lệnh quét lúc đó trả `scan_running`); áp dụng ngay sau khi nhận sự kiện kết thúc vẫn không bị từ chối.
 - Chỉ lượt quét do watcher kết thúc mới giữ dấu chọn xóa của người dùng; quét thủ công hoặc lưu thay đổi luật giữ file (thư mục ưu tiên, thứ tự định dạng) áp lại lựa chọn mặc định.
 - Lịch sử hiển thị lô `cancelled` ("Đã hủy giữa chừng"), cho phép hoàn tác và chỉ cảnh báo "dở dang" cho lô `interrupted`.

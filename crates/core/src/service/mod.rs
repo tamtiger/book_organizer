@@ -32,6 +32,7 @@ pub use crate::service_classify::{
 pub use crate::service_export::ExportResultDto;
 pub use crate::service_move::{MoveItemDto, MoveOpDto, MovePlanDto, MoveToDto};
 pub use crate::service_rename::{RenamePlanDto, RenameRequestDto, RenameRowDto, RulesetDto};
+pub use crate::service_roots::RootDto;
 pub use crate::service_semantic::{ClassificationReportDto, ClusterDto, ClustersDto, LevelAccuracyDto};
 
 mod dto;
@@ -224,12 +225,19 @@ impl Service {
         Ok(res)
     }
 
-    /// Files the last scans could not open (`status = 'error'`), by path, at most `limit`.
+    /// Files the last completed scan could not open or read (`status = 'error'`), by path, at most
+    /// `limit`. Rows of roots that scan did not cover (offline, dropped from the list) are older
+    /// news and are not listed.
     pub fn scan_errors(&self, limit: usize) -> Result<Vec<ScanErrorDto>, ErrorDto> {
         let store = self.store()?;
         let mut st = store
             .conn()
-            .prepare("SELECT path, COALESCE(error_reason, 'unreadable') FROM files WHERE status = 'error' ORDER BY path LIMIT ?1")
+            .prepare(
+                "SELECT path, COALESCE(error_reason, 'unreadable') FROM files
+                 WHERE status = 'error'
+                   AND last_seen_run = (SELECT MAX(id) FROM scan_runs WHERE status = 'completed')
+                 ORDER BY path LIMIT ?1",
+            )
             .map_err(sqlite_err)?;
         let rows = st
             .query_map([limit as i64], |r| {

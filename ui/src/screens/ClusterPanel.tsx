@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Api } from "../api";
+import { useReloadWhenStale } from "../useStale";
 import { S } from "../strings";
 import type { ClassificationReportDto, ClusterDto, ClustersDto } from "../types";
 
@@ -7,11 +8,14 @@ interface Props {
   api: Api;
   onError: (e: unknown) => void;
   onChanged: () => void;
+  /** Bumped when the data under the panel changed (a hidden or busy panel reloads later). */
+  version?: number;
+  active?: boolean;
 }
 
 const pct = (x: number | null) => (x === null ? "—" : `${Math.round(x * 100)}%`);
 
-export function ClusterPanel({ api, onError, onChanged }: Props) {
+export function ClusterPanel({ api, onError, onChanged, version = 0, active = true }: Props) {
   const [data, setData] = useState<ClustersDto | null>(null);
   const [report, setReport] = useState<ClassificationReportDto | null>(null);
   const [names, setNames] = useState<Record<number, string>>({});
@@ -32,6 +36,7 @@ export function ClusterPanel({ api, onError, onChanged }: Props) {
   useEffect(() => {
     void load();
   }, [load]);
+  useReloadWhenStale(version, active, false, load);
 
   const create = async (c: ClusterDto) => {
     const name = (names[c.id] ?? "").trim();

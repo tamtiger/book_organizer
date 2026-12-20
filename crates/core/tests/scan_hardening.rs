@@ -4,7 +4,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use bo_core::control::ScanControl;
 use bo_core::scanner::{ScanOptions, scan};
@@ -361,19 +360,32 @@ fn carry_over_query_plan_uses_the_identity_index() {
     assert!(!text.contains("files_size"), "{text}");
 }
 
-fn timed_scan(n: usize, same_size: bool) -> Duration {
+/// SQLite virtual-machine steps a scan of `n` same-size files takes: a count of work, not of
+/// seconds, so a slow disk or antivirus cannot make the test red.
+fn scan_steps(n: usize) -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("lib");
     for i in 0..n {
-        let len = if same_size { 400 } else { 400 + i };
         let mut data = format!("book {i:06}").into_bytes();
-        data.resize(len, (i % 251) as u8);
+        data.resize(400, (i % 251) as u8);
         let dir = root.join(format!("d{}", i % 20));
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(format!("b{i}.pdf")), data).unwrap();
     }
     let mut store = Store::open(&tmp.path().join("bo.db")).unwrap();
-    let t = Instant::now();
+    let ticks = Arc::new(AtomicU64::new(0));
+    let t = ticks.clone();
+    store
+        .conn_mut()
+        .progress_handler(
+            100,
+            Some(move || {
+                t.fetch_add(1, Ordering::Relaxed);
+                false
+            }),
+        )
+        .unwrap();
     scan(
         &mut store,
         &[root],
@@ -382,17 +394,21 @@ fn timed_scan(n: usize, same_size: bool) -> Duration {
         &mut |_| {},
     )
     .unwrap();
-    t.elapsed()
+    store.conn_mut().progress_handler(100, None::<fn() -> bool>).unwrap();
+    ticks.load(Ordering::Relaxed)
 }
 
 #[test]
 fn scanning_many_same_size_files_is_not_quadratic() {
-    let varied = timed_scan(6000, false);
-    let same = timed_scan(6000, true);
-    eprintln!("varied {varied:?}, same {same:?}");
+    // Work per file must not grow with the number of files: doubling the files may at most
+    // about double the steps (a scan of all same-size candidates per new path would quadruple).
+    let small = scan_steps(500);
+    let big = scan_steps(1000);
+    eprintln!("steps: 500 files {small}, 1000 files {big}");
+    assert!(small > 0);
     assert!(
-        same < varied * 3 + Duration::from_secs(2),
-        "same-size scan {same:?} vs varied {varied:?}"
+        big * 10 < small * 10 * 5 / 2,
+        "steps grew faster than linear: {small} -> {big}"
     );
 }
 

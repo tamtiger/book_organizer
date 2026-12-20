@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Api } from "../api";
 import { baseName, formatBytes, formatDate } from "../format";
+import { useReloadWhenStale } from "../useStale";
 import { S } from "../strings";
 import type { SimilarGroupDto, SimilarReportDto } from "../types";
 
 interface Props {
   api: Api;
   onError: (e: unknown) => void;
+  /** False while another screen is shown: no request is made for a hidden screen. */
+  active: boolean;
+  version: number;
 }
 
 // Review only: there is deliberately no delete or move action on this screen.
-export function SimilarScreen({ api, onError }: Props) {
+export function SimilarScreen({ api, onError, active, version }: Props) {
   const [report, setReport] = useState<SimilarReportDto | null>(null);
   const [filter, setFilter] = useState<string>("all");
   const [failed, setFailed] = useState(false);
@@ -28,6 +32,7 @@ export function SimilarScreen({ api, onError }: Props) {
   useEffect(() => {
     void load();
   }, [load]);
+  useReloadWhenStale(version, active, false, load);
 
   const shown = useMemo(
     () => {

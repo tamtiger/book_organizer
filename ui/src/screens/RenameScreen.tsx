@@ -6,6 +6,7 @@ import { S } from "../strings";
 import { CancelBatch } from "./CancelBatch";
 import { RuleFields } from "./RuleFields";
 import { useFocusWhen } from "../useFocus";
+import { useReloadWhenStale } from "../useStale";
 import type { ApplyResultDto, RenamePlanDto, RenameRule, RulesetDto, SuggestionDto } from "../types";
 
 const PAGE = 100;
@@ -23,9 +24,11 @@ const NEW_RULE: Record<string, RenameRule> = {
 interface Props {
   api: Api;
   onError: (e: unknown) => void;
+  active: boolean;
+  version: number;
 }
 
-export function RenameScreen({ api, onError }: Props) {
+export function RenameScreen({ api, onError, active, version }: Props) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<SuggestionDto[]>([]);
   const [total, setTotal] = useState(0);
@@ -75,6 +78,8 @@ export function RenameScreen({ api, onError }: Props) {
   useEffect(() => {
     void loadSets();
   }, [loadSets]);
+  // data changed elsewhere: refresh the list, never touch a running apply, its result or Undo
+  useReloadWhenStale(version, active, busy || undoing, loadFiles);
 
   // A find box that is still empty is a rule the user has not filled in yet: it is neither previewed nor applied.
   const activeRules = rules.filter((r) => !(r.type === "find_replace" && r.find === ""));
@@ -372,7 +377,7 @@ export function RenameScreen({ api, onError }: Props) {
             {result.cancelled && <p className="warn">{S.batch.cancelledNote}</p>}
             {undoNote && <p className="positive">{undoNote}</p>}
           </div>
-          {!undone && (
+          {!undone && result.done > 0 && (
             <button disabled={undoing} onClick={() => undo(result.batchId)}>
               {S.rename.undo}
             </button>

@@ -8,9 +8,9 @@ use std::sync::Arc;
 use bo_core::recycle::WinRecycler;
 use bo_core::service::{
     ApplyResultDto, AssignDto, AssignResultDto, ClassificationReportDto, ClustersDto, ErrorDto, ExportResultDto,
-    GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto, RenamePlanDto, RenameRequestDto, RulesetDto, ScanErrorDto,
-    SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TopicDto,
-    UndoResultDto,
+    GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto,
+    ScanErrorDto, SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto,
+    TopicDto, UndoResultDto,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -92,6 +92,16 @@ async fn apply(core: Shared<'_>, selections: Vec<SelectionDto>) -> Result<ApplyR
 #[tauri::command]
 async fn history(core: Shared<'_>) -> Result<HistoryDto, ErrorDto> {
     blocking(&core, |c| c.history()).await
+}
+
+#[tauri::command]
+async fn list_roots(core: Shared<'_>) -> Result<Vec<RootDto>, ErrorDto> {
+    blocking(&core, |c| c.roots()).await
+}
+
+#[tauri::command]
+async fn forget_root(core: Shared<'_>, root_id: i64) -> Result<(), ErrorDto> {
+    blocking(&core, move |c| c.forget_root(root_id)).await
 }
 
 #[tauri::command]
@@ -283,6 +293,8 @@ pub fn run() {
             apply,
             history,
             scan_errors,
+            list_roots,
+            forget_root,
             undo,
             similar_groups,
             dismiss_similar,
