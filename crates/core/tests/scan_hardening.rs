@@ -253,6 +253,30 @@ fn nested_roots_give_one_row_per_physical_file() {
 }
 
 #[test]
+fn scanning_child_root_after_parent_folds_overlapping_parent_rows() {
+    let e = env();
+    let outer = e.dir("outer");
+    let sub = outer.join("sub");
+    w(&sub, "Book.pdf", &vec![9u8; 50_000]);
+    w(&outer, "Book copy.pdf", &vec![9u8; 50_000]);
+    e.scan(std::slice::from_ref(&outer));
+    assert_eq!(e.count("SELECT COUNT(*) FROM files"), 2);
+    assert_eq!(e.svc.groups().unwrap()[0].members.len(), 2);
+
+    e.scan(std::slice::from_ref(&sub));
+    assert_eq!(
+        e.count("SELECT COUNT(*) FROM files"),
+        2,
+        "the old parent row of the same file must be folded, not duplicated"
+    );
+    let groups = e.svc.groups().unwrap();
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].members.len(), 2);
+    let plan = e.svc.preview(&all_selections(&e)).unwrap();
+    assert_eq!((plan.planned_count, plan.reclaimable_bytes), (1, 50_000));
+}
+
+#[test]
 fn same_folder_spelled_three_ways_is_one_root() {
     let e = env();
     let (outer, other) = scenario_overlap(&e);

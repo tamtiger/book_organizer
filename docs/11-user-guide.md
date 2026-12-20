@@ -19,6 +19,8 @@ Book Organizer giúp bạn dọn kho sách trên nhiều ổ đĩa: tìm file tr
 
 **Bỏ qua thư mục dự án.** Khi quét, app tự bỏ qua cả cây con của các thư mục có dấu hiệu dự án lập trình (`.git`, `.sln`/`.csproj`, `package.json`, `Cargo.toml`, `pyproject.toml`...) và các thư mục build/artifact/upload đi kèm (`node_modules`, `target`, `bin`, `obj`, `debug`, `release`, `artifacts`, `dist`, `build`, `.vs`, `uploads`...) để file build/upload không lọt vào kho sách. Trong **Cài đặt → Bỏ qua thư mục dự án** có thể tắt tự nhận diện hoặc thêm tên thư mục dự án cần bỏ qua; file sách ngoài dự án không bị ảnh hưởng và app không xóa/sửa file trên đĩa. Sau khi bật/tắt hoặc cập nhật, cần quét lại để danh sách sạch các file cũ.
 
+**Đổi phạm vi quét cha/con.** Nếu bạn đã quét thư mục cha rồi sau đó quét riêng một thư mục con, lần quét sau tự gộp các dòng cũ của thư mục cha nằm trong thư mục con vào thư mục con mới, nên mỗi file không còn bị tính hai lần trong nhóm trùng; các file của thư mục cha nằm ngoài thư mục con vẫn được giữ nguyên. Quét lại thư mục con để áp dụng.
+
 **Thư mục không truy cập được.** Nếu một ổ bị rút, các thư mục còn lại vẫn được quét; thư mục của ổ đó được đánh dấu không truy cập được và mọi thao tác trên file của nó bị chặn. Thư mục nằm trong thư mục khác được gộp thành một. Nếu bạn cố ý xóa hẳn một thư mục, vào **Cài đặt → Thư mục đã quét** và bấm *Quên thư mục này* (chỉ xóa dữ liệu của app về nó, không xóa file trên đĩa; chỉ dùng được cho thư mục không truy cập được).
 
 ## File trùng chắc chắn

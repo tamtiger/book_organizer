@@ -802,9 +802,9 @@ fn id_any(e: &Env) -> i64 {
 }
 
 #[test]
-fn nested_roots_move_every_row_of_the_file_and_destination_root_is_normalized() {
+fn nested_root_scan_folds_parent_row_and_destination_root_is_normalized() {
     let mut e = env(&[("sub/a.txt", b"1")]);
-    // a second, overlapping root covering the same folder
+    // scanning the child root after the parent folds the overlapping parent row
     let sub = e.root.join("sub");
     scan(
         &mut e.store,
@@ -819,7 +819,7 @@ fn nested_roots_move_every_row_of_the_file_and_destination_root_is_normalized() 
         .conn()
         .query_row("SELECT COUNT(*) FROM files WHERE path LIKE '%a.txt'", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(rows, 2);
+    assert_eq!(rows, 1);
     let from = sub.join("a.txt");
     let to = e.root.join("T").join("a.txt");
     let (_, sum) = run1(&mut e, &from, &to, false);

@@ -190,7 +190,11 @@ pub fn absorb_old_roots(
     let id_list = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
     let mut surviving: Option<HashMap<String, i64>> = None;
     for (old_id, path) in old {
-        if ids.contains(&old_id) || !under_any(&path, &prefixes) {
+        let old_inside = under_any(&path, &prefixes);
+        // Also clean an older parent root when only a child root is scanned now: rows of the
+        // parent under the scanned child would otherwise be second copies of the same files.
+        let has_scanned_child = prefixes.iter().any(|p| under_any(p, std::slice::from_ref(&path)));
+        if ids.contains(&old_id) || (!old_inside && !has_scanned_child) {
             continue;
         }
         let by_path = match &mut surviving {
@@ -210,7 +214,7 @@ pub fn absorb_old_roots(
                 .collect::<rusqlite::Result<_>>()?
         };
         for (from, row_path, ext) in rows {
-            if under_any(&row_path, protected) {
+            if (!old_inside && !under_any(&row_path, &prefixes)) || under_any(&row_path, protected) {
                 continue;
             }
             if let Some(&to) = by_path.get(&fold_case(&row_path)) {
