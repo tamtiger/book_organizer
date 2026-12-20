@@ -43,6 +43,8 @@ Mục tiêu: 50.000 file so khớp tên trong thời gian cùng bậc với qué
 
 Sau các tiêu chí trên là đường dẫn ngắn hơn, rồi thứ tự chữ cái. Mỗi lần gợi ý hiển thị **lý do** ("giữ vì: thư mục đã phân loại", "giữ vì: tên file đầy đủ thông tin hơn", ...).
 
+Danh sách thư mục chưa phân loại ở mục 2 và lựa chọn ưu tiên bản scan/bản không scan ở mục 4 cấu hình được trong Cài đặt (`uncategorizedFolders`, `preferScanNames`); mặc định ưu tiên bản có dấu hiệu scan và dùng danh sách `Other`, `Downloads`, `Inbox`, `Chưa phân loại`, `Tải về`, `New`, `Temp`...
+
 ## Trường hợp biên
 - Hardlink/symlink/junction: nhận diện qua `link_count`/file ID và không tính là bản trùng thật; không cộng vào dung lượng thu hồi.
 - File 0 byte: nhóm riêng "file rỗng", không tính là trùng.

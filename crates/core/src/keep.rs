@@ -10,7 +10,7 @@ const DAY_NANOS: i64 = 86_400_000_000_000;
 
 /// Folder names treated as an inbox / not-yet-categorised place. Matched on the immediate parent
 /// folder, case-insensitively (both unaccented and accented Vietnamese spellings are listed).
-const GENERIC_FOLDERS: &[&str] = &[
+pub const DEFAULT_UNCATEGORIZED_FOLDERS: &[&str] = &[
     "other",
     "others",
     "khac",
@@ -41,6 +41,11 @@ pub struct KeepRules {
     pub preferred_roots: Vec<String>,
     /// Extensions from most to least preferred; unlisted ones rank last.
     pub format_order: Vec<String>,
+    /// Immediate parent folder names considered uncategorised (compared case-insensitively).
+    pub uncategorized_folders: Vec<String>,
+    /// Whether a scan marker in the file name is treated as useful information; false prefers
+    /// the non-scan copy instead.
+    pub prefer_scan_names: bool,
 }
 
 impl Default for KeepRules {
@@ -48,6 +53,8 @@ impl Default for KeepRules {
         KeepRules {
             preferred_roots: Vec::new(),
             format_order: ["epub", "pdf", "mobi"].map(String::from).to_vec(),
+            uncategorized_folders: DEFAULT_UNCATEGORIZED_FOLDERS.iter().map(|s| s.to_string()).collect(),
+            prefer_scan_names: true,
         }
     }
 }
@@ -92,15 +99,15 @@ fn parent_folder(path: &str) -> Option<&str> {
     (!name.is_empty()).then_some(name)
 }
 
-fn folder_rank(c: &Contender) -> usize {
+fn folder_rank(c: &Contender, rules: &KeepRules) -> usize {
     match parent_folder(&c.path) {
         Some(name) => {
             let lower = name.trim().trim_end_matches('.').to_lowercase();
-            if GENERIC_FOLDERS.contains(&lower.as_str()) {
-                1
-            } else {
-                0
-            }
+            let listed = rules
+                .uncategorized_folders
+                .iter()
+                .any(|f| f.trim().trim_end_matches('.').to_lowercase() == lower);
+            if listed { 1 } else { 0 }
         }
         None => 1,
     }
@@ -158,22 +165,34 @@ fn has_copy_marker(stem_lower: &str) -> bool {
     s.ends_with("- copy") || s.ends_with(" copy") || s.starts_with("copy of ")
 }
 
-fn b2i(v: bool) -> i64 {
-    if v { 1 } else { 0 }
-}
-
 /// How much useful information the file name carries: explicit scan marker, author after a
 /// ` - ` separator, a plausible year; a trailing copy suffix lowers it when the name also carries
 /// useful information. Plain names stay at 0 so the older tie-breakers still decide between them.
-fn name_info(path: &str) -> i64 {
+fn name_info(path: &str, prefer_scan_names: bool) -> i64 {
     let stem = file_stem(path);
     let lower = stem.to_lowercase();
-    let cues = b2i(has_scan_marker(&lower)) * 2 + b2i(has_author_suffix(stem)) * 2 + b2i(has_year(stem));
-    if cues == 0 {
-        0
-    } else {
-        (cues - b2i(has_copy_marker(&lower)) * 2).max(0)
+    let scan = has_scan_marker(&lower);
+    let author = has_author_suffix(stem);
+    let year = has_year(stem);
+    if !scan && !author && !year {
+        return 0;
     }
+    let mut score = 0;
+    if scan {
+        // A scan marker is either useful information (+2) or a demotion (-10) so any
+        // non-scan copy outranks it regardless of other name cues.
+        score += if prefer_scan_names { 2 } else { -10 };
+    }
+    if author {
+        score += 2;
+    }
+    if year {
+        score += 1;
+    }
+    if has_copy_marker(&lower) {
+        score -= 2;
+    }
+    score
 }
 
 fn preferred_index(c: &Contender, rules: &KeepRules) -> usize {
@@ -226,9 +245,9 @@ fn keys(items: &[Contender], rules: &KeepRules) -> (Vec<Key>, bool) {
         .map(|c| {
             (
                 preferred_index(c, rules),
-                folder_rank(c),
+                folder_rank(c, rules),
                 format_rank(c, rules),
-                Reverse(name_info(&c.path)),
+                Reverse(name_info(&c.path, rules.prefer_scan_names)),
                 Reverse(c.meta_score),
                 Reverse(if same_ext { c.size } else { 0 }),
                 if by_ctime { c.ctime.unwrap_or(0) } else { c.mtime },
@@ -247,7 +266,7 @@ pub fn rank(items: &mut Vec<Contender>, rules: &KeepRules) -> String {
     let mut idx: Vec<usize> = (0..items.len()).collect();
     idx.sort_by(|&a, &b| keys[a].cmp(&keys[b]));
     let reason = match idx.as_slice() {
-        [a, b, ..] => decide(&keys[*a], &keys[*b], &items[*a], by_ctime),
+        [a, b, ..] => decide(&keys[*a], &keys[*b], &items[*a], by_ctime, rules),
         _ => String::new(),
     };
     let sorted: Vec<Contender> = idx.iter().map(|&i| items[i].clone()).collect();
@@ -255,7 +274,7 @@ pub fn rank(items: &mut Vec<Contender>, rules: &KeepRules) -> String {
     reason
 }
 
-fn decide(a: &Key, b: &Key, best: &Contender, by_ctime: bool) -> String {
+fn decide(a: &Key, b: &Key, best: &Contender, by_ctime: bool, rules: &KeepRules) -> String {
     if a.0 != b.0 {
         "giữ bản nằm trong thư mục ưu tiên".to_string()
     } else if a.1 != b.1 {
@@ -263,7 +282,12 @@ fn decide(a: &Key, b: &Key, best: &Contender, by_ctime: bool) -> String {
     } else if a.2 != b.2 {
         format!("giữ bản có định dạng ưu tiên ({})", best.ext.to_uppercase())
     } else if a.3 != b.3 {
-        "giữ bản có tên file đầy đủ thông tin hơn".to_string()
+        let best_stem = file_stem(&best.path).to_lowercase();
+        if !rules.prefer_scan_names && !has_scan_marker(&best_stem) {
+            "giữ bản có tên file đầy đủ thông tin hơn (ưu tiên bản gốc không scan)".to_string()
+        } else {
+            "giữ bản có tên file đầy đủ thông tin hơn".to_string()
+        }
     } else if a.4 != b.4 {
         "giữ bản có metadata đầy đủ hơn".to_string()
     } else if a.5 != b.5 {

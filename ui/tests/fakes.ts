@@ -12,6 +12,8 @@ export const DEFAULT_SETTINGS: SettingsDto = {
   destRoot: "",
   watchMinutes: 0,
   scanExtensions: ["pdf", "epub", "mobi", "azw3", "djvu", "chm"],
+  uncategorizedFolders: ["other", "downloads", "inbox", "chưa phân loại", "tải về"],
+  preferScanNames: true,
 };
 
 export const member = (id: number, name: string, ext: string, size: number): MemberDto => ({

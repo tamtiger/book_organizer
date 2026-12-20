@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "../src/App";
@@ -26,7 +26,7 @@ describe("Cài đặt", () => {
 
   it("removes a folder and reorders formats", async () => {
     const api = makeApi({
-      settings: async () => ({ preferredRoots: ["D:\\A", "D:\\B"], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0, scanExtensions: ["pdf"] }),
+      settings: async () => ({ preferredRoots: ["D:\\A", "D:\\B"], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0, scanExtensions: ["pdf"], uncategorizedFolders: [], preferScanNames: true }),
     });
     const { user } = await openSettings(api).catch(async () => {
       // this fake has folders, so the empty-text wait above is skipped
@@ -51,6 +51,20 @@ describe("Cài đặt", () => {
     await user.click(screen.getByRole("button", { name: "Lưu" }));
     await waitFor(() => expect(api.calls.saveSettings).toHaveLength(1));
     expect((api.calls.saveSettings![0]![0] as { nameThreshold: number }).nameThreshold).toBe(0.9);
+  });
+
+  it("saves custom uncategorized folders and the scan-name preference", async () => {
+    const { user, api } = await openSettings();
+    const folders = screen.getByLabelText(/Thư mục chưa phân loại/);
+    fireEvent.change(folders, { target: { value: "Selfhelp\nDownloads" } });
+    const scan = screen.getByRole("checkbox", { name: /Ưu tiên tên có dấu hiệu bản scan/ });
+    expect(scan).toBeChecked();
+    await user.click(scan);
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(api.calls.saveSettings).toHaveLength(1));
+    const saved = api.calls.saveSettings![0]![0] as { uncategorizedFolders: string[]; preferScanNames: boolean };
+    expect(saved.uncategorizedFolders).toEqual(["Selfhelp", "Downloads"]);
+    expect(saved.preferScanNames).toBe(false);
   });
 
   it("shows the server message for bad settings and keeps the user's input", async () => {

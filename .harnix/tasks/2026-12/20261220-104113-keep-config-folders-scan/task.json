@@ -1,0 +1,192 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-104113-keep-config-folders-scan",
+  "title": "Cấu hình thư mục chưa phân loại và ưu tiên bản scan",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Thêm cấu hình trong Cài đặt cho danh sách thư mục chưa phân loại và chiều ưu tiên bản scan; backend KeepRules áp dụng các cấu hình này khi xếp hạng bản giữ, giữ tương thích settings cũ và hợp đồng DTO Rust/TypeScript.",
+  "nonGoals": [],
+  "epicId": "20261220-104112-keep-rules-config-ui",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Cài đặt có danh sách thư mục chưa phân loại do người dùng cấu hình (mặc định gồm Other, Downloads, Inbox, Chưa phân loại, Tải về...), lưu/đọc qua API và validate; khi xếp hạng bản giữ, file không nằm trong các thư mục này được ưu tiên hơn file nằm trực tiếp trong thư mục chưa phân loại.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-keep-1",
+        "ev-check-settings-ui-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Cài đặt có lựa chọn chiều ưu tiên tên file scan (mặc định ưu tiên bản có dấu hiệu scan như hiện tại, có thể chọn ưu tiên bản không scan); backend xếp hạng theo lựa chọn và lý do giữ phản ánh đúng chiều đã chọn.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-keep-1",
+        "ev-check-settings-ui-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Tương thích ngược: settings cũ chưa có trường mới vẫn load với mặc định; DTO Rust và TypeScript khớp hợp đồng; test Rust, test giao diện và build đều pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-keep-1",
+        "ev-check-settings-ui-1",
+        "ev-check-suite-1",
+        "ev-check-ui-build-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test Rust workspace",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "check-keep",
+      "description": "Test quy tắc giữ bản, settings và service Rust",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "Cargo.toml",
+        "crates/core/Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**"
+      ],
+      "command": "cargo test -p bo_core --test keep --test service"
+    },
+    {
+      "id": "check-settings-ui",
+      "description": "Test giao dien Cai dat va hop dong DTO",
+      "command": "npm run test -- settings contract",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-ui-build",
+      "description": "Build TypeScript va Vite",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-keep-1",
+      "checkId": "check-keep",
+      "recordedAt": "2026-12-20T10:57:03.866+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test keep --test service — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "4b0b808febc8771104bb637eb025e3641f3af878a02b5c3cbe6ad03830d8f7d1",
+      "durationMs": 5000
+    },
+    {
+      "id": "ev-check-settings-ui-1",
+      "checkId": "check-settings-ui",
+      "recordedAt": "2026-12-20T10:57:48.144+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- settings contract — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e21517ed613237f6ad502634665c421eada9c1c4d5f5aa15a9293588d0992c5a",
+      "durationMs": 4843
+    },
+    {
+      "id": "ev-check-ui-build-1",
+      "checkId": "check-ui-build",
+      "recordedAt": "2026-12-20T10:57:58.156+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c15ef8bb87d0faa92b70b79ac18b293138453dfb61fad41ad2f6c509fbb7f4b3",
+      "durationMs": 1346
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T10:59:03.650+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a3c9449e975e446d3763ab987c1131b2dad6e9765c9929d647ca89b68548a1c2",
+      "durationMs": 57689
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-20T10:41:13.834+07:00",
+  "updatedAt": "2026-12-20T10:59:45.673+07:00",
+  "decisions": [
+    {
+      "id": "d-settings-fields",
+      "text": "Thêm trường cài đặt mới (danh sách thư mục chưa phân loại và chiều ưu tiên bản scan) với giá trị mặc định tương thích dữ liệu cũ",
+      "rationale": "Cho người dùng tự điều chỉnh heuristic mà không sửa code; serde default giữ settings cũ load được"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-settings-migration",
+      "text": "Settings cũ thiếu trường mới hoặc giá trị lạ có thể làm load rơi về mặc định; cần test round-trip và validate",
+      "severity": "medium"
+    }
+  ],
+  "completedAt": "2026-12-20T10:59:45.673+07:00"
+}

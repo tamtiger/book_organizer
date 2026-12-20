@@ -318,6 +318,11 @@ impl Service {
     pub fn save_settings(&self, s: &SettingsDto) -> Result<SettingsDto, ErrorDto> {
         let mut clean = s.clone();
         clean.scan_extensions = crate::settings::normalize_extensions(&clean.scan_extensions);
+        clean.uncategorized_folders = clean
+            .uncategorized_folders
+            .iter()
+            .map(|f| f.trim().to_lowercase())
+            .collect();
         clean.validate().map_err(|m| ErrorDto::new("bad_settings", &m))?;
         clean.format_order = clean.format_order.iter().map(|e| e.to_lowercase()).collect();
         clean.save(&self.store()?).map_err(store_err)?;

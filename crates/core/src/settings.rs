@@ -2,9 +2,17 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::keep::KeepRules;
+use crate::keep::{DEFAULT_UNCATEGORIZED_FOLDERS, KeepRules};
 use crate::similar::Params;
 use crate::store::{Result, Store};
+
+fn default_uncategorized_folders() -> Vec<String> {
+    DEFAULT_UNCATEGORIZED_FOLDERS.iter().map(|s| s.to_string()).collect()
+}
+
+fn default_prefer_scan_names() -> bool {
+    true
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -24,6 +32,12 @@ pub struct Settings {
     pub watch_minutes: u32,
     /// File extensions (lower case, no dot) the scanner indexes; anything else is ignored.
     pub scan_extensions: Vec<String>,
+    /// Folder names treated as not yet categorised when choosing which copy to keep.
+    #[serde(default = "default_uncategorized_folders")]
+    pub uncategorized_folders: Vec<String>,
+    /// Prefer file names carrying a scan marker when choosing which copy to keep.
+    #[serde(default = "default_prefer_scan_names")]
+    pub prefer_scan_names: bool,
 }
 
 /// Formats indexed by default (books only; `txt` and `docx` are opt-in).
@@ -55,6 +69,8 @@ impl Default for Settings {
             dest_root: String::new(),
             watch_minutes: 0,
             scan_extensions: DEFAULT_SCAN_EXTENSIONS.iter().map(|e| e.to_string()).collect(),
+            uncategorized_folders: r.uncategorized_folders,
+            prefer_scan_names: r.prefer_scan_names,
         }
     }
 }
@@ -83,6 +99,8 @@ impl Settings {
         KeepRules {
             preferred_roots: self.preferred_roots.clone(),
             format_order: self.format_order.iter().map(|e| e.to_lowercase()).collect(),
+            uncategorized_folders: self.uncategorized_folders.clone(),
+            prefer_scan_names: self.prefer_scan_names,
         }
     }
 
@@ -141,6 +159,14 @@ impl Settings {
         {
             return Err("Danh sách định dạng cần quét không được để trống, tối đa 30 mục, mỗi mục chỉ gồm chữ và số (tối đa 8 ký tự).".into());
         }
+        if self.uncategorized_folders.len() > 100
+            || self.uncategorized_folders.iter().any(|f| {
+                let t = f.trim();
+                t.is_empty() || t.chars().count() > 80 || t.contains(['\\', '/'])
+            })
+        {
+            return Err("Danh sách thư mục chưa phân loại tối đa 100 mục, mỗi mục là tên thư mục (1-80 ký tự, không chứa \\ hoặc /).".into());
+        }
         Ok(())
     }
 
@@ -162,5 +188,23 @@ impl Settings {
             [json],
         )?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_settings_without_new_fields_use_defaults() {
+        let old = r#"{
+            "preferredRoots": [], "formatOrder": ["epub", "pdf", "mobi"],
+            "nameThreshold": 0.85, "sizePct": 2, "maxBlock": 300,
+            "thresholdHigh": 0.8, "thresholdLow": 0.5, "destRoot": "",
+            "watchMinutes": 0, "scanExtensions": ["pdf"]
+        }"#;
+        let s: Settings = serde_json::from_str(old).unwrap();
+        assert_eq!(s.uncategorized_folders, Settings::default().uncategorized_folders);
+        assert!(s.prefer_scan_names);
     }
 }

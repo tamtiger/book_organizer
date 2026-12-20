@@ -201,7 +201,13 @@ fn similar_and_settings_dtos_have_stable_fields() {
             "preferredRoots": [], "formatOrder": ["epub", "pdf", "mobi"],
             "nameThreshold": 0.85, "sizePct": 2.0, "maxBlock": 300,
             "thresholdHigh": 0.8, "thresholdLow": 0.5, "destRoot": "", "watchMinutes": 0,
-            "scanExtensions": ["pdf", "epub", "mobi", "azw3", "djvu", "chm"]
+            "scanExtensions": ["pdf", "epub", "mobi", "azw3", "djvu", "chm"],
+            "uncategorizedFolders": [
+                "other", "others", "khac", "khác", "chua phan loai", "chưa phân loại",
+                "unsorted", "unclassified", "inbox", "download", "downloads", "tai ve", "tải về",
+                "new", "moi", "mới", "mix", "tong hop", "tổng hợp", "temp", "tmp", "incoming"
+            ],
+            "preferScanNames": true
         })
     );
 }

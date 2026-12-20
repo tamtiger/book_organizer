@@ -1,0 +1,9 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 1,
+  "id": "20261220-104112-keep-rules-config-ui",
+  "title": "Mở rộng quy tắc chọn bản giữ và giải thích ưu tiên",
+  "goal": "Mở rộng quy tắc chọn bản giữ và giải thích ưu tiên",
+  "createdAt": "2026-12-20T10:41:12.834+07:00",
+  "updatedAt": "2026-12-20T10:41:12.834+07:00"
+}

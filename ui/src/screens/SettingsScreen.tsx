@@ -29,9 +29,10 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
   const [extProblem, setExtProblem] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [tries, setTries] = useState(0);
+  const [folderText, setFolderText] = useState("");
   // the keep rules as last loaded or saved, to tell whether a save changed them
   const keepBase = useRef<string | null>(null);
-  const keepKey = (s: SettingsDto) => JSON.stringify([s.preferredRoots, s.formatOrder]);
+  const keepKey = (s: SettingsDto) => JSON.stringify([s.preferredRoots, s.formatOrder, s.uncategorizedFolders, s.preferScanNames]);
 
   useEffect(() => {
     let alive = true;
@@ -42,6 +43,7 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
         if (!alive) return;
         keepBase.current = keepKey(s);
         setForm(s);
+        setFolderText(s.uncategorizedFolders.join("\n"));
       })
       .catch((e: unknown) => {
         if (!alive) return;
@@ -115,6 +117,7 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
     try {
       const next = await api.saveSettings(form);
       setForm(next);
+      setFolderText(next.uncategorizedFolders.join("\n"));
       setSaved(true);
       onSaved?.();
       const changed = keepBase.current !== keepKey(next);
@@ -166,6 +169,24 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
             </li>
           ))}
         </ol>
+        <label className="block">
+          {S.settings.uncategorizedFolders}
+          <textarea
+            rows={3}
+            value={folderText}
+            onChange={(e) => {
+              setFolderText(e.target.value);
+              change({ uncategorizedFolders: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) });
+            }}
+          />
+        </label>
+        <p className="note">{S.settings.uncategorizedNote}</p>
+        <div className="field">
+          <label>
+            <input type="checkbox" checked={form.preferScanNames} onChange={(e) => change({ preferScanNames: e.target.checked })} /> {S.settings.preferScan}
+          </label>
+          <p className="note">{S.settings.preferScanNote}</p>
+        </div>
       </fieldset>
       <fieldset>
         <legend>{S.settings.similarTitle}</legend>

@@ -74,7 +74,7 @@ function fakeApi(
     pickFolder: async () => "E:\\Kho sach",
     similarGroups: async () => ({ groups: [], comparisons: 0, skippedBlocks: 0, skippedFiles: 0 }),
     dismissSimilar: async () => {},
-    settings: async () => ({ preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0, scanExtensions: ["pdf"] }),
+    settings: async () => ({ preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0, scanExtensions: ["pdf"], uncategorizedFolders: [], preferScanNames: true }),
     saveSettings: async (s) => s,
     reveal: async () => {},
     topics: async () => [],

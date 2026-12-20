@@ -114,7 +114,7 @@ const MOVE_PLAN = (n: number): MovePlanDto => ({
   crossVolumeCount: 0,
   totalBytes: n,
 });
-const DEST = async () => ({ preferredRoots: [], formatOrder: ["epub"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "E:\\Kho", watchMinutes: 0, scanExtensions: ["pdf"] });
+const DEST = async () => ({ preferredRoots: [], formatOrder: ["epub"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "E:\\Kho", watchMinutes: 0, scanExtensions: ["pdf"], uncategorizedFolders: [], preferScanNames: true });
 
 async function previewMove(user: User, names: string[] = ["Clean Code.pdf"]) {
   for (const n of names) await user.click(screen.getByRole("checkbox", { name: `Chọn ${n}` }));

@@ -149,6 +149,10 @@ export interface SettingsDto {
   watchMinutes: number;
   /** Extensions the scan indexes (lower case, no dot). */
   scanExtensions: string[];
+  /** Folder names treated as not yet categorised when choosing which copy to keep. */
+  uncategorizedFolders: string[];
+  /** Prefer file names carrying a scan marker when choosing which copy to keep. */
+  preferScanNames: boolean;
 }
 
 export interface TopicDto {

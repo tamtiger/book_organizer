@@ -265,3 +265,33 @@ fn categorized_folder_outranks_format_and_filename_cues() {
     assert!(o[0].contains("Selfhelp"), "{o:?}");
     assert!(why.contains("thư mục đã phân loại"), "{why}");
 }
+
+#[test]
+fn custom_uncategorized_folders_replace_the_default_list() {
+    let rules = KeepRules {
+        uncategorized_folders: vec!["Selfhelp".into()],
+        ..KeepRules::default()
+    };
+    let mut v = vec![
+        c("D:/Books/Selfhelp/Sach.pdf", "pdf", 5, 1, None),
+        c("D:/Books/Other/Sach.pdf", "pdf", 5, 99, Some(99)),
+    ];
+    let (o, why) = order(&mut v, &rules);
+    assert!(o[0].contains("Other"), "{o:?}");
+    assert!(why.contains("thư mục đã phân loại"), "{why}");
+}
+
+#[test]
+fn scan_preference_can_prefer_the_non_scan_copy() {
+    let rules = KeepRules {
+        prefer_scan_names: false,
+        ..KeepRules::default()
+    };
+    let mut v = vec![
+        c("D:/Books/Selfhelp/Sach (scan) - Tac Gia.pdf", "pdf", 9_000, 1, Some(1)),
+        c("D:/Books/Selfhelp/Sach - Tac Gia.pdf", "pdf", 5, 99, Some(99)),
+    ];
+    let (o, why) = order(&mut v, &rules);
+    assert_eq!(o[0], "D:/Books/Selfhelp/Sach - Tac Gia.pdf");
+    assert!(why.contains("không scan"), "{why}");
+}
