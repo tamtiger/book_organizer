@@ -334,9 +334,20 @@ export const S = {
     clearFilter: "Xóa lọc",
     noMatch: (q: string) => `Không có nhóm nào khớp “${q}”.`,
     totals: (groups: number, copies: number, size: string) => `${groups} nhóm · ${copies} bản · có thể thu hồi ${size}`,
-    shownGroups: (shown: number, filtered: number, total: number, filtering: boolean) =>
-      filtering ? `Hiển thị ${shown} / ${filtered} nhóm khớp (tổng ${total} nhóm).` : `Hiển thị ${shown} / ${total} nhóm.`,
-    moreGroups: (shown: number, total: number) => `Hiện thêm nhóm (${shown}/${total})`,
+    shownGroups: (from: number, to: number, filtered: number, total: number, filtering: boolean) =>
+      filtering ? `Hiển thị ${from}-${to} / ${filtered} nhóm khớp (tổng ${total} nhóm).` : `Hiển thị ${from}-${to} / ${total} nhóm.`,
+    pageInfo: (page: number, pages: number) => `Trang ${page}/${pages}`,
+    prevPage: "Trang trước",
+    nextPage: "Trang sau",
+    applyPage: (n: number) => `Áp dụng trang này (${n} file)`,
+    applyPageTitle: "Xác nhận áp dụng trang này",
+    applyPageText: (n: number, size: string) => `Chuyển ${n} file đã chọn trong trang này vào Thùng rác Windows (thu hồi khoảng ${size})? Có thể hoàn tác trong Lịch sử.`,
+    applyPageBlocked: (n: number) => `${n} file bị chặn và sẽ không được áp dụng.`,
+    applyPageConfirm: "Xác nhận áp dụng trang",
+    applyPageCancel: "Hủy",
+    applyPageApplying: "Đang áp dụng trang…",
+    pageApplied: (done: number, skipped: number, failed: number, blocked: number) =>
+      `Đã áp dụng trang: xong ${done}, bỏ qua ${skipped}, lỗi ${failed}, bị chặn ${blocked}.`,
     collapse: "Thu gọn nhóm",
     expand: "Mở rộng nhóm",
   },

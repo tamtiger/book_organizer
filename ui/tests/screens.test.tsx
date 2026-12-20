@@ -223,22 +223,65 @@ describe("groups screen", () => {
     await user.type(search, "b.pdf");
     expect(screen.queryByText("D:\\Sach\\1\\a.pdf")).not.toBeInTheDocument();
     expect(screen.getByText("D:\\Sach\\4\\b.pdf")).toBeInTheDocument();
-    expect(screen.getByText(/1 \/ 1 nhóm khớp \(tổng 2 nhóm\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Hiển thị 1-1 \/ 1 nhóm khớp \(tổng 2 nhóm\)/)).toBeInTheDocument();
     expect(screen.getByText(/3 file được chọn bỏ/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Xóa lọc" }));
     expect(screen.getByText("D:\\Sach\\1\\a.pdf")).toBeInTheDocument();
   });
 
-  it("shows 25 groups at a time and loads more on demand", async () => {
+  it("shows 25 groups per page and navigates pages", async () => {
     const many = Array.from({ length: 27 }, (_, i) => mkGroup(`g${i + 1}`, `x${i + 1}.pdf`, 100, [i * 2 + 1, i * 2 + 2]));
     const api = fakeApi({ groups: many });
     const user = await toGroups(api);
-    expect(await screen.findByText(/Hiển thị 25 \/ 27 nhóm/)).toBeInTheDocument();
+    expect(await screen.findByText(/Hiển thị 1-25 \/ 27 nhóm/)).toBeInTheDocument();
+    expect(screen.getByText("Trang 1/2")).toBeInTheDocument();
     expect(screen.getByText("D:\\Sach\\1\\x1.pdf")).toBeInTheDocument();
     expect(screen.queryByText("D:\\Sach\\51\\x26.pdf")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Hiện thêm nhóm \(25\/27\)/ }));
-    expect(await screen.findByText(/Hiển thị 27 \/ 27 nhóm/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trang trước" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Trang sau" }));
+    expect(await screen.findByText("Trang 2/2")).toBeInTheDocument();
+    expect(screen.getByText(/Hiển thị 26-27 \/ 27 nhóm/)).toBeInTheDocument();
     expect(screen.getByText("D:\\Sach\\53\\x27.pdf")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trang sau" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Trang trước" }));
+    expect(await screen.findByText("Trang 1/2")).toBeInTheDocument();
+  });
+
+  it("applies only the selected files of the current page after preview and confirmation", async () => {
+    const many = Array.from({ length: 27 }, (_, i) => mkGroup(`g${i + 1}`, `x${i + 1}.pdf`, 100, [i * 2 + 1, i * 2 + 2]));
+    const api = fakeApi({ groups: many });
+    const user = await toGroups(api);
+    expect(await screen.findByText("Trang 1/2")).toBeInTheDocument();
+    const applyPage = screen.getByRole("button", { name: "Áp dụng trang này (25 file)" });
+    await user.click(applyPage);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/Chuyển 25 file đã chọn trong trang này/)).toBeInTheDocument();
+    expect(api.calls.preview).toHaveLength(1);
+    expect((api.calls.preview![0]![0] as SelectionDto[]).length).toBe(25);
+    await user.click(within(dialog).getByRole("button", { name: "Xác nhận áp dụng trang" }));
+    await waitFor(() => expect(api.calls.apply).toHaveLength(1));
+    const applied = api.calls.apply![0]![0] as SelectionDto[];
+    expect(applied.length).toBe(25);
+    expect(applied.map((s) => s.groupId)).not.toContain("g26");
+    expect(await screen.findByText(/Đã áp dụng trang: xong 25/)).toBeInTheDocument();
+    expect(await screen.findByText("D:\\Sach\\51\\x26.pdf")).toBeInTheDocument();
+    expect(screen.getByText("D:\\Sach\\53\\x27.pdf")).toBeInTheDocument();
+    expect(screen.getByText("Trang 1/1")).toBeInTheDocument();
+    expect(screen.queryByText("D:\\Sach\\1\\x1.pdf")).not.toBeInTheDocument();
+  });
+
+  it("keeps the page and asks to rescan when a page apply is incomplete", async () => {
+    const api = fakeApi(
+      { groups: [mkGroup("g1", "a.pdf", 2048, [1, 2, 3])] },
+      { apply: async () => ({ batchId: 1, done: 1, skipped: 1, failed: 0, blocked: 0, cancelled: false }) },
+    );
+    const user = await toGroups(api);
+    await user.click(screen.getByRole("button", { name: "Áp dụng trang này (2 file)" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Xác nhận áp dụng trang" }));
+    expect(await screen.findByText(/Đã áp dụng trang: xong 1, bỏ qua 1/)).toBeInTheDocument();
+    expect(await screen.findByText(/Danh sách đã cũ/)).toBeInTheDocument();
+    expect(screen.getByText("D:\\Sach\\1\\a.pdf")).toBeInTheDocument();
   });
 
   it("collapses a group and shows a shortened long path with the full path in title", async () => {

@@ -1,0 +1,208 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-114050-group-page-apply-compact-color",
+  "title": "Phân trang và áp dụng từng trang nhóm trùng, danh sách gọn nhiều màu",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Đổi màn Nhóm trùng sang phân trang thật (25 nhóm/trang, Trang trước/Sau) và cho phép áp dụng riêng trang hiện tại sau bước xem trước/xác nhận để duyệt tới đâu xóa tới đó; đồng thời làm danh sách gọn hơn và có màu hơn nhưng giữ nguyên an toàn, trợ năng và mọi test hiện có.",
+  "nonGoals": [
+    "Không đổi API/DTO/backend hay logic chọn bản giữ",
+    "Không thêm thư viện UI hoặc dependency mới",
+    "Không bỏ bước xem trước/xác nhận và không xóa vĩnh viễn file",
+    "Không commit nếu chưa được phép (đã được phép commit sau task)"
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Màn Nhóm trùng phân trang thật 25 nhóm/trang với nút Trang trước/Trang sau và nhãn Trang x/y; tìm kiếm/lọc theo tên file hoặc đường dẫn vẫn hoạt động và hiển thị rõ tổng số nhóm, số bản, tổng dung lượng thu hồi cùng phạm vi đang xem.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-capture-1",
+        "ev-check-ui-tests-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Có nút Áp dụng trang này (N file) chỉ áp dụng các bản đã chọn trong các nhóm thuộc trang hiện tại, đi qua xem trước (preview) và modal xác nhận rồi mới gọi apply; sau khi thành công nhóm đã xử lý được bỏ khỏi danh sách và lựa chọn, có thể duyệt trang tiếp; nếu kết quả không trọn vẹn thì cảnh báo cần quét lại; không đụng tới nhóm ở trang khác.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-capture-1",
+        "ev-check-ui-tests-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Danh sách nhóm gọn hơn và có màu hơn (padding/gap nhỏ hơn, nhóm có điểm nhấn màu ở viền/header chip, badge màu theo trạng thái) nhưng vẫn đủ thông tin, không tràn ngang ở 1280x800 và 900x600 cả hai theme, giữ trợ năng; toàn bộ test UI/Rust, build và ảnh chụp kiểm chứng đều pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-capture-1",
+        "ev-check-suite-1",
+        "ev-check-ui-build-1",
+        "ev-check-ui-tests-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "ui/src/App.tsx",
+    "ui/src/screens/GroupsScreen.tsx",
+    "ui/src/strings.ts",
+    "ui/src/styles.css",
+    "ui/tests/screens.test.tsx",
+    ".harnix/tmp/ui-check/**"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "check-ui-tests",
+      "description": "Test giao diện Nhóm trùng, phân trang, áp dụng từng trang và các luồng liên quan",
+      "command": "npm run test -- groups screens uifixes flow contract",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-ui-build",
+      "description": "Build TypeScript và Vite",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-capture",
+      "description": "Chụp ảnh kiểm chứng các màn hình ở 2 theme, 2 kích thước",
+      "command": "node .harnix/tmp/ui-check/capture.mjs",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test Rust workspace",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-ui-tests-1",
+      "checkId": "check-ui-tests",
+      "recordedAt": "2026-12-20T11:44:59.640+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- groups screens uifixes flow contract — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "ecdcf161a18b4bee574c55048dd7535d600bc0833d7ccdcbeecc5caacb9777b9",
+      "durationMs": 15147
+    },
+    {
+      "id": "ev-check-ui-build-1",
+      "checkId": "check-ui-build",
+      "recordedAt": "2026-12-20T11:45:05.963+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "31af53fbfe6d156e865494d560bae5ff63b0e52263bfb5e82a5d3917f12000e0",
+      "durationMs": 1578
+    },
+    {
+      "id": "ev-check-capture-1",
+      "checkId": "check-capture",
+      "recordedAt": "2026-12-20T11:45:46.588+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node .harnix/tmp/ui-check/capture.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "652467bb41794ca2a1e8f6783d56f9d365928c00f96293302189b4b85c1b1ac1",
+      "durationMs": 31980
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T11:46:15.123+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "dd262410c2afd97e6eba1306e5430e940dcb346b8e923fcd4b32f03cee8f589f",
+      "durationMs": 19635
+    }
+  ],
+  "decisions": [
+    {
+      "id": "d-pagination-page-apply",
+      "text": "Phân trang thật 25 nhóm/trang và áp dụng riêng trang hiện tại qua preview + modal xác nhận; sau khi apply trọn vẹn thì bỏ nhóm đã xử lý khỏi danh sách cục bộ để duyệt trang tiếp, không đổi backend",
+      "rationale": "Tận dụng API preview/apply hiện có, giữ an toàn Thùng rác/hoàn tác; backend chỉ cập nhật nhóm sau quét lại nên cần cập nhật danh sách cục bộ cho luồng duyệt từng trang"
+    },
+    {
+      "id": "d-compact-color",
+      "text": "Làm gọn padding/gap/kích thước chữ của nhóm và thêm màu bằng token sẵn có (viền nhóm, chip header, badge trạng thái)",
+      "rationale": "Không thêm màu mới ngoài token để giữ kiểm tra tương phản/theme; giảm chiều cao mỗi nhóm để xem nhiều nhóm hơn"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-local-group-removal",
+      "text": "Sau khi áp dụng trang thành công, danh sách nhóm được cập nhật cục bộ trong phiên làm việc; nếu người dùng đổi cài đặt quy tắc giữ hoặc quét lại thì backend sẽ đồng bộ lại từ DB/đĩa",
+      "severity": "medium"
+    }
+  ],
+  "createdAt": "2026-12-20T11:40:50.069+07:00",
+  "updatedAt": "2026-12-20T11:46:41.223+07:00",
+  "completedAt": "2026-12-20T11:46:41.223+07:00"
+}

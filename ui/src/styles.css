@@ -668,6 +668,31 @@ ul.blocked { padding-left: var(--space-8); }
 .rulesets strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .rename .row > button { flex: 0 0 auto; }
 
+/* Compact, colour-coded duplicate groups and page controls */
+.groups { gap: 8px; margin: 10px 0; }
+.group { padding: 10px 12px; border-left: 4px solid var(--primary); background: linear-gradient(180deg, var(--surface), var(--surface-2)); }
+.group:nth-child(3n + 2) { border-left-color: var(--badge-ext-text); }
+.group:nth-child(3n) { border-left-color: var(--warn-border); }
+.group > header { gap: 4px 8px; }
+.group > header strong { padding: 1px 8px; border-radius: 999px; color: var(--primary-text); background: linear-gradient(135deg, var(--primary), var(--primary-active)); font-size: var(--font-xs); }
+.group > header > span { padding: 1px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); font-size: var(--font-xs); }
+.group > header > span:last-child { color: var(--ok-text); background: var(--ok-bg); border-color: transparent; font-weight: 600; }
+.group-toggle { min-height: 24px; padding: 2px 7px; font-size: var(--font-xs); }
+.group > .note { margin: 4px 0; }
+.group > .group-keep-reason { display: inline-block; margin: 4px 0 2px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-soft); font-size: var(--font-xs); }
+.group > .group-lock-note { margin: 2px 0; font-size: var(--font-xs); }
+.group > ul:not(.compare) > li { gap: 4px 8px; padding: 3px 4px; border-radius: var(--radius-sm); }
+.group > ul:not(.compare) > li:hover { background: var(--surface-2); }
+.group > ul:not(.compare) > li > label { gap: 4px; font-size: var(--font-xs); }
+.group > ul:not(.compare) > li > code { flex: 1 1 220px; font-size: var(--font-xs); }
+.group > ul:not(.compare) > li > button { min-height: 28px; padding: 3px 9px; font-size: var(--font-xs); }
+.group > ul:not(.compare) > li .badge { padding: 1px 7px; font-size: 0.72rem; }
+.badge.keep-detail[data-rank="0"] { color: var(--ok-text); background: var(--ok-bg); border-color: transparent; font-weight: 600; }
+.groups-pager { display: flex; align-items: center; justify-content: center; gap: var(--space-3); margin: 10px 0 0; }
+.groups-pager button { min-height: 32px; padding: 4px 10px; font-size: var(--font-sm); }
+.groups-pager .note { margin: 0; }
+.page-result { margin: 4px 0 8px; font-weight: 600; }
+
 /* Narrow desktop window (Tauri minimum is 900x600) */
 @media (max-width: 900px) {
   .app { display: block; }

@@ -122,6 +122,21 @@ export function App({ api }: { api: Api }) {
             onKeep={(g, id) => setSelection((s) => keepOnly(s, g, id))}
             onGoScan={() => go("scan")}
             onToPlan={() => go("plan")}
+            onPageApplied={(ids, clean) => {
+              if (clean) {
+                const drop = new Set(ids);
+                setGroups((cur) => (cur ? cur.filter((g) => !drop.has(g.id)) : cur));
+                setSelection((s) => {
+                  const next = { ...s };
+                  for (const id of ids) delete next[id];
+                  return next;
+                });
+              } else {
+                setNeedsRescan(true);
+              }
+              setDataVersion((v) => v + 1);
+              setPlanVersion((v) => v + 1);
+            }}
           />
         )}
         {kept("organize", <OrganizeScreen api={api} onError={fail} active={screen === "organize"} version={dataVersion} />)}
