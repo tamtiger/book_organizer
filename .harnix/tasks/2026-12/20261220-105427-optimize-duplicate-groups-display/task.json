@@ -1,0 +1,190 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-105427-optimize-duplicate-groups-display",
+  "title": "Tối ưu hiển thị danh sách nhóm trùng",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Tối ưu màn Nhóm trùng cho danh sách lớn (hàng trăm file/nhiều nhóm): phân trang hoặc tải theo lô, tìm kiếm/lọc nhanh, rút gọn đường dẫn dài, thẻ nhóm gọn có thu gọn/mở rộng và tóm tắt rõ ràng, giữ nguyên mọi hành vi chọn giữ/bỏ và lập kế hoạch.",
+  "nonGoals": [],
+  "epicId": "20261220-104112-keep-rules-config-ui",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Danh sách nhóm trùng được phân trang hoặc tải theo lô (không render toàn bộ vô hạn với kho lớn), có tìm kiếm/lọc nhanh theo tên file hoặc đường dẫn và hiển thị rõ tổng số nhóm, số bản, tổng dung lượng thu hồi cùng trạng thái lọc hiện tại.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-capture-1",
+        "ev-check-ui-tests-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Mỗi nhóm gọn hơn: đường dẫn dài được rút gọn vừa khung kèm title/tooltip hoặc cách xem đầy đủ, nhóm có thể thu gọn/mở rộng, không lặp lại ghi chú dài trên mọi dòng; thao tác chọn bỏ, Giữ bản này, Giữ bản/Xem kế hoạch vẫn hoạt động đúng cho mọi nhóm kể cả nhóm ở trang sau hoặc sau khi lọc.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-capture-1",
+        "ev-check-ui-tests-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Không thay đổi API/DTO hay logic chọn bản giữ; toàn bộ test giao diện và Rust, build TypeScript/Vite và bộ ảnh chụp 1280x800/900x600 cả hai theme đều pass, không tràn ngang và giữ trợ năng (aria, label, bàn phím).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-capture-1",
+        "ev-check-suite-1",
+        "ev-check-ui-build-1",
+        "ev-check-ui-tests-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test Rust workspace",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**",
+        "src-tauri/tests/**"
+      ]
+    },
+    {
+      "id": "check-ui-tests",
+      "description": "Test man Nhom trung va cac luong chon ban giu/lap ke hoach lien quan",
+      "command": "npm run test -- groups screens uifixes flow contract",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-ui-build",
+      "description": "Build TypeScript va Vite",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package-lock.json",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-capture",
+      "description": "Chạy UI và chụp ảnh kiểm chứng màn Nhóm trùng và các màn chính ở 2 theme, 2 kích thước",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ],
+      "command": "node .harnix/tmp/ui-check/capture.mjs"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-ui-tests-1",
+      "checkId": "check-ui-tests",
+      "recordedAt": "2026-12-20T11:18:10.831+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- groups screens uifixes flow contract — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "ba4e1ed67e8d970f1bf21d8aad0f5a575b32cac0bd1b3f2235923c7e090beb31",
+      "durationMs": 12828
+    },
+    {
+      "id": "ev-check-ui-build-1",
+      "checkId": "check-ui-build",
+      "recordedAt": "2026-12-20T11:18:20.713+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "4962ef0d3f93093cbc32a1cf139983ac11ad7255d06a8a2743590655afe99da1",
+      "durationMs": 1313
+    },
+    {
+      "id": "ev-check-capture-1",
+      "checkId": "check-capture",
+      "recordedAt": "2026-12-20T11:18:56.382+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node .harnix/tmp/ui-check/capture.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "82bc46d070e1a0096134955ec5e4f96a822ccbdf8971488716e1fd4e86f07676",
+      "durationMs": 31859
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T11:19:24.944+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "3721307fed263e715f4c0ffafeefb4ff97c536b9e213faf439f1d1339e0d54b4",
+      "durationMs": 17676
+    }
+  ],
+  "relevantPaths": [],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-20T10:54:27.020+07:00",
+  "updatedAt": "2026-12-20T11:19:50.401+07:00",
+  "decisions": [
+    {
+      "id": "d-ui-only-pagination",
+      "text": "Tối ưu thuần phía UI (phân trang hoặc tải theo lô, rút gọn đường dẫn, thu gọn nhóm); không đổi DTO/API hay logic selection/canMark",
+      "rationale": "Đủ giải quyết danh sách hàng trăm file mà không đổi hợp đồng backend; mọi thay đổi được kiểm chứng bằng test giao diện và ảnh chụp"
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r-selection-filter",
+      "text": "Lọc/phân trang có thể làm người dùng tưởng mất lựa chọn hoặc không thấy nhóm đang có file được chọn; cần giữ selection theo id và hiển thị tổng đã chọn độc lập với trang/lọc",
+      "severity": "medium"
+    }
+  ],
+  "completedAt": "2026-12-20T11:19:50.401+07:00"
+}

@@ -6,7 +6,7 @@ Mở rộng quy tắc chọn bản giữ và giải thích ưu tiên
 
 ## Next task
 
-- `20261220-105427-optimize-duplicate-groups-display` — Tối ưu hiển thị danh sách nhóm trùng (`planning`)
+Không còn task nào chưa hoàn tất.
 
 ## Members (5 tasks)
 
@@ -16,7 +16,7 @@ Mở rộng quy tắc chọn bản giữ và giải thích ưu tiên
 | 2 | `20261220-104114-keep-preferred-folder-names` | Ưu tiên thư mục theo tên trong danh sách ưu tiên | `full` | `completed` |
 | 3 | `20261220-104115-group-keep-reason-breakdown` | Hiển thị lý do và điểm ưu tiên từng bản trong nhóm trùng | `full` | `completed` |
 | 4 | `20261220-104429-skip-project-folder-files` | Bỏ qua file nằm trong thư mục dự án khi quét | `full` | `completed` |
-| 5 | `20261220-105427-optimize-duplicate-groups-display` | Tối ưu hiển thị danh sách nhóm trùng | `full` | `planning` |
+| 5 | `20261220-105427-optimize-duplicate-groups-display` | Tối ưu hiển thị danh sách nhóm trùng | `full` | `completed` |
 
 ## Task Overview & Scope
 
@@ -46,6 +46,6 @@ Mở rộng quy tắc chọn bản giữ và giải thích ưu tiên
 
 ### 5. `20261220-105427-optimize-duplicate-groups-display` — Tối ưu hiển thị danh sách nhóm trùng
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Tối ưu màn Nhóm trùng cho danh sách lớn (hàng trăm file/nhiều nhóm): phân trang hoặc tải theo lô, tìm kiếm/lọc nhanh, rút gọn đường dẫn dài, thẻ nhóm gọn có thu gọn/mở rộng và tóm tắt rõ ràng, giữ nguyên mọi hành vi chọn giữ/bỏ và lập kế hoạch.
 - **Tiêu chí nghiệm thu:** 3 tiêu chí

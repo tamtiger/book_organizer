@@ -215,6 +215,47 @@ describe("groups screen", () => {
     expect(screen.getAllByText("Ngày sửa mới hơn")).toHaveLength(3);
   });
 
+  it("filters groups by path and keeps totals and selection independent of the filter", async () => {
+    const api = fakeApi();
+    const user = await toGroups(api);
+    expect(screen.getByText(/2 nhóm · 5 bản · có thể thu hồi/)).toBeInTheDocument();
+    const search = screen.getByLabelText("Tìm theo tên file hoặc đường dẫn");
+    await user.type(search, "b.pdf");
+    expect(screen.queryByText("D:\\Sach\\1\\a.pdf")).not.toBeInTheDocument();
+    expect(screen.getByText("D:\\Sach\\4\\b.pdf")).toBeInTheDocument();
+    expect(screen.getByText(/1 \/ 1 nhóm khớp \(tổng 2 nhóm\)/)).toBeInTheDocument();
+    expect(screen.getByText(/3 file được chọn bỏ/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Xóa lọc" }));
+    expect(screen.getByText("D:\\Sach\\1\\a.pdf")).toBeInTheDocument();
+  });
+
+  it("shows 25 groups at a time and loads more on demand", async () => {
+    const many = Array.from({ length: 27 }, (_, i) => mkGroup(`g${i + 1}`, `x${i + 1}.pdf`, 100, [i * 2 + 1, i * 2 + 2]));
+    const api = fakeApi({ groups: many });
+    const user = await toGroups(api);
+    expect(await screen.findByText(/Hiển thị 25 \/ 27 nhóm/)).toBeInTheDocument();
+    expect(screen.getByText("D:\\Sach\\1\\x1.pdf")).toBeInTheDocument();
+    expect(screen.queryByText("D:\\Sach\\51\\x26.pdf")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Hiện thêm nhóm \(25\/27\)/ }));
+    expect(await screen.findByText(/Hiển thị 27 \/ 27 nhóm/)).toBeInTheDocument();
+    expect(screen.getByText("D:\\Sach\\53\\x27.pdf")).toBeInTheDocument();
+  });
+
+  it("collapses a group and shows a shortened long path with the full path in title", async () => {
+    const longPath = "D:\\ProjectAcer\\Other\\Kinh doanh\\Jason-Barron-MBA-Bang-Hinh-The-Visual-MBA.pdf";
+    const g = mkGroup("g-long", "x.pdf", 2048, [101, 102]);
+    g.members[0]!.path = longPath;
+    const api = fakeApi({ groups: [g] });
+    const user = await toGroups(api);
+    const code = screen.getByTitle(longPath);
+    expect(code.textContent).not.toBe(longPath);
+    expect(code.textContent).toContain("…");
+    await user.click(screen.getByRole("button", { name: "Thu gọn nhóm" }));
+    expect(screen.queryByTitle(longPath)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mở rộng nhóm" }));
+    expect(screen.getByTitle(longPath)).toBeInTheDocument();
+  });
+
   it("shows a positive message when nothing is duplicated", async () => {
     const api = fakeApi({ groups: [] });
     await toGroups(api);

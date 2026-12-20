@@ -330,6 +330,15 @@ export const S = {
     rescan: "Danh sách đã cũ sau khi áp dụng hoặc hoàn tác nên tạm khóa. Hãy quét lại để cập nhật.",
     goScan: "Đến màn Quét",
     safeNote: "Chưa có gì bị thay đổi. Việc chọn ở đây chỉ để lập kế hoạch ở bước sau.",
+    search: "Tìm theo tên file hoặc đường dẫn",
+    clearFilter: "Xóa lọc",
+    noMatch: (q: string) => `Không có nhóm nào khớp “${q}”.`,
+    totals: (groups: number, copies: number, size: string) => `${groups} nhóm · ${copies} bản · có thể thu hồi ${size}`,
+    shownGroups: (shown: number, filtered: number, total: number, filtering: boolean) =>
+      filtering ? `Hiển thị ${shown} / ${filtered} nhóm khớp (tổng ${total} nhóm).` : `Hiển thị ${shown} / ${total} nhóm.`,
+    moreGroups: (shown: number, total: number) => `Hiện thêm nhóm (${shown}/${total})`,
+    collapse: "Thu gọn nhóm",
+    expand: "Mở rộng nhóm",
   },
   plan: {
     title: "Kế hoạch",

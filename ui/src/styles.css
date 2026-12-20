@@ -364,7 +364,16 @@ fieldset > ul > li button, fieldset > ol > li button { min-height: 28px; padding
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 .group:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); }
-.group > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-4); }
+.group > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-4); }
+.group-toggle { min-height: 28px; padding: 3px 9px; color: var(--text-muted); font-size: var(--font-xs); box-shadow: none; }
+.group-lock-note { margin: 2px 0 6px; }
+.group > ul:not(.compare) > li > code { flex: 1 1 220px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.groups-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin: 10px 0 4px; }
+.groups-totals { margin: 0; color: var(--text-soft); font-weight: 600; }
+.groups-search { display: flex; flex: 1 1 280px; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
+.groups-search input { flex: 1 1 240px; max-width: 360px; min-width: 0; }
+.groups-shown { margin: 0 0 10px; }
+.groups-more { margin: 10px 0 0; text-align: center; }
 .group > header strong { font-size: var(--font-md); }
 .group > header span { color: var(--text-muted); font-size: var(--font-sm); }
 .group > ul:not(.compare) { display: flex; flex-direction: column; gap: 2px; margin: var(--space-2) 0 0; padding: 0; list-style: none; }
