@@ -9,9 +9,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::classify::{
-    Facts, Rule, RuleKind, SEM_FLOOR, SEM_MIN_EXAMPLES, Semantic, TEMPLATE_VI, Thresholds, TopicDef, rule_key, suggest,
+    FICTION_GROUP_NAME, Facts, PreparedTopics, Rule, RuleKind, SEM_MIN_EXAMPLES, SEM_TOP_K, Semantic,
+    TEMPLATE_CHILDREN_VI, TEMPLATE_FICTION_VI, TEMPLATE_VI, Thresholds, TopicDef, choose_semantic, effective_title,
+    legacy_template_matched, rule_key, suggest_matches_prepared, suggest_prepared,
 };
-use crate::embed::{Centroid, SparseVec, embed, text_of};
+use crate::embed::{SparseVec, embed_classify, text_of};
 use crate::metadata::pdf_thumbnail;
 use crate::service::{ErrorDto, Service, sqlite_err, store_err};
 use crate::settings::Settings;
@@ -44,6 +46,8 @@ pub struct SuggestionDto {
     /// Added to the library since the "new books" list was last cleared.
     pub is_new: bool,
     pub topic_id: Option<i64>,
+    /// Secondary topic tags (never includes `topic_id`).
+    pub tag_ids: Vec<i64>,
     pub confidence: f64,
     /// `assigned` (the user chose it), `high`, `medium` or `low`.
     pub level: String,
@@ -103,6 +107,50 @@ pub struct AssignResultDto {
     pub rules_added: u64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TagDto {
+    pub file_ids: Vec<i64>,
+    pub topic_id: i64,
+    /// `true` adds the tag, `false` removes it.
+    pub add: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TagResultDto {
+    pub updated: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TemplateApplyDto {
+    pub topics: Vec<TopicDto>,
+    pub created_topics: u64,
+    pub assigned: u64,
+    pub tagged: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClassificationExclusionDto {
+    pub id: i64,
+    pub path: String,
+    /// `file` or `folder`.
+    pub kind: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExclusionChangeDto {
+    pub id: i64,
+    pub path: String,
+    pub kind: String,
+    pub added: bool,
+    pub hidden_files: u64,
+}
+
 pub(super) fn err(code: &str, msg: &str) -> ErrorDto {
     ErrorDto::new(code, msg)
 }
@@ -127,8 +175,11 @@ pub(super) fn split_keywords(s: &str) -> Vec<String> {
 }
 
 mod ctx;
+mod exclusions;
 mod suggest;
 mod topics;
 
 pub(crate) use ctx::*;
+pub(crate) use exclusions::*;
 use topics::*;
+pub(crate) use topics::{migrate_v12, migrate_v13, migrate_v14, refresh_template_keywords};

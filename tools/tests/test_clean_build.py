@@ -1,5 +1,6 @@
 """Test cho tools/clean_build.py: dry-run không xóa gì, apply chỉ xóa trong target, chốt an toàn."""
 
+import json
 import os
 import subprocess
 import sys
@@ -19,6 +20,12 @@ def make_repo(root: Path) -> Path:
     keep = root / "target" / "debug" / "deps"
     keep.mkdir(parents=True)
     (keep / "dep.rlib").write_bytes(b"y" * 100)
+    bundle = root / "target" / "release" / "bundle" / "nsis"
+    bundle.mkdir(parents=True)
+    (bundle / "Book Organizer_1.0.0_x64-setup.exe").write_bytes(b"z" * 1024)
+    debug_bundle = root / "target" / "debug" / "bundle" / "nsis"
+    debug_bundle.mkdir(parents=True)
+    (debug_bundle / "Book Organizer_1.0.0_x64-setup.exe").write_bytes(b"w" * 512)
     (root / "src.txt").write_text("không được xóa", encoding="utf-8")
     return root
 
@@ -36,12 +43,15 @@ class CleanBuild(unittest.TestCase):
     def test_dry_run_deletes_nothing_and_reports_estimate(self):
         self.assertEqual(self.run_tool(False), 0)
         self.assertTrue((self.repo / "target/debug/incremental/cache.bin").exists())
+        self.assertTrue((self.repo / "target/release/bundle/nsis/Book Organizer_1.0.0_x64-setup.exe").exists())
         self.assertTrue(any("dry-run" in l for l in self.lines))
         self.assertTrue(any("Ước tính giải phóng" in l for l in self.lines))
 
-    def test_apply_removes_incremental_only(self):
+    def test_apply_removes_incremental_and_old_bundles_only(self):
         self.assertEqual(self.run_tool(True), 0)
         self.assertFalse((self.repo / "target/debug/incremental").exists())
+        self.assertFalse((self.repo / "target/release/bundle").exists())
+        self.assertFalse((self.repo / "target/debug/bundle").exists())
         self.assertTrue((self.repo / "target/debug/deps/dep.rlib").exists())
         self.assertTrue((self.repo / "src.txt").exists())
 
@@ -78,6 +88,13 @@ class CleanBuild(unittest.TestCase):
         r = subprocess.run([sys.executable, str(script), "--repo", str(self.repo)], env=env, capture_output=True)
         self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
         self.assertIn("dry-run".encode(), r.stdout)
+
+    def test_tauri_release_build_runs_cleanup_before_building_the_frontend(self):
+        root = clean_build.repo_root()
+        conf = json.loads((root / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
+        cmd = conf["build"]["beforeBuildCommand"]
+        self.assertIn("clean_build.py --apply", cmd)
+        self.assertLess(cmd.index("clean_build.py --apply"), cmd.index("npm --prefix ../ui run build"))
 
     def test_human_sizes(self):
         self.assertEqual(clean_build.human(512), "512 B")

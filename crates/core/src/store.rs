@@ -6,7 +6,7 @@ use std::path::Path;
 use rusqlite::Connection;
 
 /// Schema version this build understands.
-pub const SCHEMA_VERSION: u32 = 9;
+pub const SCHEMA_VERSION: u32 = 14;
 
 #[derive(Debug)]
 pub enum StoreError {
@@ -184,6 +184,25 @@ ALTER TABLE ops ADD COLUMN started_at INTEGER;
 ALTER TABLE ops ADD COLUMN ended_at INTEGER;
 ";
 
+/// Classification exclusions and secondary topic tags. The duplicate file rows left by older
+/// scanners are folded in Rust right after this batch, inside the same transaction.
+pub const MIGRATION_V10: &str = "
+CREATE TABLE classification_exclusions (
+    id         INTEGER PRIMARY KEY,
+    path       TEXT NOT NULL,
+    path_key   TEXT NOT NULL UNIQUE,
+    is_folder  INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE file_tags (
+    file_id    INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+    topic_id   INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (file_id, topic_id)
+);
+CREATE INDEX file_tags_topic ON file_tags(topic_id);
+";
+
 pub struct Store {
     conn: Connection,
 }
@@ -226,6 +245,37 @@ impl Store {
             if found < version {
                 conn.execute_batch(&format!("BEGIN; {sql} PRAGMA user_version = {version}; COMMIT;"))?;
             }
+        }
+        if found < 10 {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(MIGRATION_V10)?;
+            crate::scanner_roots::dedupe_duplicate_file_rows(&tx)?;
+            tx.execute_batch("PRAGMA user_version = 10;")?;
+            tx.commit()?;
+        }
+        if found < 11 {
+            let tx = conn.unchecked_transaction()?;
+            crate::service_classify::refresh_template_keywords(&tx)?;
+            tx.execute_batch("PRAGMA user_version = 11;")?;
+            tx.commit()?;
+        }
+        if found < 12 {
+            let tx = conn.unchecked_transaction()?;
+            crate::service_classify::migrate_v12(&tx)?;
+            tx.execute_batch("PRAGMA user_version = 12;")?;
+            tx.commit()?;
+        }
+        if found < 13 {
+            let tx = conn.unchecked_transaction()?;
+            crate::service_classify::migrate_v13(&tx)?;
+            tx.execute_batch("PRAGMA user_version = 13;")?;
+            tx.commit()?;
+        }
+        if found < 14 {
+            let tx = conn.unchecked_transaction()?;
+            crate::service_classify::migrate_v14(&tx)?;
+            tx.execute_batch("PRAGMA user_version = 14;")?;
+            tx.commit()?;
         }
         Ok(Store { conn })
     }

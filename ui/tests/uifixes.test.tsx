@@ -54,6 +54,7 @@ const sug = (id: number, title: string, over: Partial<SuggestionDto> = {}): Sugg
   isScan: false,
   isNew: false,
   topicId: 1,
+  tagIds: [],
   confidence: 0.9,
   level: "high",
   assigned: false,

@@ -53,7 +53,7 @@ Phạm vi hiển thị: `bo_app` và test tích hợp chỉ dùng API `pub` (cá
 6. Sau khi thực thi, `files.path` được cập nhật để phản ánh vị trí mới.
 
 ## Mô hình dữ liệu (SQLite, theo `crates/core/src/store.rs`)
-Phiên bản schema nằm ở `PRAGMA user_version` (hiện là **9**); mở một DB có phiên bản cao hơn bản app thì từ chối thay vì ghi đè. Mỗi migration chạy trong một transaction cùng với việc tăng `user_version`.
+Phiên bản schema nằm ở `PRAGMA user_version` (hiện là **14**); mở một DB có phiên bản cao hơn bản app thì từ chối thay vì ghi đè. Mỗi migration chạy trong một transaction cùng với việc tăng `user_version`.
 
 | Migration | Thêm |
 |---|---|
@@ -66,8 +66,13 @@ Phiên bản schema nằm ở `PRAGMA user_version` (hiện là **9**); mở m�
 | V7 | `rename_rulesets(id, name, rules_json, created_at)` |
 | V8 | `files.first_run` (lần quét đầu tiên thấy file, dùng cho "sách mới") |
 | V9 | `ops.started_at`, `ops.ended_at` (giây Unix của thao tác xóa) để tìm mục Thùng rác **trong đúng khoảng thời gian của thao tác đó**; NULL với thao tác cũ (tra cứu không có khoảng thời gian) |
+| V10 | `classification_exclusions(id, path, path_key, is_folder, created_at)` (loại file/thư mục khỏi Phân loại, không đụng đĩa), `file_tags(file_id, topic_id, created_at)` (thẻ thể loại phụ) và dọn một lần các dòng `files` trùng đường dẫn logic do bản quét cũ để lại |
+| V11 | Bổ sung từ khóa mẫu còn thiếu vào các chủ đề mẫu hiện có (theo tên, và theo chủ đề cha với thể loại truyện), giữ nguyên từ khóa riêng của người dùng; không đổi assignment/thẻ/loại trừ |
+| V12 | `assignments.source` (`legacy`/`manual`/`template`), tạo chủ đề con dưới các chủ đề cha hiện có, bổ sung từ khóa mẫu, và phân loại lại một lần assignment `legacy` do bộ mẫu cũ tạo (cập nhật assignment + tính lại thẻ phụ, hoặc gỡ nếu không còn khớp; assignment không khớp thuật toán cũ được giữ nguyên và đánh dấu `manual`); không đụng file trên đĩa |
+| V13 | Bổ sung từ khóa mẫu mới (tác giả/series trinh thám như Phạm Cao Củng, Maurice Leblanc/Arsène Lupin, Tần Minh…) và phân loại lại assignment `source = 'template'` theo thuật toán/từ khóa hiện tại; giữ nguyên assignment `manual` |
+| V14 | Thẻ phụ tự sinh nay chỉ lấy từ khớp trực tiếp tiêu đề; gỡ các thẻ phụ cũ (trên assignment `source = 'template'`) vốn chỉ được sinh từ subject/mô tả nhưng không khớp tiêu đề, giữ nguyên thẻ không thuộc tập tự sinh cũ và các thẻ người dùng tự gắn; không đổi assignment, không đụng file trên đĩa |
 
-Ghi chú: `flags` là bit (1 = reparse/symlink/junction, 2 = cloud-only); file khóa hoặc không đọc được có `status = 'error'` kèm `error_reason`. `ops.kind` là `delete` hoặc `move` (đổi tên là `move` trong cùng thư mục); `ops.state` đi qua `pending` → `in_progress` → `done`, hoặc `failed`/`skipped`/`undone`/`undo_skipped` kèm `reason`. Các bảng `dup_groups`, `suggestions`, `plans`, `exclusions`, `learned_rules` trong bản đề xuất ban đầu **không tồn tại**: nhóm trùng và gợi ý được tính khi cần, loại trừ nằm trong tham số quét, quy tắc học nằm ở `topic_rules`.
+Ghi chú: `flags` là bit (1 = reparse/symlink/junction, 2 = cloud-only); file khóa hoặc không đọc được có `status = 'error'` kèm `error_reason`. `ops.kind` là `delete` hoặc `move` (đổi tên là `move` trong cùng thư mục); `ops.state` đi qua `pending` → `in_progress` → `done`, hoặc `failed`/`skipped`/`undone`/`undo_skipped` kèm `reason`. Các bảng `dup_groups`, `suggestions`, `plans`, `learned_rules` trong bản đề xuất ban đầu **không tồn tại**: nhóm trùng và gợi ý được tính khi cần, loại trừ nằm trong tham số quét, quy tắc học nằm ở `topic_rules`; `classification_exclusions` và `file_tags` là dữ liệu người dùng của Phân loại.
 
 ## Quyết định thiết kế chính
 - **Pipeline có thể tiếp tục**: kết quả hash và metadata được ghi theo lô nên quét lại chỉ làm phần còn thiếu; journal của áp dụng/di chuyển được đối chiếu lại khi khởi động.

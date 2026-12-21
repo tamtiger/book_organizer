@@ -203,7 +203,7 @@ describe("ac-2 chọn giao diện trong Cài đặt", () => {
     const mm = mockMatchMedia(false);
     localStorage.setItem("bo-theme", "system");
     const { unmount } = await open();
-    expect(mm.listeners.size).toBe(1);
+    await waitFor(() => expect(mm.listeners.size).toBe(1));
     unmount();
     await waitFor(() => expect(mm.listeners.size).toBe(0));
   });

@@ -10,10 +10,11 @@ use std::time::{Duration, Instant};
 
 use bo_core::control::ScanControl;
 use bo_core::service::{
-    ApplyResultDto, AssignDto, AssignResultDto, ClassificationReportDto, ClustersDto, ErrorDto, ExportResultDto,
-    GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto, ProgressDto, RecoverResultDto, RenamePlanDto,
-    RenameRequestDto, RootDto, RulesetDto, ScanErrorDto, ScanResultDto, SelectionDto, Service, SettingsDto,
-    SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TopicDto, UndoResultDto,
+    ApplyResultDto, AssignDto, AssignResultDto, ClassificationExclusionDto, ClassificationReportDto, ClustersDto,
+    ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto,
+    ProgressDto, RecoverResultDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto, ScanErrorDto, ScanResultDto,
+    SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto,
+    TemplateApplyDto, TopicDto, UndoResultDto,
 };
 
 #[derive(Debug, Clone)]
@@ -324,8 +325,28 @@ impl Core {
         self.service.topics()
     }
 
-    pub fn apply_template(&self) -> Result<Vec<TopicDto>, ErrorDto> {
+    pub fn apply_template(&self) -> Result<TemplateApplyDto, ErrorDto> {
         self.service.apply_template()
+    }
+
+    pub fn tag_files(&self, t: &TagDto) -> Result<TagResultDto, ErrorDto> {
+        self.service.tag_files(t)
+    }
+
+    pub fn classification_exclusions(&self) -> Result<Vec<ClassificationExclusionDto>, ErrorDto> {
+        self.service.classification_exclusions()
+    }
+
+    pub fn exclude_file(&self, file_id: i64) -> Result<ExclusionChangeDto, ErrorDto> {
+        self.service.exclude_file(file_id)
+    }
+
+    pub fn exclude_folder(&self, file_id: i64) -> Result<ExclusionChangeDto, ErrorDto> {
+        self.service.exclude_folder(file_id)
+    }
+
+    pub fn restore_classification_exclusion(&self, id: i64) -> Result<(), ErrorDto> {
+        self.service.restore_classification_exclusion(id)
     }
 
     pub fn add_topic(&self, name: &str, parent_id: Option<i64>) -> Result<TopicDto, ErrorDto> {

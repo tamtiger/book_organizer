@@ -15,11 +15,13 @@ fn topics() -> Vec<TopicDef> {
         TopicDef {
             id: 1,
             name: "Nấu ăn".into(),
+            parent_id: None,
             keywords: vec![],
         },
         TopicDef {
             id: 2,
             name: "Máy tính".into(),
+            parent_id: None,
             keywords: vec![],
         },
     ]
@@ -62,14 +64,16 @@ fn semantic_signal_scales_with_similarity_and_explains_itself() {
         weak.confidence
     );
     assert_eq!(weak.level, Level::Low, "yếu thì vào hàng chờ Cần xem");
-    let mid = s(0.2, 5);
-    assert_eq!(mid.level, Level::Medium, "{}", mid.confidence);
     let full = s(0.95, 5);
     assert!((full.confidence - W_SEMANTIC_MAX).abs() < 1e-9);
-    assert_eq!(full.level, Level::High);
+    assert_eq!(
+        full.level,
+        Level::Medium,
+        "tín hiệu ngữ nghĩa một mình tối đa chỉ Trung bình"
+    );
     assert_eq!(full.reasons[0].signal, "semantic");
     assert!(
-        full.reasons[0].text.contains("5 sách")
+        full.reasons[0].text.contains("3 sách")
             && full.reasons[0].text.contains("Nấu ăn")
             && full.reasons[0].text.contains("95%"),
         "{}",
@@ -83,11 +87,13 @@ fn semantic_combines_with_keywords_and_picks_the_better_topic() {
         TopicDef {
             id: 1,
             name: "A".into(),
+            parent_id: None,
             keywords: vec!["rust".into()],
         },
         TopicDef {
             id: 2,
             name: "B".into(),
+            parent_id: None,
             keywords: vec![],
         },
     ];
@@ -108,7 +114,7 @@ fn semantic_combines_with_keywords_and_picks_the_better_topic() {
         ..Default::default()
     };
     let s = suggest(&f, &tps, &[], &Thresholds::default());
-    // A: title 0.65 plus semantic (0.5 -> 0.8 * 1.0) beats B's semantic alone
+    // A: title 0.65 plus semantic (0.5 -> full 0.6) beats B's semantic alone (0.6)
     assert_eq!(s.topic_id, Some(1));
     assert_eq!(
         s.reasons.iter().map(|r| r.signal).collect::<Vec<_>>(),
@@ -159,10 +165,10 @@ fn by(items: &[bo_core::service::SuggestionDto], name: &str) -> bo_core::service
 
 fn library(e: &Env) {
     for (i, t) in [
-        "Công thức nấu ăn gia đình",
-        "Nấu ăn ngon mỗi ngày",
-        "Món ăn Việt nấu ăn",
-        "Bí quyết nấu ăn",
+        "Công thức nấu ăn gia đình đơn giản",
+        "Nấu ăn ngon mỗi ngày đơn giản",
+        "Món ăn Việt nấu ăn đơn giản",
+        "Bí quyết nấu ăn đơn giản",
     ]
     .iter()
     .enumerate()
@@ -209,6 +215,46 @@ fn teach(e: &Env) -> (i64, i64) {
         })
         .unwrap();
     (cook, code)
+}
+
+#[test]
+fn old_untrusted_assignments_do_not_teach_semantic_neighbours() {
+    let e = env();
+    let topic = e
+        .svc
+        .add_topic("Khoa học - Toán học", None, &["toán".into()])
+        .unwrap()
+        .id;
+    for (i, title) in [
+        "Sherlock Holmes Toàn Tập",
+        "Tư duy như Sherlock Holmes",
+        "Sherlock Holmes Toàn Tập 2",
+    ]
+    .iter()
+    .enumerate()
+    {
+        put(&e, &format!("old{i}.epub"), title);
+    }
+    put(&e, "target.epub", "The Sherlock Holmes Book");
+    scan(&e);
+    let old: Vec<i64> = items(&e)
+        .iter()
+        .filter(|i| i.path.contains("\\old"))
+        .map(|i| i.file_id)
+        .collect();
+    e.svc
+        .assign(&AssignDto {
+            file_ids: old,
+            topic_id: Some(topic),
+            remember: None,
+        })
+        .unwrap();
+    let target = by(&items(&e), "target.epub");
+    assert_ne!(
+        target.topic_id,
+        Some(topic),
+        "assignment chỉ khớp nhờ lỗi dấu cũ không được kéo sách khác vào: {target:?}"
+    );
 }
 
 #[test]

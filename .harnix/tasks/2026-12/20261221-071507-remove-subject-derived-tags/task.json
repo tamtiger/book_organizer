@@ -1,0 +1,200 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261221-071507-remove-subject-derived-tags",
+  "title": "Gỡ thẻ phụ sinh từ subject và chỉ gắn thẻ từ tiêu đề",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Không sinh thẻ phụ tự động từ subject/mô tả (nguyên nhân Vết Tay Trên Trần còn thẻ Truyện ngắn - Tản văn), dọn thẻ cũ sinh từ subject bằng migration v14 mà vẫn giữ thẻ không phải auto cũ.",
+  "nonGoals": [],
+  "followUpOf": "20261221-064414-compact-organize-ui-open-buttons",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Thẻ phụ tự sinh chỉ đến từ khớp trực tiếp tiêu đề (title), không sinh từ subject/mô tả; apply_template và các bước phân loại lại không thêm thẻ Truyện ngắn - Tản văn cho Vết Tay Trên Trần chỉ vì subject Tập truyện ngắn.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-1",
+        "ev-check-fmt-1",
+        "ev-check-lint-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Migration v14 gỡ các thẻ phụ cũ sinh chỉ từ subject trên assignment source=template (Vết Tay mất thẻ Truyện ngắn - Tản văn), giữ thẻ không thuộc tập auto cũ; idempotent, không đụng đĩa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-1",
+        "ev-check-fmt-1",
+        "ev-check-lint-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "docs/03, docs/05 cập nhật schema 14/migration và các check liên quan đều pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-1",
+        "ev-check-docs-1",
+        "ev-check-fmt-1",
+        "ev-check-lint-1",
+        "ev-check-suite-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "**"
+      ]
+    },
+    {
+      "id": "check-classify",
+      "description": "Kiểm tra chính sách thẻ và migration v14",
+      "scope": "focused",
+      "required": true,
+      "command": "cargo test -p bo_core --test classify --test topics --test migration",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/core/src/classify.rs",
+        "crates/core/src/service_classify/topics.rs",
+        "crates/core/src/store.rs",
+        "crates/core/tests/classify.rs",
+        "crates/core/tests/migration.rs",
+        "crates/core/tests/topics.rs"
+      ]
+    },
+    {
+      "id": "check-docs",
+      "description": "Kiểm tra tài liệu",
+      "scope": "focused",
+      "required": true,
+      "command": "python tools/check_docs.py",
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "docs/**",
+        "tools/check_docs.py"
+      ]
+    },
+    {
+      "id": "check-fmt",
+      "description": "Định dạng Rust",
+      "scope": "focused",
+      "required": true,
+      "command": "cargo fmt --check",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**"
+      ]
+    },
+    {
+      "id": "check-lint",
+      "description": "Clippy toàn workspace",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**"
+      ],
+      "command": "cargo clippy --workspace --all-targets"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-classify-1",
+      "checkId": "check-classify",
+      "recordedAt": "2026-12-21T07:17:29.862+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test classify --test topics --test migration — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9ed602942e3e20a1399b7f0c637ed08dff2a54d3a0d17fcf352e5d32adb3f84c",
+      "durationMs": 1667
+    },
+    {
+      "id": "ev-check-docs-1",
+      "checkId": "check-docs",
+      "recordedAt": "2026-12-21T07:17:32.081+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "1d5ef5c60c2d99160039e867cac523c9ffb5b03ddb9e0e3aaff65ab5a999e0fd",
+      "durationMs": 169
+    },
+    {
+      "id": "ev-check-fmt-1",
+      "checkId": "check-fmt",
+      "recordedAt": "2026-12-21T07:17:33.592+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e77bfbcf0fe4f8293dd9e85ee9db2be2130cced774c35cec6338a92a4e7b5a85",
+      "durationMs": 615
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-21T07:18:36.766+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "3526e89600569d7cb0d2228c2094f192e979d6ccb4aad6b515c2756774d2541d",
+      "durationMs": 61726
+    },
+    {
+      "id": "ev-check-lint-1",
+      "checkId": "check-lint",
+      "recordedAt": "2026-12-21T07:18:43.417+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "dec190d52ba1c4b1dd311f83d67fe6e98676439f757f485fa68da60d1cdaf5d4",
+      "durationMs": 5262
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/service_classify/topics.rs",
+    "crates/core/src/store.rs",
+    "crates/core/tests/migration.rs",
+    "crates/core/tests/topics.rs",
+    "docs/03-architecture.md",
+    "docs/05-classification.md",
+    "docs/11-user-guide.md"
+  ],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-21T07:15:07.269+07:00",
+  "updatedAt": "2026-12-21T07:18:58.534+07:00",
+  "completedAt": "2026-12-21T07:18:58.534+07:00"
+}

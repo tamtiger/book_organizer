@@ -2,7 +2,9 @@ import type {
   ApplyResultDto,
   AssignDto,
   AssignResultDto,
+  ClassificationExclusionDto,
   ErrorDto,
+  ExclusionChangeDto,
   GroupDto,
   HistoryDto,
   MoveItemDto,
@@ -23,6 +25,9 @@ import type {
   SimilarReportDto,
   SuggestionFilterDto,
   SuggestionPageDto,
+  TagDto,
+  TagResultDto,
+  TemplateApplyDto,
   TopicDto,
   UndoResultDto,
 } from "./types";
@@ -66,12 +71,17 @@ export interface Api {
   /** Opens an indexed file with its default Windows application. */
   openFile(path: string): Promise<void>;
   topics(): Promise<TopicDto[]>;
-  applyTemplate(): Promise<TopicDto[]>;
+  applyTemplate(): Promise<TemplateApplyDto>;
   addTopic(name: string, parentId: number | null): Promise<TopicDto>;
   renameTopic(id: number, name: string): Promise<void>;
   deleteTopic(id: number): Promise<void>;
   assign(request: AssignDto): Promise<AssignResultDto>;
   assignFolder(fileId: number, topicId: number | null): Promise<AssignResultDto>;
+  tagFiles(request: TagDto): Promise<TagResultDto>;
+  classificationExclusions(): Promise<ClassificationExclusionDto[]>;
+  excludeFile(fileId: number): Promise<ExclusionChangeDto>;
+  excludeFolder(fileId: number): Promise<ExclusionChangeDto>;
+  restoreClassificationExclusion(id: number): Promise<void>;
   suggestions(filter: SuggestionFilterDto): Promise<SuggestionPageDto>;
   /** `data:image/png;base64,...` of the first page of a scanned PDF. */
   thumbnail(fileId: number): Promise<string>;
@@ -131,6 +141,11 @@ export async function createTauriApi(): Promise<Api> {
     deleteTopic: (id) => invoke("delete_topic", { id }),
     assign: (request) => invoke("assign", { request }),
     assignFolder: (fileId, topicId) => invoke("assign_folder", { fileId, topicId }),
+    tagFiles: (request) => invoke("tag_files", { request }),
+    classificationExclusions: () => invoke("classification_exclusions"),
+    excludeFile: (fileId) => invoke("exclude_file", { fileId }),
+    excludeFolder: (fileId) => invoke("exclude_folder", { fileId }),
+    restoreClassificationExclusion: (id) => invoke("restore_classification_exclusion", { id }),
     suggestions: (filter) => invoke("suggestions", { filter }),
     thumbnail: (fileId) => invoke("thumbnail", { fileId }),
     previewMove: (destRoot, items) => invoke("preview_move", { destRoot, items }),

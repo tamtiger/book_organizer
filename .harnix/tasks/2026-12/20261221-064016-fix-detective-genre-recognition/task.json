@@ -1,0 +1,208 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261221-064016-fix-detective-genre-recognition",
+  "title": "Sửa nhận diện thể loại trinh thám",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Sửa ca truyện trinh thám bị gán Truyện ngắn - Tản văn (Vết Tay Trên Trần), bổ sung tác giả/series trinh thám và migration v13 phân loại lại assignment template cũ mà giữ assignment manual.",
+  "nonGoals": [],
+  "followUpOf": "20261220-215611-subcategories-and-recognition-audit",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Vết Tay Trên Trần (Phạm Cao Củng, subject Tập truyện ngắn, folder Thám tử Kỳ Phát) được nhận diện Trinh thám thay vì Truyện ngắn - Tản văn; tác giả/series trinh thám (Phạm Cao Củng, Maurice Leblanc/Arsène Lupin, Tần Minh) khớp Trinh thám.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-1",
+        "ev-check-fmt-1",
+        "ev-check-lint-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Migration v13 phân loại lại assignment source=template theo thuật toán/từ khóa mới (Vết Tay chuyển Trinh thám), giữ nguyên assignment source=manual; idempotent, không đụng đĩa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-1",
+        "ev-check-fmt-1",
+        "ev-check-lint-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "docs/03, docs/05, docs/11 cập nhật schema 13/migration và các check liên quan đều pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-1",
+        "ev-check-docs-1",
+        "ev-check-fmt-1",
+        "ev-check-lint-1",
+        "ev-check-suite-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "**"
+      ]
+    },
+    {
+      "id": "check-classify",
+      "description": "Kiểm tra nhận diện trinh thám và migration v13",
+      "scope": "focused",
+      "required": true,
+      "command": "cargo test -p bo_core --test classify --test topics --test migration",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/core/src/classify.rs",
+        "crates/core/src/service_classify/topics.rs",
+        "crates/core/src/store.rs",
+        "crates/core/tests/classify.rs",
+        "crates/core/tests/migration.rs",
+        "crates/core/tests/topics.rs"
+      ]
+    },
+    {
+      "id": "check-docs",
+      "description": "Kiểm tra tài liệu",
+      "scope": "focused",
+      "required": true,
+      "command": "python tools/check_docs.py",
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "docs/**",
+        "tools/check_docs.py"
+      ]
+    },
+    {
+      "id": "check-fmt",
+      "description": "Định dạng Rust",
+      "scope": "focused",
+      "required": true,
+      "command": "cargo fmt --check",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**"
+      ]
+    },
+    {
+      "id": "check-lint",
+      "description": "Clippy toàn workspace",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**"
+      ],
+      "command": "cargo clippy --workspace --all-targets"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-classify-1",
+      "checkId": "check-classify",
+      "recordedAt": "2026-12-21T06:42:12.842+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test classify --test topics --test migration — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "910ad9f998a00843c7717c1df43cb1d948ce9531d5f18f8fcd9f561a8120acc9",
+      "durationMs": 1702
+    },
+    {
+      "id": "ev-check-docs-1",
+      "checkId": "check-docs",
+      "recordedAt": "2026-12-21T06:42:14.667+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "8992c2023f351bcf99ec2c1467f5349f36b1f07d4f7968bfcc367323d4a3ebb3",
+      "durationMs": 168
+    },
+    {
+      "id": "ev-check-fmt-1",
+      "checkId": "check-fmt",
+      "recordedAt": "2026-12-21T06:42:16.018+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "cb3506bea5db15d4c154d4c8cc432bcdf68136f142787e4a5a6c81fa1658f1a1",
+      "durationMs": 554
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-21T06:43:33.169+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "6e4537e718ed53015e20b2d3d218bd4cceac0cb0af21d82d015834e98a5b9cf6",
+      "durationMs": 75921
+    },
+    {
+      "id": "ev-check-lint-1",
+      "checkId": "check-lint",
+      "recordedAt": "2026-12-21T06:43:43.962+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "81a294d1537d9c87d0ae70ecbab05a07e9503db4c0d6e62f3da70e52d1a4ee47",
+      "durationMs": 9377
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/classify.rs",
+    "crates/core/src/service_classify/topics.rs",
+    "crates/core/src/store.rs",
+    "crates/core/tests/classify.rs",
+    "crates/core/tests/migration.rs",
+    "docs/03-architecture.md",
+    "docs/05-classification.md",
+    "docs/11-user-guide.md"
+  ],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-21T06:40:16.681+07:00",
+  "updatedAt": "2026-12-21T06:43:55.999+07:00",
+  "decisions": [
+    {
+      "id": "d1",
+      "text": "Thêm từ khóa tác giả/series trinh thám (Phạm Cao Củng, Thám tử Kỳ Phát, Maurice Leblanc/Arsène Lupin, Tần Minh) vào Trinh thám và migration v13 phân loại lại assignment source=template, giữ nguyên manual.",
+      "rationale": "Truyện trinh thám ngắn có subject Tập truyện ngắn bị hút vào Truyện ngắn - Tản văn; tín hiệu tác giả + folder thám tử thắng subject, và assignment cũ do bộ mẫu cần được sửa mà không đụng assignment người dùng tự gán."
+    }
+  ],
+  "completedAt": "2026-12-21T06:43:55.999+07:00"
+}

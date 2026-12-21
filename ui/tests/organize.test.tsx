@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
@@ -20,6 +20,7 @@ const sug = (id: number, title: string, over: Partial<SuggestionDto> = {}): Sugg
   isScan: false,
   isNew: false,
   topicId: 1,
+  tagIds: [],
   confidence: 0.9,
   level: "high",
   assigned: false,
@@ -55,14 +56,15 @@ describe("Phân loại", () => {
   });
 
   it("offers the starter template when there are no topics", async () => {
-    const applyTemplate = vi.fn(async () => TOPICS);
+    const applyTemplate = vi.fn(async () => ({ topics: TOPICS, createdTopics: 52, assigned: 3, tagged: 1 }));
     const api = makeApi({ topics: async () => [], applyTemplate, suggestions: async () => page([]) });
     const user = userEvent.setup();
     render(<App api={api} />);
     await user.click(screen.getByRole("button", { name: "Phân loại" }));
-    await user.click(await screen.findByRole("button", { name: "Tạo chủ đề mẫu" }));
+    await user.click(await screen.findByRole("button", { name: "Dùng bộ chủ đề mẫu" }));
     expect(applyTemplate).toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: "Lập trình (1)" })).toBeInTheDocument();
+    expect(await screen.findByText("Đã tạo 52 chủ đề, gán 3 sách, gắn 1 thẻ thể loại.")).toBeInTheDocument();
   });
 
   it("adds a topic and reports a duplicate in Vietnamese", async () => {
@@ -152,6 +154,109 @@ describe("Phân loại", () => {
     const { user } = await open({ suggestions }, "Sach 1");
     await user.click(screen.getByRole("button", { name: "Chọn tất cả 4 file trong bộ lọc" }));
     expect(await screen.findByText("Đã chọn 4 file")).toBeInTheDocument();
+  });
+  it("keeps filter and management controls for a user-created parent topic with children", async () => {
+    const tree: TopicDto[] = [
+      { id: 1, name: "Cha", parentId: null, keywords: [], position: 0 },
+      { id: 2, name: "Con", parentId: 1, keywords: [], position: 0 },
+    ];
+    const api = makeApi({ topics: async () => tree, suggestions: async () => page() });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await user.click(screen.getByRole("button", { name: "Phân loại" }));
+    await screen.findByText("Clean Code");
+    expect(await screen.findByRole("button", { name: "Cha (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Con (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Đổi tên Cha" })).toBeInTheDocument();
+    const select = screen.getByLabelText("Gán vào chủ đề");
+    expect(select.querySelector('optgroup[label="Cha"] option[value="1"]')).not.toBeNull();
+    expect(select.querySelector('optgroup[label="Cha"] option[value="2"]')).not.toBeNull();
+  });
+
+  it("renders the story genre parent as a group label and its children as filters", async () => {
+    const tree: TopicDto[] = [
+      { id: 1, name: "Văn học", parentId: null, keywords: [], position: 0 },
+      { id: 2, name: "Thể loại truyện", parentId: null, keywords: [], position: 1 },
+      { id: 3, name: "Tiên hiệp", parentId: 2, keywords: [], position: 0 },
+      { id: 4, name: "Huyền huyễn", parentId: 2, keywords: [], position: 1 },
+    ];
+    const api = makeApi({
+      topics: async () => tree,
+      suggestions: async () => ({ ...page([sug(1, "Truyện", { topicId: 3, tagIds: [4] })], 1), topicCounts: { "3": 1, "4": 1 } }),
+    });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await user.click(screen.getByRole("button", { name: "Phân loại" }));
+    await screen.findByText("Truyện");
+    expect(screen.getByText("Thể loại truyện")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Thể loại truyện \(/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tiên hiệp (1)" })).toBeInTheDocument();
+    const select = screen.getByLabelText("Gán vào chủ đề");
+    expect(select.querySelector('optgroup[label="Thể loại truyện"] option[value="3"]')).not.toBeNull();
+    expect(within(select).queryByRole("option", { name: "Thể loại truyện" })).not.toBeInTheDocument();
+  });
+
+  it("shows secondary tag badges and adds or removes tags through the API", async () => {
+    const tagFiles = vi.fn(async (r: { fileIds: number[]; topicId: number; add: boolean }) => ({ updated: r.fileIds.length }));
+    const items = [sug(1, "Clean Code", { assigned: true, level: "assigned", confidence: 1, topicId: 1, tagIds: [2] })];
+    const { user } = await open({ tagFiles, suggestions: async () => page(items, 1) });
+    await user.click(screen.getByRole("button", { name: "Bỏ thẻ Văn học" }));
+    expect(tagFiles).toHaveBeenCalledWith({ fileIds: [1], topicId: 2, add: false });
+    expect(await screen.findByText("Đã cập nhật 1 thẻ thể loại.")).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Chọn Clean Code.pdf" }));
+    await user.selectOptions(screen.getByLabelText("Gắn thẻ thể loại"), "Văn học");
+    await user.click(screen.getByRole("button", { name: "Gắn thẻ" }));
+    expect(tagFiles).toHaveBeenCalledWith({ fileIds: [1], topicId: 2, add: true });
+  });
+
+  it("opens a file or reveals its folder from a suggestion row", async () => {
+    const { api, user } = await open();
+    const path = "D:\\Sach\\Clean Code.pdf";
+    await user.click(screen.getByRole("button", { name: `Mở file: ${path}` }));
+    await waitFor(() => expect(api.calls.openFile).toEqual([[path]]));
+    await user.click(screen.getByRole("button", { name: `Mở thư mục: ${path}` }));
+    await waitFor(() => expect(api.calls.reveal).toEqual([[path]]));
+  });
+
+  it("shows the error banner when opening a file fails", async () => {
+    const { user } = await open({
+      openFile: async () => Promise.reject({ code: "open_failed", message: "Không mở được file." }),
+    });
+    await user.click(screen.getByRole("button", { name: "Mở file: D:\\Sach\\Clean Code.pdf" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Không mở được file.");
+  });
+
+  it("excludes a file or folder from classification and restores it", async () => {
+    let exclusions: { id: number; path: string; kind: "file" | "folder"; createdAt: string }[] = [];
+    const excludeFile = vi.fn(async () => {
+      exclusions = [{ id: 9, path: "D:\\Sach\\Clean Code.pdf", kind: "file", createdAt: "1" }];
+      return { id: 9, path: "D:\\Sach\\Clean Code.pdf", kind: "file" as const, added: true, hiddenFiles: 1 };
+    });
+    const excludeFolder = vi.fn(async () => ({ id: 10, path: "D:\\Sach", kind: "folder" as const, added: true, hiddenFiles: 1 }));
+    const restore = vi.fn(async () => {
+      exclusions = [];
+    });
+    const { user } = await open({
+      excludeFile,
+      excludeFolder,
+      restoreClassificationExclusion: restore,
+      classificationExclusions: async () => exclusions,
+    });
+    await user.click(screen.getAllByRole("button", { name: "Bỏ khỏi phân loại" })[0]!);
+    expect(excludeFile).toHaveBeenCalledWith(1);
+    expect(await screen.findByText("Đã ẩn 1 file khỏi Phân loại.")).toBeInTheDocument();
+    expect(await screen.findByText("Mục đã loại khỏi Phân loại (1)")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Khôi phục" }));
+    expect(restore).toHaveBeenCalledWith(9);
+    expect(await screen.findByText("Đã khôi phục mục vào Phân loại.")).toBeInTheDocument();
+
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await user.click(screen.getAllByRole("button", { name: "Bỏ thư mục" })[0]!);
+    expect(excludeFolder).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Bỏ cả thư mục"));
+    await user.click(screen.getAllByRole("button", { name: "Bỏ thư mục" })[0]!);
+    expect(excludeFolder).toHaveBeenCalledWith(1);
+    confirm.mockRestore();
   });
 });
 

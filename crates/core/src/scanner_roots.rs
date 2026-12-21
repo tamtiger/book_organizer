@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 
 /// The one letter-case rule for paths in this module: Unicode lower-casing, applied in Rust to both
 /// sides of every comparison (SQLite's `COLLATE NOCASE` only folds ASCII, so it is never used).
@@ -224,6 +224,24 @@ pub fn absorb_old_roots(
                         [from, to],
                     )?;
                 }
+                // Secondary tags follow the surviving row too; the old row's cascade must not
+                // silently drop them.
+                conn.execute(
+                    "INSERT OR IGNORE INTO file_tags (file_id, topic_id, created_at)
+                     SELECT ?2, topic_id, created_at FROM file_tags WHERE file_id = ?1",
+                    rusqlite::params![from, to],
+                )?;
+                let primary: Option<i64> = conn
+                    .query_row("SELECT topic_id FROM assignments WHERE file_id = ?1", [to], |r| {
+                        r.get(0)
+                    })
+                    .optional()?;
+                if let Some(topic) = primary {
+                    conn.execute(
+                        "DELETE FROM file_tags WHERE file_id = ?1 AND topic_id = ?2",
+                        rusqlite::params![to, topic],
+                    )?;
+                }
                 conn.execute("DELETE FROM files WHERE id = ?1", [from])?;
             } else if keep_filtered(conn, from, &row_path, &ext, extensions)? {
                 // outside the filter with user data: hide it under the surviving root
@@ -243,6 +261,169 @@ pub fn absorb_old_roots(
         let left: i64 = conn.query_row("SELECT COUNT(*) FROM files WHERE root_id = ?1", [old_id], |r| r.get(0))?;
         if left == 0 {
             conn.execute("DELETE FROM roots WHERE id = ?1", [old_id])?;
+        }
+    }
+    Ok(())
+}
+
+/// Logical path key for duplicate rows and exclusion matching: slash-normalized, without a
+/// trailing separator (except a drive root) and folded with the same Unicode lower-case rule.
+pub(crate) fn path_key(path: &str) -> String {
+    let s = path.replace('/', "\\");
+    let t = s.trim_end_matches('\\');
+    let base = if t.ends_with(':') {
+        format!("{t}\\")
+    } else {
+        t.to_string()
+    };
+    fold_case(&base)
+}
+
+type HashTriple = (Option<Vec<u8>>, Option<Vec<u8>>, Option<Vec<u8>>);
+
+struct DupInfo {
+    id: i64,
+    assignment: Option<(i64, String)>,
+    notes: Option<String>,
+    hash: Option<HashTriple>,
+}
+
+fn dup_info(conn: &Connection, id: i64) -> rusqlite::Result<DupInfo> {
+    let assignment = conn
+        .query_row(
+            "SELECT topic_id, created_at FROM assignments WHERE file_id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let notes = conn
+        .query_row("SELECT notes FROM book_meta WHERE file_id = ?1", [id], |r| r.get(0))
+        .optional()?;
+    let hash = conn
+        .query_row(
+            "SELECT hash_head, hash_tail, hash_full FROM files WHERE id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+    Ok(DupInfo {
+        id,
+        assignment,
+        notes,
+        hash,
+    })
+}
+
+/// Folds legacy `files` rows that point at the same logical path (different roots or letter case
+/// from older scanners), keeping one survivor, moving user data and hashes to it, then deleting
+/// the duplicate rows. Runs once during the schema v10 migration; never touches files on disk.
+pub(crate) fn dedupe_duplicate_file_rows(conn: &Connection) -> rusqlite::Result<()> {
+    let rows: Vec<(i64, String)> = {
+        let mut st = conn.prepare("SELECT id, path FROM files ORDER BY id")?;
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?
+    };
+    let mut groups: HashMap<String, Vec<i64>> = HashMap::new();
+    for (id, path) in rows {
+        groups.entry(path_key(&path)).or_default().push(id);
+    }
+    for ids in groups.values() {
+        if ids.len() < 2 {
+            continue;
+        }
+        let mut infos = ids
+            .iter()
+            .map(|&id| dup_info(conn, id))
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let ts = |a: &Option<(i64, String)>| a.as_ref().and_then(|(_, s)| s.parse::<i64>().ok()).unwrap_or(0);
+        infos.sort_by(|a, b| {
+            let key = |x: &DupInfo| {
+                (
+                    x.assignment.is_some(),
+                    ts(&x.assignment),
+                    x.notes.as_deref().is_some_and(|n| !n.trim().is_empty()),
+                    x.hash.as_ref().is_some_and(|h| h.2.is_some()),
+                )
+            };
+            key(b).cmp(&key(a)).then(a.id.cmp(&b.id))
+        });
+        let survivor = infos[0].id;
+        let mut primary: Option<i64> = infos[0].assignment.as_ref().map(|(t, _)| *t);
+        if primary.is_none() {
+            let best = infos.iter().filter_map(|x| x.assignment.as_ref()).max_by(|a, b| {
+                ts(&Some((*a).clone()))
+                    .cmp(&ts(&Some((*b).clone())))
+                    .then(b.0.cmp(&a.0))
+            });
+            if let Some((topic, created)) = best {
+                conn.execute(
+                    "INSERT OR IGNORE INTO assignments (file_id, topic_id, created_at) VALUES (?1, ?2, ?3)",
+                    rusqlite::params![survivor, topic, created],
+                )?;
+                primary = Some(*topic);
+            }
+        }
+        for info in &infos[1..] {
+            conn.execute(
+                "INSERT OR IGNORE INTO file_tags (file_id, topic_id, created_at)
+                 SELECT ?1, topic_id, created_at FROM file_tags WHERE file_id = ?2",
+                rusqlite::params![survivor, info.id],
+            )?;
+        }
+        if let Some(topic) = primary {
+            conn.execute(
+                "DELETE FROM file_tags WHERE file_id = ?1 AND topic_id = ?2",
+                rusqlite::params![survivor, topic],
+            )?;
+        }
+        let best_notes = infos
+            .iter()
+            .filter_map(|x| x.notes.as_deref())
+            .find(|n| !n.trim().is_empty())
+            .map(str::to_string);
+        let has_meta: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM book_meta WHERE file_id = ?1)",
+            [survivor],
+            |r| r.get(0),
+        )?;
+        if !has_meta {
+            for info in &infos[1..] {
+                let moved = conn.execute(
+                    "UPDATE OR IGNORE book_meta SET file_id = ?1 WHERE file_id = ?2",
+                    rusqlite::params![survivor, info.id],
+                )?;
+                if moved > 0 {
+                    break;
+                }
+            }
+        }
+        if let Some(notes) = best_notes {
+            let current: Option<String> = conn
+                .query_row("SELECT notes FROM book_meta WHERE file_id = ?1", [survivor], |r| {
+                    r.get(0)
+                })
+                .optional()?;
+            if current.as_deref().is_none_or(|n| n.trim().is_empty()) {
+                conn.execute(
+                    "UPDATE book_meta SET notes = ?1 WHERE file_id = ?2",
+                    rusqlite::params![notes, survivor],
+                )?;
+            }
+        }
+        let survivor_has_hash = infos[0].hash.as_ref().is_some_and(|h| h.2.is_some());
+        if !survivor_has_hash
+            && let Some((head, tail, full)) = infos[1..]
+                .iter()
+                .filter_map(|x| x.hash.as_ref())
+                .find(|h| h.2.is_some())
+        {
+            conn.execute(
+                "UPDATE files SET hash_head = ?1, hash_tail = ?2, hash_full = ?3 WHERE id = ?4",
+                rusqlite::params![head, tail, full, survivor],
+            )?;
+        }
+        for info in &infos[1..] {
+            conn.execute("DELETE FROM files WHERE id = ?1", [info.id])?;
         }
     }
     Ok(())

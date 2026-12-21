@@ -6,7 +6,9 @@ Dùng: python tools/clean_build.py            # chỉ in kế hoạch và dung l
 Vì sao: mỗi lần mã nguồn đổi, cargo tạo thêm một bản mới của ~35 file test tích hợp (.exe và .pdb)
 mà không xóa bản cũ, nên `target/` phình lên hàng chục GB. Công cụ này xóa các bản cũ đó bằng
 `cargo clean -p bo_core -p bo_app` (giữ nguyên các dependency lớn như tauri và windows, nên lần build
-sau vẫn nhanh) và xóa cache `target/debug/incremental`.
+sau vẫn nhanh), xóa cache `target/debug/incremental` và bundle/installer cũ trong
+`target/debug/bundle`, `target/release/bundle`. Tauri tự chạy `--apply` trước mỗi lần build release
+(`beforeBuildCommand` trong `src-tauri/tauri.conf.json`).
 
 An toàn: chỉ đụng vào bên trong `<repo>/target`; từ chối chạy nếu thư mục không phải gốc workspace,
 nếu `target` là liên kết (symlink/junction) hoặc nếu một đường dẫn xóa nằm ngoài `target`.
@@ -100,7 +102,11 @@ def plan(repo: Path) -> dict:
     target = check_repo(repo)
     build = target / "debug" / "build"
     owned = [build / c for c in CRATES]
-    remove = [target / "debug" / "incremental"]
+    remove = [
+        target / "debug" / "incremental",
+        target / "debug" / "bundle",
+        target / "release" / "bundle",
+    ]
     for p in remove:
         if not inside(target, p):
             raise Unsafe(f"{p} nằm ngoài target")

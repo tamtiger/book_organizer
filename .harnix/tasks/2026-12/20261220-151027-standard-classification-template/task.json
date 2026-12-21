@@ -1,0 +1,631 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-151027-standard-classification-template",
+  "title": "Cải tiến Phân loại: bộ chủ đề mẫu chuẩn, bộ thể loại truyện, đa thể loại, tự gán sách khớp, loại file/thư mục và dọn dữ liệu trùng",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Thay bộ 10 chủ đề mẫu chung chung bằng bộ chủ đề chuẩn tiếng Việt và bộ thể loại truyện (Kiếm hiệp, Tiên hiệp, Huyền huyễn, Khoa huyễn...) có căn cứ nghiên cứu; khi áp dụng mẫu tự gán sách khớp vào đúng chủ đề/thể loại chính và thẻ thể loại phụ mà không đụng file trên đĩa; cho phép gắn/bỏ thẻ, loại file hoặc thư mục khỏi Phân loại và khôi phục; tự dọn dòng files trùng đường dẫn cũ khi mở DB để Phân loại không còn trùng file; di chuyển file trên đĩa vẫn là bước riêng có xem trước + xác nhận.",
+  "nonGoals": [
+    "Không xóa, sửa, đổi tên hay di chuyển file trên đĩa; mọi thao tác chỉ thay đổi dữ liệu phân loại trong DB.",
+    "Không thêm AI/LLM hay gọi dịch vụ mạng ngoài.",
+    "Không thay đổi thuật toán gom cụm hoặc thuật toán gợi ý hiện có ngoài việc tôn trọng mục đã bị loại khỏi Phân loại.",
+    "Không tự động áp dụng bộ mẫu hay tự gán khi người dùng chưa bấm hành động.",
+    "Không xây cây chủ đề nhiều cấp phức tạp hoặc thay đổi mô hình chủ đề hiện có."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Bộ chủ đề mẫu Phân loại được thay bằng danh mục chuẩn tiếng Việt có căn cứ nghiên cứu (Fahasa/BISAC/DDC), gồm tên chủ đề, từ khóa Việt–Anh được fold dấu, không trùng tên sau chuẩn hóa và phủ các nhóm sách phổ biến trong thư viện cá nhân; kèm một bộ thể loại truyện riêng dưới chủ đề cha Thể loại truyện (Kiếm hiệp, Tiên hiệp, Huyền huyễn, Khoa huyễn, Đô thị, Dị giới, Dị năng, Hệ thống, Võng du, Xuyên không, Trọng sinh, Xuyên nhanh, Linh dị - Kinh dị, Trinh thám, Quân sự, Lịch sử, Cung đấu - Cổ đại, Quan trường, Ngôn tình, Đam mỹ, Bách hợp, Light Novel, Mạt thế, Điền văn, Nữ cường, Hài hước, Thám hiểm - Phiêu lưu, Vô hạn lưu).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-rust-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Khi áp dụng bộ chủ đề mẫu, app tạo các chủ đề còn thiếu và tự gán các sách chưa có chủ đề nào khớp tín hiệu từ khóa (tiêu đề/mô tả/thư mục) vào đúng chủ đề mẫu; không ghi đè gán hiện có, không sửa file trên đĩa, áp dụng lại không nhân đôi và trả về số chủ đề đã tạo/số sách đã gán.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-rust-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Người dùng có thể loại một file hoặc cả thư mục khỏi Phân loại (ẩn bền khỏi gợi ý, gom nhóm, thống kê và tự gán mẫu) mà không xóa file trên đĩa; có thể khôi phục lại trong Cài đặt/Phân loại, và quét lại không tự đưa mục đã loại trở lại.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-rust-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Giao diện Phân loại có hành động tạo/áp dụng bộ mẫu kèm thông báo kết quả, hiển thị phân cấp chủ đề cha Thể loại truyện cùng các thể loại con trong danh sách lọc và ô gán, hành động loại file/thư mục khỏi Phân loại, làm mới danh sách chủ đề/gợi ý/tổng số; API, mock API, strings và các màn liên quan được đồng bộ.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-check-ui-1",
+        "ev-check-ui-build-1",
+        "ev-check-ui-suite-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Có test hồi quy Rust và UI cho bộ mẫu, gán khớp, không ghi đè, idempotent, loại/khôi phục file-thư mục và quét lại; tài liệu docs/05-classification.md và docs/11-user-guide.md cập nhật đúng hành vi; cargo test, npm test, npm build, cargo fmt --check và tools/check_docs.py đều pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-docs-1",
+        "ev-check-fmt-1",
+        "ev-check-rust-1",
+        "ev-check-suite-1",
+        "ev-check-ui-1",
+        "ev-check-ui-build-1",
+        "ev-check-ui-suite-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Dữ liệu Phân loại không còn hiển thị trùng cùng một file do các dòng files cũ cùng đường dẫn (khác root hoặc khác hoa/thường); khi mở DB cũ, migration dọn một lần gộp assignment/book_meta sang dòng sống sót và xóa dòng trùng mà không đụng file trên đĩa; test hồi quy chứng minh Phân loại và nhóm trùng chỉ còn một dòng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-duplicates-1",
+        "ev-check-fmt-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-7",
+      "text": "Một file có thể có 1 chủ đề chính (assignments) + nhiều thẻ thể loại phụ (file_tags) mà không nhân bản file; SuggestionDto trả tagIds; lọc theo chủ đề và topicCounts tính cả chủ đề chính lẫn thẻ phụ; gỡ gán xóa cả chính lẫn thẻ; xóa chủ đề cascade thẻ; thêm/bỏ thẻ qua API tag_files chỉ khi file đã có chủ đề chính; dữ liệu cũ giữ nguyên.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-fmt-1",
+        "ev-check-rust-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-8",
+      "text": "Giao diện hiển thị badge chủ đề chính + các thẻ phụ, cho gắn/bỏ thẻ (theo dòng hoặc hàng loạt file đã chọn), lọc theo thẻ hoạt động; mock API/API/types/strings đồng bộ; test UI xác nhận gắn/bỏ thẻ gọi đúng API và danh sách/tổng số cập nhật; hành vi di chuyển file trên đĩa vẫn là bước riêng qua xem trước + áp dụng, không tự chạy khi gán/áp dụng mẫu.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-rust-1",
+        "ev-check-suite-1",
+        "ev-check-ui-1",
+        "ev-check-ui-build-1",
+        "ev-check-ui-suite-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/classify.rs",
+    "crates/core/src/scanner_roots.rs",
+    "crates/core/src/service_classify/ctx.rs",
+    "crates/core/src/service_classify/exclusions.rs",
+    "crates/core/src/service_classify/mod.rs",
+    "crates/core/src/service_classify/suggest.rs",
+    "crates/core/src/service_classify/topics.rs",
+    "crates/core/src/store.rs",
+    "crates/core/tests/apply_hardening.rs",
+    "crates/core/tests/classify.rs",
+    "crates/core/tests/clusters.rs",
+    "crates/core/tests/embed_cache.rs",
+    "crates/core/tests/migration.rs",
+    "crates/core/tests/move_service.rs",
+    "crates/core/tests/rename_service.rs",
+    "crates/core/tests/scan_hardening.rs",
+    "crates/core/tests/suggestions.rs",
+    "crates/core/tests/topics.rs",
+    "docs/05-classification.md",
+    "docs/11-user-guide.md",
+    "src-tauri/src/core.rs",
+    "src-tauri/src/lib.rs",
+    "ui/src/api.ts",
+    "ui/src/mockApi.ts",
+    "ui/src/screens/OrganizeScreen.tsx",
+    "ui/src/strings.ts",
+    "ui/src/types.ts",
+    "ui/tests/clusters.test.tsx",
+    "ui/tests/contract.test.ts",
+    "ui/tests/fakes.ts",
+    "ui/tests/mockapi.test.ts",
+    "ui/tests/organize.test.tsx",
+    "ui/tests/screens.test.tsx",
+    "ui/tests/uifixes.test.tsx"
+  ],
+  "relevantSpecs": [
+    "docs/02-requirements.md",
+    "docs/05-classification.md",
+    "docs/11-user-guide.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "check-rust",
+      "description": "Test hồi quy Rust cho bộ chủ đề mẫu, tự gán, loại/khôi phục và gom nhóm",
+      "command": "cargo test -p bo_core --test classify --test topics --test suggestions --test clusters",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-5",
+        "ac-7",
+        "ac-8"
+      ],
+      "inputs": [
+        "crates/core/src/classify.rs",
+        "crates/core/src/service_classify/**",
+        "crates/core/src/store.rs",
+        "crates/core/tests/classify.rs",
+        "crates/core/tests/clusters.rs",
+        "crates/core/tests/suggestions.rs",
+        "crates/core/tests/topics.rs"
+      ]
+    },
+    {
+      "id": "check-ui",
+      "description": "Test hồi quy UI cho hành động dùng bộ mẫu, gán sách khớp và loại/khôi phục mục khỏi Phân loại",
+      "command": "npm run test -- tests/organize.test.tsx tests/clusters.test.tsx",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4",
+        "ac-5",
+        "ac-8"
+      ],
+      "inputs": [
+        "ui/src/api.ts",
+        "ui/src/mockApi.ts",
+        "ui/src/screens/OrganizeScreen.tsx",
+        "ui/src/strings.ts",
+        "ui/src/types.ts",
+        "ui/tests/clusters.test.tsx",
+        "ui/tests/fakes.ts",
+        "ui/tests/organize.test.tsx"
+      ]
+    },
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test Rust workspace",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6",
+        "ac-7",
+        "ac-8"
+      ],
+      "inputs": [
+        "Cargo.lock",
+        "Cargo.toml",
+        "crates/**",
+        "src-tauri/**"
+      ]
+    },
+    {
+      "id": "check-ui-suite",
+      "description": "Toàn bộ test UI",
+      "command": "npm run test",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4",
+        "ac-5",
+        "ac-8"
+      ],
+      "inputs": [
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "check-docs",
+      "description": "Kiểm tra tài liệu, liên kết và code fence",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5"
+      ],
+      "inputs": [
+        "README.md",
+        "docs/**",
+        "tools/check_docs.py"
+      ],
+      "command": "python tools/check_docs.py"
+    },
+    {
+      "id": "check-ui-build",
+      "description": "Kiểm tra TypeScript và build Vite của UI",
+      "command": "npm run build",
+      "cwd": "ui",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4",
+        "ac-5",
+        "ac-8"
+      ],
+      "inputs": [
+        "ui/index.html",
+        "ui/package.json",
+        "ui/src/**",
+        "ui/tsconfig.json",
+        "ui/vite.config.ts"
+      ]
+    },
+    {
+      "id": "check-fmt",
+      "description": "Kiểm tra định dạng mã Rust",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-5",
+        "ac-6",
+        "ac-7"
+      ],
+      "inputs": [
+        "crates/core/src/**",
+        "crates/core/tests/**",
+        "src-tauri/src/**"
+      ],
+      "command": "cargo fmt --check"
+    },
+    {
+      "id": "check-duplicates",
+      "description": "Test hồi quy dọn dòng files trùng đường dẫn cũ và không hiển thị trùng trong Phân loại/nhóm trùng",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/core/src/scanner_roots.rs",
+        "crates/core/src/service_classify/ctx.rs",
+        "crates/core/src/store.rs",
+        "crates/core/tests/migration.rs",
+        "crates/core/tests/scan_hardening.rs",
+        "crates/core/tests/topics.rs"
+      ],
+      "command": "cargo test -p bo_core --test migration --test scan_hardening --test topics"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "task-contract-revision-01",
+      "recordedAt": "2026-12-20T15:48:32.244+07:00",
+      "result": "skipped",
+      "summary": "Task contract revised at persisted replan: Bổ sung yêu cầu đa thể loại (1 chủ đề chính + nhiều thẻ phụ) và làm rõ phân loại chỉ ghi DB, di chuyển file trên đĩa là bước riêng có xem trước + xác nhận theo yêu cầu người dùng.",
+      "artifactPaths": [
+        ".harnix/tasks/20261220-151027-standard-classification-template/task.json"
+      ]
+    },
+    {
+      "id": "ev-check-duplicates-1",
+      "checkId": "check-duplicates",
+      "recordedAt": "2026-12-20T16:11:51.210+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test migration --test scan_hardening --test topics — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "ab490aa61074889a01e3dd4e74abff39dd566815268e72218d9f05235297ea28",
+      "durationMs": 9152
+    },
+    {
+      "id": "ev-check-rust-1",
+      "checkId": "check-rust",
+      "recordedAt": "2026-12-20T16:11:53.142+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test classify --test topics --test suggestions --test clusters — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "dd3a211963a6bfaf003011b56fc4968974e22e794443a68be9c0ff17208c0788",
+      "durationMs": 10636
+    },
+    {
+      "id": "ev-check-docs-1",
+      "checkId": "check-docs",
+      "recordedAt": "2026-12-20T16:12:03.244+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e9be318d02fa71962d653f5b5732817f7bca8e6b4c225720177f8b1ba3f58b71",
+      "durationMs": 367
+    },
+    {
+      "id": "ev-check-fmt-1",
+      "checkId": "check-fmt",
+      "recordedAt": "2026-12-20T16:12:04.492+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "ae92499744127e44a50fee7cecda75f6ebae7d454f8ead6b6f2aa471e46dd2f7",
+      "durationMs": 1311
+    },
+    {
+      "id": "ev-check-ui-build-1",
+      "checkId": "check-ui-build",
+      "recordedAt": "2026-12-20T16:12:06.306+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "f353a4bec4256257f0b6061a61856e457b2d429bf1307294d1ffbd7592ea9515",
+      "durationMs": 2415
+    },
+    {
+      "id": "ev-check-ui-1",
+      "checkId": "check-ui",
+      "recordedAt": "2026-12-20T16:12:12.596+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- tests/organize.test.tsx tests/clusters.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "fc3418634745fd06ab2244b3f4bbb19a4562f28260596f29ebf121bcce435e18",
+      "durationMs": 7933
+    },
+    {
+      "id": "ev-check-ui-suite-1",
+      "checkId": "check-ui-suite",
+      "recordedAt": "2026-12-20T16:12:48.620+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "4747f8b48575226a5b6e7729c055ddaf14cd37c6ce1a071cd8453e1561228639",
+      "durationMs": 27073
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T16:13:21.546+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "48379182eeff7c6933c04b1631c92782119d389c5a76fb12d56e2bab00a8f51a",
+      "durationMs": 60063
+    },
+    {
+      "id": "ev-check-fmt-2",
+      "checkId": "check-fmt",
+      "recordedAt": "2026-12-20T16:28:56.140+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "986d31d975af9b9b21b8603135e51eb9cfdbf7ded2a5259c1d76286118f17748",
+      "durationMs": 479
+    },
+    {
+      "id": "ev-check-ui-build-2",
+      "checkId": "check-ui-build",
+      "recordedAt": "2026-12-20T16:29:00.433+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "3a618a90506fd2a35b518281995ab0b7912d5921f6c8c1030079c243721af1f6",
+      "durationMs": 1438
+    },
+    {
+      "id": "ev-check-ui-2",
+      "checkId": "check-ui",
+      "recordedAt": "2026-12-20T16:29:10.592+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- tests/organize.test.tsx tests/clusters.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d869942b8e3aa4078db2d41c1200e59ad78f278d458d2aff0bee46f94f21517d",
+      "durationMs": 6055
+    },
+    {
+      "id": "ev-check-duplicates-2",
+      "checkId": "check-duplicates",
+      "recordedAt": "2026-12-20T16:29:18.416+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test migration --test scan_hardening --test topics — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "1c4c1228429e09820092ed53734f8da3a2df25206c8490496288d9d5d367e8a3",
+      "durationMs": 4112
+    },
+    {
+      "id": "ev-check-rust-2",
+      "checkId": "check-rust",
+      "recordedAt": "2026-12-20T16:29:26.817+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test classify --test topics --test suggestions --test clusters — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "8da148ed9760eb7972a1e57a63cabf0b455b7dc12397978c2bf55a2d97c4f3bf",
+      "durationMs": 4541
+    },
+    {
+      "id": "ev-check-ui-suite-2",
+      "checkId": "check-ui-suite",
+      "recordedAt": "2026-12-20T16:29:45.134+07:00",
+      "result": "fail",
+      "exitCode": 1,
+      "summary": "npm test — exit 1",
+      "artifactPaths": [],
+      "inputDigest": "e56379751b6c60474efa364651af7189e1f24bcf49f9d8559ef5bf42af1bce12",
+      "durationMs": 15737
+    },
+    {
+      "id": "ev-check-ui-build-3",
+      "checkId": "check-ui-build",
+      "recordedAt": "2026-12-20T16:30:18.402+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "936cdc3c941b7abe5a8c0e0b646994a95deb4a9593e66dc24bbbdbddac27dc4e",
+      "durationMs": 1200
+    },
+    {
+      "id": "ev-check-ui-3",
+      "checkId": "check-ui",
+      "recordedAt": "2026-12-20T16:30:28.261+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test -- tests/organize.test.tsx tests/clusters.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "3a35dfe16b128c53b2899f2156c46cf907a6e04084de429bb63d2d931c93e5d5",
+      "durationMs": 6021
+    },
+    {
+      "id": "ev-check-ui-suite-3",
+      "checkId": "check-ui-suite",
+      "recordedAt": "2026-12-20T16:30:46.735+07:00",
+      "result": "fail",
+      "exitCode": 1,
+      "summary": "npm test — exit 1",
+      "artifactPaths": [],
+      "inputDigest": "7f8fd3049ad252f8c8e5467497c7f9f89c79fff33a23c64d47584b4ffb617258",
+      "durationMs": 15793
+    },
+    {
+      "id": "ev-check-ui-suite-4",
+      "checkId": "check-ui-suite",
+      "recordedAt": "2026-12-20T16:31:54.841+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9528fd5ef3eb3fc44c0e1524006846e2680a7f351bc101186370451cb0c7583f",
+      "durationMs": 16205
+    },
+    {
+      "id": "ev-check-suite-2",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T16:32:45.268+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0060cf27d4b1e84d2bd5313ce237d19bb5213b1e310be38f5281a2a0e75d6230",
+      "durationMs": 48083
+    }
+  ],
+  "createdAt": "2026-12-20T15:10:27.017+07:00",
+  "updatedAt": "2026-12-20T16:33:18.009+07:00",
+  "decisions": [
+    {
+      "id": "dec-template-source",
+      "text": "Dùng danh mục Sách Trong Nước của Fahasa làm trục chính, bổ sung/tách nhóm theo BISAC và DDC thành bộ chủ đề mẫu tiếng Việt khoảng 22 nhóm + Khác.",
+      "rationale": "Fahasa quen thuộc với sách tiếng Việt và bao phủ rộng; BISAC quá chi tiết (54 mục) còn DDC 10 lớp quá thô cho thư viện cá nhân. Nguồn ghi trong research/standard-classification.md và docs/05-classification.md."
+    },
+    {
+      "id": "dec-template-apply",
+      "text": "apply_template tạo các chủ đề mẫu còn thiếu (không sửa/xóa chủ đề hiện có), tự gán các file chưa có assignment khớp tín hiệu từ khóa mẫu (title/subject/folder) vào chủ đề mẫu, bỏ qua mục đã loại khỏi Phân loại, và trả DTO gồm topics, created, assigned.",
+      "rationale": "Đưa sách khớp vào danh sách chủ đề mẫu như người dùng yêu cầu; không phá dữ liệu đã có; áp dụng lại không nhân đôi; mọi thay đổi chỉ trong DB."
+    },
+    {
+      "id": "dec-exclusion-semantics",
+      "text": "Loại file hoặc thư mục khỏi Phân loại bằng bảng loại trừ bền trong DB; lọc ở load_ctx để ẩn khỏi gợi ý, gom nhóm, báo cáo, thống kê và tự gán mẫu; có khôi phục; không xóa file trên đĩa và không xóa assignment cũ.",
+      "rationale": "Giữ nguyên nguyên tắc app chỉ đọc/ghi DB khi phân loại, không mất dữ liệu và khôi phục được; tránh xóa nhầm file hoặc assignment."
+    },
+    {
+      "id": "dec-exclusion-ui",
+      "text": "Đặt nút bỏ file/bỏ thư mục theo từng dòng sách và danh sách mục đã loại kèm nút khôi phục ngay trong màn Phân loại.",
+      "rationale": "Thao tác tại nơi người dùng nhìn thấy mục không muốn phân loại, không cần thêm màn hình mới."
+    },
+    {
+      "id": "dec-legacy-dup-cleanup",
+      "text": "Dọn dòng files trùng cùng đường dẫn (sau fold hoa/thường và chuẩn hóa dấu phân cách) một lần trong migration schema v10 khi mở DB cũ; giữ một dòng sống sót, gộp assignment/book_meta còn thiếu rồi xóa dòng trùng.",
+      "rationale": "Lỗi quét cha/con cũ để lại nhiều dòng files cùng một file nên Phân loại hiện trùng; scanner mới đã ngăn tạo mới nhưng dữ liệu cũ cần được dọn tự động khi mở app, không bắt người dùng quét lại và không đụng file trên đĩa."
+    },
+    {
+      "id": "dec-fiction-template",
+      "text": "Thêm bộ mẫu thể loại truyện riêng gồm chủ đề cha Thể loại truyện (không từ khóa, không tự gán) và 28 chủ đề con thể loại; apply_template tạo cha và các con còn thiếu, không sửa chủ đề hiện có; UI hiển thị cha như nhãn nhóm và con là nút lọc/optgroup trong ô gán.",
+      "rationale": "Người dùng yêu cầu thêm bộ phân loại thể loại truyện (Kiếm hiệp, Tiên hiệp, Huyền huyễn, Khoa huyễn...); schema topics đã có parent_id nên dùng cây 2 cấp, tách khỏi chủ đề chung Văn học để file truyện vào đúng thể loại và tránh lẫn với sách văn học/lịch sử/quân sự thường."
+    },
+    {
+      "id": "dec-multi-tag",
+      "text": "Mỗi file có 1 chủ đề chính trong assignments và nhiều thẻ thể loại phụ trong bảng file_tags (PK file_id + topic_id); không nhân bản file; lọc và topicCounts tính cả chính lẫn thẻ; gỡ gán xóa cả thẻ; thêm/bỏ thẻ bằng tag_files chỉ khi file đã có chủ đề chính.",
+      "rationale": "Đáp ứng truyện/sách thuộc nhiều thể loại mà vẫn giữ 1 dòng file, 1 chủ đề chính cho di chuyển/đổi tên {topic}; thẻ phụ chỉ để lọc/hiển thị, không tạo bản sao hay thư mục phụ."
+    },
+    {
+      "id": "dec-auto-multi-tag",
+      "text": "Khi áp dụng bộ mẫu, chủ đề chính là ứng viên điểm cao nhất; thẻ phụ là các chủ đề/thể loại khác khớp trực tiếp title hoặc subject (không thêm thẻ chỉ vì folder), loại trùng chủ đề chính, chỉ áp dụng cho file chưa có assignment.",
+      "rationale": "Truyện 'Tiên hiệp + Huyền huyễn' vào đúng cả hai thể loại mà không gán nhầm chỉ từ tên thư mục chung; giữ nguyên dữ liệu người dùng đã có."
+    },
+    {
+      "id": "dec-classify-no-auto-move",
+      "text": "Phân loại/gợi ý/áp dụng mẫu/gắn thẻ/loại trừ chỉ ghi DB, không tạo thư mục hay đưa file vào thư mục trên đĩa; di chuyển file trên đĩa vẫn là luồng Di chuyển riêng trong MovePanel: xem trước kế hoạch rồi bấm Áp dụng mới tạo thư mục đích và chuyển file (có journal/hoàn tác).",
+      "rationale": "Giữ nguyên nguyên tắc an toàn của app (FR-12b: không có di chuyển ngầm, phải xem trước và áp dụng); tránh tự động di chuyển hàng nghìn file khi người dùng chỉ muốn phân loại thử."
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "risk-keyword-false-positive",
+      "text": "Từ khóa quá rộng có thể tự gán nhầm một số sách; giảm thiểu bằng từ khóa cụm từ, ưu tiên tín hiệu subject/title và cho phép người dùng gỡ gán hoặc loại khỏi Phân loại.",
+      "severity": "medium"
+    },
+    {
+      "id": "risk-path-case-unicode",
+      "text": "Đường dẫn Windows không phân biệt hoa thường và có dấu tiếng Việt; so khớp loại trừ phải dùng fold Unicode và biên thư mục (không so chuỗi con) để tránh ẩn nhầm hoặc sót mục.",
+      "severity": "medium"
+    },
+    {
+      "id": "risk-excluded-still-in-library",
+      "text": "Mục bị loại khỏi Phân loại vẫn nằm trong kho và vẫn tham gia tìm trùng; nếu muốn bỏ hẳn khỏi kho phải dùng cơ chế quên thư mục/khác.",
+      "severity": "low"
+    },
+    {
+      "id": "risk-dto-sync",
+      "text": "Kiểu trả về của apply_template thay đổi nên phải đồng bộ service, Tauri commands, API/UI, mock API và toàn bộ test dùng chủ đề mẫu.",
+      "severity": "low"
+    },
+    {
+      "id": "risk-dup-merge-user-data",
+      "text": "Hai dòng trùng có thể mang assignment hoặc notes khác nhau; chọn dòng sống sót ưu tiên dòng có assignment mới nhất/non-empty notes và test riêng việc bảo toàn dữ liệu khi gộp, tránh xóa oan.",
+      "severity": "medium"
+    },
+    {
+      "id": "risk-dup-merge-too-wide",
+      "text": "Gộp theo đường dẫn đã fold có thể gộp nhầm nếu chạy trên hệ tệp phân biệt hoa/thường; app chỉ hỗ trợ Windows nên chấp nhận, và chỉ gộp khi toàn bộ đường dẫn sau chuẩn hóa trùng nhau.",
+      "severity": "low"
+    },
+    {
+      "id": "risk-genre-keywords",
+      "text": "Từ khóa thể loại truyện có thể trùng với chủ đề chung (Lịch sử, Quân sự) hoặc quá rộng (fantasy, ngôn tình); giảm thiểu bằng từ khóa chuyên biệt, loại bớt từ chung khỏi Văn học, ưu tiên tiêu đề/thư mục và test sách lịch sử/quân sự thường không bị gán nhầm vào thể loại truyện.",
+      "severity": "medium"
+    },
+    {
+      "id": "risk-parent-filter",
+      "text": "Chủ đề cha Thể loại truyện không có assignment/gợi ý; UI phải hiển thị cha như nhãn nhóm (không phải nút lọc 0 file) và dùng optgroup khi gán, có test UI cho phân cấp này.",
+      "severity": "low"
+    },
+    {
+      "id": "risk-multi-tag-overassign",
+      "text": "Tự gắn nhiều thẻ có thể gắn quá nhiều thể loại nếu tiêu đề/mô tả chứa nhiều từ khóa; giảm thiểu bằng chỉ xét khớp trực tiếp title/subject, không xét folder, và người dùng có thể bỏ thẻ; test kiểm tra trường hợp nhiều thể loại và trường hợp chỉ khớp folder.",
+      "severity": "medium"
+    },
+    {
+      "id": "risk-tag-filter-count",
+      "text": "Lọc/đếm theo thẻ làm một file xuất hiện ở nhiều bộ lọc chủ đề và tổng topicCounts có thể lớn hơn tổng số file; cần ghi rõ trong docs/11 và test UI/Rust để tránh hiểu nhầm.",
+      "severity": "low"
+    },
+    {
+      "id": "risk-no-auto-move-expectation",
+      "text": "Người dùng có thể mong áp dụng phân loại sẽ tự tạo thư mục và chuyển file ngay; kế hoạch giữ bước Di chuyển riêng có xem trước + xác nhận, cần xác nhận lại nếu người dùng muốn thêm nút 'Phân loại + di chuyển' ở task sau.",
+      "severity": "medium"
+    }
+  ],
+  "completedAt": "2026-12-20T16:33:18.009+07:00"
+}

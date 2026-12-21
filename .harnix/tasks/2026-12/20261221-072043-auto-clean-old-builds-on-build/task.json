@@ -1,0 +1,144 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261221-072043-auto-clean-old-builds-on-build",
+  "title": "Tự động dọn bản build cũ trước khi build bản mới",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Mỗi lần build release mới, script tự động dọn các bản build cũ trong target/ (gồm bundle/installer cũ) trước khi build, giữ dependency cache, có test và tài liệu.",
+  "nonGoals": [],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Chạy build release qua Tauri tự động gọi tools/clean_build.py --apply để dọn artifact cũ của bo_core/bo_app, incremental và bundle cũ trước khi build bản mới; không xóa dependency ngoài phạm vi và không đụng gì ngoài target/ của repo.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-check-tools-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "clean_build.py dọn thêm target/release/bundle cũ (nếu có) một cách an toàn; test xác nhận dry-run không xóa gì, apply chỉ xóa trong target và giữ file khác.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-check-tools-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "README/CHANGELOG hướng dẫn build tự dọn; test tools, check tài liệu và kiểm tra cấu hình Tauri đều pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-docs-1",
+        "ev-check-suite-1",
+        "ev-check-tools-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "**"
+      ]
+    },
+    {
+      "id": "check-tools",
+      "description": "Test công cụ dọn build và cấu hình hook build",
+      "scope": "focused",
+      "required": true,
+      "command": "python -m pytest tools/tests -q",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "src-tauri/tauri.conf.json",
+        "tools/clean_build.py",
+        "tools/tests/test_clean_build.py"
+      ]
+    },
+    {
+      "id": "check-docs",
+      "description": "Kiểm tra tài liệu",
+      "scope": "focused",
+      "required": true,
+      "command": "python tools/check_docs.py",
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "CHANGELOG.md",
+        "README.md",
+        "docs/**",
+        "tools/check_docs.py"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-tools-1",
+      "checkId": "check-tools",
+      "recordedAt": "2026-12-21T07:21:43.213+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python -m pytest tools/tests -q — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "5d23bd19491114f3a852657b8ceed28ed049baa9ee5b9e0aa65b5f9ba275848d",
+      "durationMs": 1168
+    },
+    {
+      "id": "ev-check-docs-1",
+      "checkId": "check-docs",
+      "recordedAt": "2026-12-21T07:21:45.473+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "4486472c8baabe99d8cf7b6e94aef641ed3820a33821e47b071809dd34431ac1",
+      "durationMs": 176
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-21T07:22:13.856+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e089536d519b3e7a1ef49ef0ede37dbb3a6545a6106ef0066b49c792575ebd8f",
+      "durationMs": 26567
+    }
+  ],
+  "relevantPaths": [
+    "CHANGELOG.md",
+    "README.md",
+    "src-tauri/tauri.conf.json",
+    "tools/clean_build.py",
+    "tools/tests/test_clean_build.py"
+  ],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-21T07:20:43.385+07:00",
+  "updatedAt": "2026-12-21T07:22:28.276+07:00",
+  "decisions": [
+    {
+      "id": "d1",
+      "text": "Tự động chạy tools/clean_build.py --apply trong beforeBuildCommand của Tauri trước npm build; mở rộng clean_build.py dọn thêm target/debug/bundle và target/release/bundle, giữ dependency cache.",
+      "rationale": "Mỗi lần build release sẽ luôn sạch artifact/installer cũ mà không cần nhớ chạy tay, vẫn giữ dependency lớn để build nhanh và chỉ xóa trong target/ của repo."
+    }
+  ],
+  "completedAt": "2026-12-21T07:22:28.276+07:00"
+}

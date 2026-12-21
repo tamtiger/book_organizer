@@ -1,0 +1,355 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-205311-improve-classification-accuracy",
+  "title": "Cải thiện thuật toán nhận diện phân loại",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Giảm gợi ý và tự gán sai trong Phân loại: phân biệt dấu tiếng Việt, dùng tên file khi thiếu tiêu đề, ưu tiên cụm từ cụ thể, hiệu chỉnh tín hiệu ngữ nghĩa theo IDF/top-k/biên độ và bổ sung từ khóa mẫu còn thiếu mà không làm mất dữ liệu người dùng.",
+  "nonGoals": [],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Khớp từ khóa phân biệt dấu tiếng Việt (thơ/thở/thọ, toán/toàn, truyện/truyền, đảng/đang), vẫn khớp văn bản không dấu, ưu tiên cụm từ dài hơn và dùng tên file khi tiêu đề thiếu hoặc là placeholder.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-2",
+        "ev-check-fmt-2",
+        "ev-check-lint-2",
+        "ev-check-suite-2"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Tín hiệu ngữ nghĩa dùng embedding giữ dấu kèm biến thể không dấu trọng số thấp, IDF theo thư viện, điểm chủ đề chống lệch kích thước (top-k/centroid cải tiến) cùng ngưỡng sàn và biên độ để không gợi ý tự tin từ tương đồng thấp.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-2",
+        "ev-check-fmt-2",
+        "ev-check-lint-2",
+        "ev-check-suite-2"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Các trường hợp trong ảnh (Deep Learning, 200+ lời nhắc chatGPT, cau chuyen BDS, 1988, 11 Lời Khuyên, 38 Cách Cư Xử, Bí mật Apple, tài liệu không có tiêu đề) không còn bị gán sai kiểu Văn học/Thiếu nhi; có test hồi quy; apply_template vẫn idempotent, không sửa assignment/thẻ/loại trừ hiện có và không đụng đĩa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-2",
+        "ev-check-fmt-2",
+        "ev-check-lint-2",
+        "ev-check-suite-2"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "docs/05-classification.md mô tả đúng thuật toán mới và các kiểm tra liên quan đều pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-docs-1",
+        "ev-check-lint-2",
+        "ev-check-suite-2"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "**"
+      ]
+    },
+    {
+      "id": "check-classify",
+      "description": "Kiểm tra thuật toán phân loại, từ khóa, ngữ nghĩa, áp dụng mẫu và migration v11",
+      "scope": "focused",
+      "required": true,
+      "command": "cargo test -p bo_core --test classify --test semantic --test topics --test suggestions --test embed --test migration",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/core/src/classify.rs",
+        "crates/core/src/embed.rs",
+        "crates/core/src/normalize.rs",
+        "crates/core/src/service_classify/**",
+        "crates/core/src/service_semantic.rs",
+        "crates/core/src/store.rs",
+        "crates/core/tests/classify.rs",
+        "crates/core/tests/embed.rs",
+        "crates/core/tests/migration.rs",
+        "crates/core/tests/semantic.rs",
+        "crates/core/tests/suggestions.rs",
+        "crates/core/tests/topics.rs"
+      ]
+    },
+    {
+      "id": "check-fmt",
+      "description": "Định dạng Rust",
+      "scope": "focused",
+      "required": true,
+      "command": "cargo fmt --check",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**"
+      ]
+    },
+    {
+      "id": "check-docs",
+      "description": "Kiểm tra tài liệu",
+      "scope": "focused",
+      "required": true,
+      "command": "python tools/check_docs.py",
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "docs/**",
+        "tools/check_docs.py"
+      ]
+    },
+    {
+      "id": "check-lint",
+      "description": "Clippy toàn workspace",
+      "command": "cargo clippy --workspace --all-targets",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "task-contract-revision-01",
+      "recordedAt": "2026-12-20T21:22:32.180+07:00",
+      "result": "skipped",
+      "summary": "Task contract revised at persisted replan: Bổ sung kiểm tra migration v11 vào check-classify và sửa input check-lint để digest khớp file thực tế",
+      "artifactPaths": [
+        ".harnix/tasks/20261220-205311-improve-classification-accuracy/task.json"
+      ]
+    },
+    {
+      "id": "ev-check-classify-1",
+      "checkId": "check-classify",
+      "recordedAt": "2026-12-20T21:22:57.009+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test classify --test semantic --test topics --test suggestions --test embed --test migration — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7c91ce259899d05b337a209a28049907f8a627c416adbb995a787a84cd3d3b4b",
+      "durationMs": 10056
+    },
+    {
+      "id": "ev-check-fmt-1",
+      "checkId": "check-fmt",
+      "recordedAt": "2026-12-20T21:23:00.581+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7669bbf5bca4e522929ce9e8d725e49f14346b6bd52d4fba108f405f27a344d6",
+      "durationMs": 506
+    },
+    {
+      "id": "ev-check-docs-1",
+      "checkId": "check-docs",
+      "recordedAt": "2026-12-20T21:23:02.051+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "447265def5de8782ecd5fc5446fd968e506e2a69be4358bd9c2eea5fdf16b501",
+      "durationMs": 146
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T21:23:59.775+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e22b4f9634c7eb62cf47fe5690f490e653fc0147d6114278097748a89a92120d",
+      "durationMs": 56081
+    },
+    {
+      "id": "ev-check-lint-1",
+      "checkId": "check-lint",
+      "recordedAt": "2026-12-20T21:24:04.863+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7a2e95ae2e251b81c57d5db8cd35e87567fb87c07dbf653fd7f93770fbb19969",
+      "durationMs": 3114
+    },
+    {
+      "id": "ev-check-fmt-2",
+      "checkId": "check-fmt",
+      "recordedAt": "2026-12-20T21:25:30.028+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "66c8c9c8fb306ef20965a9efb45bc2c7a39ce8d822a21baf46d54d3d83f46f34",
+      "durationMs": 553
+    },
+    {
+      "id": "ev-check-classify-2",
+      "checkId": "check-classify",
+      "recordedAt": "2026-12-20T21:25:43.591+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test classify --test semantic --test topics --test suggestions --test embed --test migration — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "fc1d67d10b53ac8e5bdb4ccb61680e88c7de0d24e8992f4e6c2173309a3276df",
+      "durationMs": 8030
+    },
+    {
+      "id": "ev-check-lint-2",
+      "checkId": "check-lint",
+      "recordedAt": "2026-12-20T21:25:52.432+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "85819821f6ff2e7f08e9ff48f4a772863a37bd7da2adac5329ff614ec4cc9610",
+      "durationMs": 5408
+    },
+    {
+      "id": "ev-check-suite-2",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T21:26:54.554+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c836690e6b6247525b9fceab82a49b9023190007c3b2c7f1e25844df802fb356",
+      "durationMs": 60035
+    },
+    {
+      "id": "ev-check-fmt-3",
+      "checkId": "check-fmt",
+      "recordedAt": "2026-12-20T21:28:45.134+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "07fffb966318ebb72370ff7cc0807b0161c30ba0323d8c59a33e729a15a38100",
+      "durationMs": 510
+    },
+    {
+      "id": "ev-check-classify-3",
+      "checkId": "check-classify",
+      "recordedAt": "2026-12-20T21:28:55.290+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test classify --test semantic --test topics --test suggestions --test embed --test migration — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "f278a02d88dd7f631b0dfab1b61cc13999fa9507fad4966e11b96e7546739a91",
+      "durationMs": 5075
+    },
+    {
+      "id": "ev-check-lint-3",
+      "checkId": "check-lint",
+      "recordedAt": "2026-12-20T21:29:04.375+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "48353666daac6e583c214dc70e7ba3237edd487ea3661eda8a2e9cd97567efb0",
+      "durationMs": 5941
+    },
+    {
+      "id": "ev-check-suite-3",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T21:30:00.618+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a97cba359b97b3f26c01f2b75f35d204e7fdcfa8edeacbec7edc2ff05db628a2",
+      "durationMs": 54414
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/classify.rs",
+    "crates/core/src/embed.rs",
+    "crates/core/src/service_classify/ctx.rs",
+    "crates/core/src/service_classify/suggest.rs",
+    "crates/core/src/service_classify/topics.rs",
+    "crates/core/src/store.rs",
+    "crates/core/tests/classify.rs",
+    "crates/core/tests/migration.rs",
+    "crates/core/tests/semantic.rs",
+    "crates/core/tests/suggestions.rs",
+    "crates/core/tests/topics.rs",
+    "docs/03-architecture.md",
+    "docs/05-classification.md",
+    "docs/11-user-guide.md"
+  ],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-20T20:53:11.624+07:00",
+  "updatedAt": "2026-12-20T21:30:26.325+07:00",
+  "decisions": [
+    {
+      "id": "d1",
+      "text": "Khớp từ khóa theo dấu tiếng Việt: nếu từ khóa có dấu thì văn bản có dấu phải khớp đúng dấu, văn bản không dấu vẫn khớp; ưu tiên cụm từ dài hơn và dùng tên file khi tiêu đề trống/placeholder.",
+      "rationale": "Sửa nhầm thơ/thở, toán/toàn, truyện/truyền, đảng/đang và nhầm khoa học viễn tưởng với khoa học mà vẫn nhận file không dấu."
+    },
+    {
+      "id": "d2",
+      "text": "Tín hiệu ngữ nghĩa dùng embedding giữ dấu kèm biến thể không dấu trọng số thấp, IDF theo thư viện, điểm chủ đề lấy trung bình top-3 sách đã gán gần nhất thay vì centroid thô, kèm ngưỡng sàn và biên độ so với chủ đề thứ hai.",
+      "rationale": "Centroid thô bị lệch theo kích thước chủ đề và từ chung; tương đồng 19-27% từng bị khuếch đại thành 54-85% tự tin."
+    },
+    {
+      "id": "d3",
+      "text": "Thêm migration schema v11 chỉ bổ sung từ khóa mẫu còn thiếu vào chủ đề mẫu hiện có (theo tên, và theo chủ đề cha với thể loại truyện), giữ từ khóa riêng; không đổi assignment/thẻ/loại trừ hay file.",
+      "rationale": "Để DB cũ nhận từ khóa mới (deep learning, bđs, selfhelp, truyện, apple, cờ tướng, y thuật...) ngay khi mở app mà không cần người dùng bấm lại bộ mẫu."
+    },
+    {
+      "id": "d4",
+      "text": "Tín hiệu ngữ nghĩa chỉ dùng assignment khớp từ khóa tiêu đề/mô tả (hoặc chủ đề không có từ khóa), cần điểm >=0.38, biên độ >=0.05 so với chủ đề thứ hai, tiêu đề ngắn cần >=0.55, và tối đa chỉ đạt mức Trung bình (0.60).",
+      "rationale": "Tránh gợi ý sai tự tin từ tương đồng tiêu đề thấp và không để assignment cũ sai dấu/thư mục dạy sai mô hình."
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r1",
+      "text": "Các assignment cũ do bộ mẫu trước tạo sai (chỉ khớp tên thư mục chung hoặc lỗi dấu cũ) vẫn được giữ trong DB và vẫn hiện ở tab Đã gán; chúng không còn được dùng làm láng giềng ngữ nghĩa nhưng người dùng có thể cần rà lại/gán lại.",
+      "severity": "medium"
+    },
+    {
+      "id": "r2",
+      "text": "Gợi ý ngữ nghĩa được làm thận trọng: tương đồng dưới 0,38 hoặc không rõ hơn chủ đề thứ hai 0,05 sẽ để trống chủ đề thay vì đoán, nên số sách Cần xem không có gợi ý tăng lên.",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-20T21:30:26.325+07:00"
+}

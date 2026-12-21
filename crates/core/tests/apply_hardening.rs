@@ -283,9 +283,9 @@ fn a_cut_name_is_flagged_truncated() {
 fn topic_names_collide_after_nfc_and_unicode_lowercase() {
     let e = env();
     e.svc.apply_template().unwrap();
-    let up = e.svc.add_topic("LẬP TRÌNH", None, &[]);
+    let up = e.svc.add_topic("VĂN HỌC", None, &[]);
     assert_eq!(up.unwrap_err().code, "topic_exists");
-    let nfd = e.svc.add_topic("La\u{323}\u{302}p tri\u{300}nh", None, &[]);
+    let nfd = e.svc.add_topic("Va\u{0306}n ho\u{0323}c", None, &[]);
     assert_eq!(nfd.unwrap_err().code, "topic_exists");
     // a different name still works, and the same name under another parent is a different level
     let other = e.svc.add_topic("Khác hẳn", None, &[]).unwrap();
@@ -294,13 +294,13 @@ fn topic_names_collide_after_nfc_and_unicode_lowercase() {
         .topics()
         .unwrap()
         .into_iter()
-        .find(|t| t.name == "Lập trình")
+        .find(|t| t.name == "Văn học")
         .unwrap();
-    let child = e.svc.add_topic("Lập trình", Some(parent.id), &[]).unwrap();
+    let child = e.svc.add_topic("Văn học", Some(parent.id), &[]).unwrap();
     assert_eq!(child.parent_id, Some(parent.id));
     // renaming onto a look-alike is refused; renaming to its own folded name is fine
     assert_eq!(
-        e.svc.rename_topic(other.id, "LẬP TRÌNH").unwrap_err().code,
+        e.svc.rename_topic(other.id, "VĂN HỌC").unwrap_err().code,
         "topic_exists"
     );
     e.svc.rename_topic(other.id, "KHÁC HẲN").unwrap();

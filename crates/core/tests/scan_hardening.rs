@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use bo_core::control::ScanControl;
 use bo_core::scanner::{ScanOptions, scan};
-use bo_core::service::{SelectionDto, Service};
+use bo_core::service::{AssignDto, SelectionDto, Service, SuggestionFilterDto, TagDto};
 use bo_core::settings::Settings;
 use bo_core::store::Store;
 use bo_core::testing::DirRecycler;
@@ -331,6 +331,47 @@ fn old_db_with_overlapping_roots_is_cleaned_after_a_scan() {
         e.count("SELECT COUNT(*) FROM book_meta WHERE notes='giữ'"),
         1,
         "user data moves to the surviving row"
+    );
+}
+
+#[test]
+fn overlapping_root_fold_keeps_secondary_tags() {
+    let e = env();
+    let outer = e.dir("outer");
+    let sub = outer.join("sub");
+    w(&sub, "Book.pdf", &vec![9u8; 50_000]);
+    e.scan(std::slice::from_ref(&sub));
+    let fid: i64 = e.count("SELECT id FROM files");
+    let primary = e.svc.add_topic("Chính", None, &[]).unwrap().id;
+    let extra = e.svc.add_topic("Phụ", None, &[]).unwrap().id;
+    e.svc
+        .assign(&AssignDto {
+            file_ids: vec![fid],
+            topic_id: Some(primary),
+            remember: None,
+        })
+        .unwrap();
+    e.svc
+        .tag_files(&TagDto {
+            file_ids: vec![fid],
+            topic_id: extra,
+            add: true,
+        })
+        .unwrap();
+    e.scan(std::slice::from_ref(&outer));
+    let page = e
+        .svc
+        .suggestions(&SuggestionFilterDto {
+            limit: 100,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(page.total, 1);
+    assert_eq!(page.items[0].topic_id, Some(primary));
+    assert_eq!(
+        page.items[0].tag_ids,
+        vec![extra],
+        "thẻ phụ không bị xóa khi gộp root cũ"
     );
 }
 

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use std::path::Path;
 
-use crate::classify::{Facts, Level, suggest};
+use crate::classify::{Facts, Level, suggest_prepared};
 use crate::cluster::cluster;
 use crate::embed::text_of;
 use crate::service::{ErrorDto, Service};
@@ -117,13 +117,11 @@ impl Service {
     pub fn classification_report(&self) -> Result<ClassificationReportDto, ErrorDto> {
         let store = self.store()?;
         let ctx = load_ctx(&store, &self.embed_cache)?;
+        let prepared = crate::classify::PreparedTopics::new(&ctx.defs);
+        let mut scratch = ctx.semantic.scratch();
         let mut r = ClassificationReportDto {
             labelled: 0,
-            topics_with_examples: ctx
-                .centroids
-                .values()
-                .filter(|c| c.n >= crate::classify::SEM_MIN_EXAMPLES)
-                .count() as u64,
+            topics_with_examples: ctx.semantic.topics.len() as u64,
             predicted: 0,
             correct: 0,
             accuracy: None,
@@ -139,9 +137,9 @@ impl Service {
                 subject: f.subject.clone(),
                 folder: f.folder.clone(),
                 is_scan: f.is_scan,
-                semantic: semantic_for(&ctx.centroids, vec, Some(truth)),
+                semantic: semantic_for(&ctx.semantic, &mut scratch, vec, f.semantic_doc, f.words),
             };
-            let s = suggest(&facts, &ctx.defs, &[], &ctx.thr);
+            let s = suggest_prepared(&facts, &prepared, &[], &ctx.thr);
             let Some(topic) = s.topic_id else { continue };
             let hit = topic == truth;
             let e = r.by_level.entry(s.level.as_str().to_string()).or_default();

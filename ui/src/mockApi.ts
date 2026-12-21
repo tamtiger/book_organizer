@@ -141,6 +141,8 @@ export function createMockApi(): Api {
   let topics: TopicDto[] = [];
   let rulesets: RulesetDto[] = [];
   let nextTopic = 1;
+  let exclusions: { id: number; path: string; kind: "file" | "folder"; createdAt: string }[] = [];
+  let nextExclusion = 1;
   const files: SuggestionDto[] = [
     ["Clean Code", "Robert Martin", 2008, "high", "Lập trình"],
     ["Đắc nhân tâm", "Dale Carnegie", 1936, "medium", "Kỹ năng sống"],
@@ -155,6 +157,7 @@ export function createMockApi(): Api {
     isScan: i === 3,
     isNew: i === 2,
     topicId: null,
+    tagIds: [],
     confidence: level === "high" ? 0.9 : level === "medium" ? 0.65 : 0,
     level: level as SuggestionDto["level"],
     assigned: false,
@@ -172,6 +175,13 @@ export function createMockApi(): Api {
     return id;
   };
 
+  const isExcluded = (f: SuggestionDto, rules = exclusions) =>
+    rules.some((e) => {
+      const p = f.path.toLowerCase();
+      const q = e.path.toLowerCase();
+      return e.kind === "file" ? p === q : p === q || p.startsWith(`${q}\\`);
+    });
+
   /** Same order as the backend: scans, query, new, (topic counts), topic, (level counts), level. */
   const page = (f: SuggestionFilterDto, maxLimit = 500) => {
     const q = (f.query ?? "").trim().toLowerCase();
@@ -182,12 +192,14 @@ export function createMockApi(): Api {
     let total = 0;
     const items: SuggestionDto[] = [];
     for (const x of files) {
+      if (isExcluded(x)) continue;
       if (f.onlyScans && !x.isScan) continue;
       if (q && !x.path.toLowerCase().includes(q)) continue;
       if (x.isNew) newCount++;
       if (f.onlyNew && !x.isNew) continue;
       if (x.topicId !== null) topicCounts[x.topicId] = (topicCounts[x.topicId] ?? 0) + 1;
-      if (f.topicId != null && x.topicId !== f.topicId) continue;
+      for (const t of x.tagIds) if (t !== x.topicId) topicCounts[t] = (topicCounts[t] ?? 0) + 1;
+      if (f.topicId != null && x.topicId !== f.topicId && !x.tagIds.includes(f.topicId)) continue;
       counts[x.level]++;
       if (f.level && f.level !== x.level) continue;
       if (total >= (f.offset ?? 0) && items.length < limit) items.push(x);
@@ -415,10 +427,73 @@ export function createMockApi(): Api {
       return topics;
     },
     async applyTemplate() {
-      if (topics.length === 0) {
-        topics = ["Lập trình", "Kinh tế", "Văn học", "Kỹ năng sống", "Khác"].map((name, position) => ({ id: nextTopic++, name, parentId: null, keywords: [], position }));
+      const general: [string, string[]][] = [
+        ["Văn học", ["văn học", "mắt biếc"]],
+        ["Thiếu nhi", []],
+        ["Manga - Comic", []],
+        ["Kinh tế - Quản trị", ["kinh tế", "kinh doanh"]],
+        ["Tâm lý - Kỹ năng sống", ["tâm lý", "kỹ năng sống", "đắc nhân tâm"]],
+        ["Nuôi dạy con - Gia đình", []],
+        ["Giáo dục - Giáo trình", []],
+        ["Ngoại ngữ - Từ điển", []],
+        ["Lịch sử - Địa lý", []],
+        ["Chính trị - Pháp lý - Triết học", []],
+        ["Tôn giáo - Tâm linh", []],
+        ["Khoa học - Toán học", []],
+        ["Công nghệ thông tin - Lập trình", ["lập trình", "clean code", "python", "java", "rust"]],
+        ["Kỹ thuật - Công nghệ", []],
+        ["Y học - Sức khỏe", []],
+        ["Nông nghiệp - Làm vườn - Thú nuôi", []],
+        ["Nấu ăn - Nội trợ", []],
+        ["Tiểu sử - Hồi ký", []],
+        ["Văn hóa - Nghệ thuật - Du lịch", []],
+        ["Thể thao - Giải trí", []],
+        ["Truyền thông - Báo chí", []],
+        ["Tổng hợp - Bách khoa", []],
+        ["Khác", []],
+      ];
+      const genres = ["Kiếm hiệp", "Tiên hiệp", "Huyền huyễn", "Khoa huyễn", "Đô thị", "Dị giới", "Dị năng", "Hệ thống", "Võng du", "Xuyên không", "Trọng sinh", "Xuyên nhanh", "Linh dị - Kinh dị", "Trinh thám", "Quân sự", "Lịch sử", "Cung đấu - Cổ đại", "Quan trường", "Ngôn tình", "Đam mỹ", "Bách hợp", "Light Novel", "Mạt thế", "Điền văn", "Nữ cường", "Hài hước", "Thám hiểm - Phiêu lưu", "Vô hạn lưu"];
+      let createdTopics = 0;
+      for (const [name, kws] of general) {
+        if (!topics.some((t) => t.parentId === null && t.name.toLowerCase() === name.toLowerCase())) {
+          topics = [...topics, { id: nextTopic++, name, parentId: null, keywords: kws, position: topics.length }];
+          createdTopics++;
+        }
       }
-      return topics;
+      let parent = topics.find((t) => t.parentId === null && t.name === "Thể loại truyện");
+      if (!parent) {
+        parent = { id: nextTopic++, name: "Thể loại truyện", parentId: null, keywords: [], position: topics.length };
+        topics = [...topics, parent];
+        createdTopics++;
+      }
+      for (const name of genres) {
+        if (!topics.some((t) => t.parentId === parent.id && t.name.toLowerCase() === name.toLowerCase())) {
+          topics = [...topics, { id: nextTopic++, name, parentId: parent.id, keywords: [name.toLowerCase()], position: topics.length }];
+          createdTopics++;
+        }
+      }
+      const defs = [
+        ...general.map(([name, kws]) => ({ id: topics.find((t) => t.parentId === null && t.name === name)?.id ?? -1, keywords: kws })),
+        ...genres.map((name) => ({ id: topics.find((t) => t.parentId === parent.id && t.name === name)?.id ?? -1, keywords: [name.toLowerCase()] })),
+      ].filter((d) => d.id >= 0 && d.keywords.length > 0);
+      let assigned = 0;
+      let tagged = 0;
+      for (const f of files) {
+        if (isExcluded(f) || f.topicId !== null) continue;
+        const text = (f.title ?? baseOf(f.path)).toLowerCase();
+        const matched = defs.filter((d) => d.keywords.some((k) => text.includes(k.toLowerCase())));
+        const primary = matched[0]?.id;
+        if (primary === undefined) continue;
+        Object.assign(f, { topicId: primary, assigned: true, level: "assigned", confidence: 1 });
+        assigned++;
+        for (const m of matched.slice(1)) {
+          if (m.id !== primary && !f.tagIds.includes(m.id)) {
+            f.tagIds = [...f.tagIds, m.id];
+            tagged++;
+          }
+        }
+      }
+      return { topics, createdTopics, assigned, tagged };
     },
     async addTopic(name, parentId) {
       const n = cleanName(name);
@@ -445,15 +520,77 @@ export function createMockApi(): Api {
         for (const t of topics) if (t.parentId !== null && gone.has(t.parentId) && !gone.has(t.id)) (gone.add(t.id), (grew = true));
       }
       topics = topics.filter((t) => !gone.has(t.id));
-      for (const f of files) if (f.topicId !== null && gone.has(f.topicId)) Object.assign(f, { topicId: null, assigned: false, level: "low", confidence: 0 });
+      for (const f of files) {
+        if (f.topicId !== null && gone.has(f.topicId)) {
+          f.tagIds = [];
+          Object.assign(f, { topicId: null, assigned: false, level: "low", confidence: 0 });
+        } else {
+          f.tagIds = f.tagIds.filter((t) => !gone.has(t));
+        }
+      }
     },
     async assign(r) {
       if (r.topicId !== null && !topics.some((t) => t.id === r.topicId)) return fail("unknown_topic", "Chủ đề không tồn tại.");
       if (r.fileIds.some((id) => !files.some((f) => f.fileId === id))) return fail("unknown_file", "File không còn trong danh sách đã quét.");
       for (const f of files) {
-        if (r.fileIds.includes(f.fileId)) Object.assign(f, r.topicId === null ? { topicId: null, assigned: false, level: "low", confidence: 0 } : { topicId: r.topicId, assigned: true, level: "assigned", confidence: 1 });
+        if (!r.fileIds.includes(f.fileId)) continue;
+        if (r.topicId === null) {
+          f.tagIds = [];
+          Object.assign(f, { topicId: null, assigned: false, level: "low", confidence: 0 });
+        } else {
+          f.tagIds = f.tagIds.filter((t) => t !== r.topicId);
+          Object.assign(f, { topicId: r.topicId, assigned: true, level: "assigned", confidence: 1 });
+        }
       }
       return { assigned: r.fileIds.length, rulesAdded: 0 };
+    },
+    async tagFiles(r) {
+      if (!topics.some((t) => t.id === r.topicId)) return fail("unknown_topic", "Chủ đề không tồn tại.");
+      const targets = files.filter((f) => r.fileIds.includes(f.fileId));
+      if (targets.some((f) => f.topicId === null)) return fail("no_assignment", "Hãy gán chủ đề chính trước khi gắn thẻ thể loại.");
+      let updated = 0;
+      for (const f of targets) {
+        if (r.add) {
+          if (f.topicId === r.topicId || f.tagIds.includes(r.topicId)) continue;
+          f.tagIds = [...f.tagIds, r.topicId];
+          updated++;
+        } else if (f.tagIds.includes(r.topicId)) {
+          f.tagIds = f.tagIds.filter((t) => t !== r.topicId);
+          updated++;
+        }
+      }
+      return { updated };
+    },
+    async classificationExclusions() {
+      return [...exclusions];
+    },
+    async excludeFile(fileId) {
+      const f = files.find((x) => x.fileId === fileId);
+      if (!f) return fail("unknown_file", "File không còn trong danh sách đã quét.");
+      const existing = exclusions.find((e) => e.path.toLowerCase() === f.path.toLowerCase());
+      if (existing) {
+        return { ...existing, added: false, hiddenFiles: files.filter((x) => isExcluded(x, [existing])).length };
+      }
+      const item = { id: nextExclusion++, path: f.path, kind: "file" as const, createdAt: String(Math.floor(Date.now() / 1000)) };
+      exclusions = [...exclusions, item];
+      return { ...item, added: true, hiddenFiles: files.filter((x) => isExcluded(x, [item])).length };
+    },
+    async excludeFolder(fileId) {
+      const f = files.find((x) => x.fileId === fileId);
+      if (!f) return fail("unknown_file", "File không còn trong danh sách đã quét.");
+      const path = dirOf(f.path);
+      if (!path) return fail("bad_path", "Không xác định được thư mục cha của file.");
+      const existing = exclusions.find((e) => e.path.toLowerCase() === path.toLowerCase());
+      if (existing) {
+        return { ...existing, added: false, hiddenFiles: files.filter((x) => isExcluded(x, [existing])).length };
+      }
+      const item = { id: nextExclusion++, path, kind: "folder" as const, createdAt: String(Math.floor(Date.now() / 1000)) };
+      exclusions = [...exclusions, item];
+      return { ...item, added: true, hiddenFiles: files.filter((x) => isExcluded(x, [item])).length };
+    },
+    async restoreClassificationExclusion(id) {
+      if (!exclusions.some((e) => e.id === id)) return fail("unknown_exclusion", "Mục loại trừ này không còn tồn tại.");
+      exclusions = exclusions.filter((e) => e.id !== id);
     },
     async assignFolder(fileId, topicId) {
       const f = files.find((x) => x.fileId === fileId);

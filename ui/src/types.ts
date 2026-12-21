@@ -195,10 +195,43 @@ export interface SuggestionDto {
   isScan: boolean;
   isNew: boolean;
   topicId: number | null;
+  tagIds: number[];
   confidence: number;
   level: SuggestionLevel;
   assigned: boolean;
   reasons: ReasonDto[];
+}
+
+export interface TagDto {
+  fileIds: number[];
+  topicId: number;
+  add: boolean;
+}
+
+export interface TagResultDto {
+  updated: number;
+}
+
+export interface TemplateApplyDto {
+  topics: TopicDto[];
+  createdTopics: number;
+  assigned: number;
+  tagged: number;
+}
+
+export interface ClassificationExclusionDto {
+  id: number;
+  path: string;
+  kind: "file" | "folder";
+  createdAt: string;
+}
+
+export interface ExclusionChangeDto {
+  id: number;
+  path: string;
+  kind: "file" | "folder";
+  added: boolean;
+  hiddenFiles: number;
 }
 
 export interface SuggestionFilterDto {

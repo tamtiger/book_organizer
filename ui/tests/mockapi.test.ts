@@ -133,6 +133,35 @@ describe("mockApi: export", () => {
   });
 });
 
+describe("mockApi: template, tags and exclusions", () => {
+  it("creates the template, assigns matching books, tags secondaries and hides excluded files", async () => {
+    const api = createMockApi();
+    const r = await api.applyTemplate();
+    expect(r.createdTopics).toBe(52);
+    expect(r.assigned).toBe(3);
+    const cn = r.topics.find((t) => t.name === "Công nghệ thông tin - Lập trình")!;
+    const van = r.topics.find((t) => t.name === "Văn học")!;
+    const all = await api.suggestions({ offset: 0, limit: 10 });
+    expect(all.items.find((i) => i.title === "Clean Code")?.topicId).toBe(cn.id);
+    expect((await api.applyTemplate()).assigned).toBe(0);
+    expect((await api.applyTemplate()).createdTopics).toBe(0);
+
+    expect((await api.tagFiles({ fileIds: [1], topicId: van.id, add: true })).updated).toBe(1);
+    const byVan = await api.suggestions({ topicId: van.id, offset: 0, limit: 10 });
+    expect(byVan.items.map((i) => i.title)).toEqual(["Clean Code", "Mắt biếc"]);
+    expect(await code(api.tagFiles({ fileIds: [4], topicId: van.id, add: true }))).toBe("no_assignment");
+    expect(await code(api.tagFiles({ fileIds: [1, 4], topicId: van.id, add: true }))).toBe("no_assignment");
+
+    const ex = await api.excludeFile(1);
+    expect(ex.hiddenFiles).toBe(1);
+    expect((await api.suggestions({ offset: 0, limit: 10 })).total).toBe(3);
+    const list = await api.classificationExclusions();
+    expect(list).toHaveLength(1);
+    await api.restoreClassificationExclusion(list[0]!.id);
+    expect((await api.suggestions({ offset: 0, limit: 10 })).total).toBe(4);
+  });
+});
+
 describe("mockApi: settings", () => {
   it("validates like the backend", async () => {
     const api = createMockApi();

@@ -6,6 +6,8 @@
 
 use std::collections::HashMap;
 
+use unicode_normalization::UnicodeNormalization;
+
 use crate::normalize::fold_tokens;
 
 const DIM: u64 = 1 << 16;
@@ -39,6 +41,18 @@ pub(crate) const STOP: &[&str] = &[
     "sach", "va", "cua", "cho", "cac", "nhung", "mot", "la", "co", "trong", "ban", "tap", "phan", "edition",
 ];
 
+/// Vietnamese stop words in their accented form, so "cờ" is not dropped just because "có" folds to
+/// "co", and "trồng"/"trọng" are not dropped because of "trong".
+const STOP_VI: &[&str] = &["và", "của", "các", "những", "một", "là", "có", "bạn", "tập", "phần"];
+
+fn is_stop(preserved: &str, folded: &str) -> bool {
+    if preserved == folded {
+        STOP.contains(&preserved)
+    } else {
+        STOP_VI.contains(&preserved)
+    }
+}
+
 /// The text a book is embedded from: title (or file name) and embedded subject.
 pub fn text_of(title: Option<&str>, subject: Option<&str>, file_stem: &str) -> String {
     let t = title.map(str::trim).filter(|t| !t.is_empty()).unwrap_or(file_stem);
@@ -66,6 +80,83 @@ pub fn embed(text: &str) -> SparseVec {
     }
     for pair in words.windows(2) {
         add(hash(2, &format!("{} {}", pair[0], pair[1])), 0.7);
+    }
+    let mut entries: Vec<(u32, f32)> = tf.into_iter().map(|(k, v)| (k, 1.0 + v.ln_1p())).collect();
+    entries.sort_by_key(|e| e.0);
+    let norm = entries.iter().map(|e| e.1 * e.1).sum::<f32>().sqrt();
+    if norm == 0.0 {
+        return SparseVec::default();
+    }
+    SparseVec {
+        idx: entries.iter().map(|e| e.0).collect(),
+        val: entries.iter().map(|e| e.1 / norm).collect(),
+    }
+}
+
+/// Lower-case NFC tokens that keep their diacritics.
+fn preserving_tokens(text: &str) -> Vec<String> {
+    text.nfc()
+        .collect::<String>()
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|t| !t.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+/// Content words of a text as `(preserving, folded)` pairs, in order.
+fn classify_words(text: &str) -> Vec<(String, String)> {
+    preserving_tokens(text)
+        .into_iter()
+        .filter_map(|t| {
+            let f = fold_tokens(&t).into_iter().next().unwrap_or_default();
+            if f.chars().count() < 2 || f.chars().all(|c| c.is_ascii_digit()) || is_stop(&t, &f) {
+                None
+            } else {
+                Some((t, f))
+            }
+        })
+        .collect()
+}
+
+/// Number of content words used by [`embed_classify`] (short titles are ambiguous).
+pub fn content_word_count(text: &str) -> usize {
+    classify_words(text).len()
+}
+
+/// Classification embedding: like [`embed`] but keeps Vietnamese diacritics as the primary
+/// signal (so "tiền" and "tiên", "tướng" and "tương" are different words) and adds a lower-weight
+/// folded copy so unaccented file names still match accented titles.
+pub fn embed_classify(text: &str) -> SparseVec {
+    let words = classify_words(text);
+    let mut tf: HashMap<u32, f32> = HashMap::new();
+    let mut add = |h: u32, w: f32| *tf.entry(h).or_insert(0.0) += w;
+    for (t, f) in &words {
+        add(hash(1, t), 1.0);
+        if t != f {
+            add(hash(1, f), 0.5);
+        }
+        let chars: Vec<char> = t.chars().collect();
+        if chars.len() >= 4 {
+            for g in chars.windows(3) {
+                add(hash(3, &g.iter().collect::<String>()), 0.3);
+            }
+            if t != f {
+                let folded: Vec<char> = f.chars().collect();
+                if folded.len() >= 4 {
+                    for g in folded.windows(3) {
+                        add(hash(3, &g.iter().collect::<String>()), 0.15);
+                    }
+                }
+            }
+        }
+    }
+    for pair in words.windows(2) {
+        let ((t1, f1), (t2, f2)) = (&pair[0], &pair[1]);
+        add(hash(2, &format!("{t1} {t2}")), 0.7);
+        if t1 != f1 || t2 != f2 {
+            add(hash(2, &format!("{f1} {f2}")), 0.35);
+        }
     }
     let mut entries: Vec<(u32, f32)> = tf.into_iter().map(|(k, v)| (k, 1.0 + v.ln_1p())).collect();
     entries.sort_by_key(|e| e.0);

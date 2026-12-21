@@ -16,6 +16,7 @@ const file = (id: number, name: string): SuggestionDto => ({
   isScan: false,
   isNew: false,
   topicId: null,
+  tagIds: [],
   confidence: 0,
   level: "low",
   assigned: false,

@@ -68,7 +68,11 @@ fn preview_then_apply_moves_into_topic_folders_and_undo_restores() {
     scan(&e);
     let sub = e
         .svc
-        .add_topic("Rust / hệ thống", Some(topic(&e, "Lập trình")), &[])
+        .add_topic(
+            "Rust / hệ thống",
+            Some(topic(&e, "Công nghệ thông tin - Lập trình")),
+            &[],
+        )
         .unwrap();
     let items = vec![
         MoveItemDto {
@@ -93,7 +97,7 @@ fn preview_then_apply_moves_into_topic_folders_and_undo_restores() {
     assert!(
         plan.ops[0]
             .to
-            .ends_with("Organized\\Lập trình\\Rust _ hệ thống\\Clean Code.pdf"),
+            .ends_with("Organized\\Công nghệ thông tin - Lập trình\\Rust _ hệ thống\\Clean Code.pdf"),
         "{}",
         plan.ops[0].to
     );
@@ -263,7 +267,7 @@ fn preview_move_reports_a_database_error_instead_of_an_empty_name() {
     scan(&e);
     let items = vec![MoveItemDto {
         file_id: fid(&e, "Clean Code.pdf"),
-        topic_id: topic(&e, "Lập trình"),
+        topic_id: topic(&e, "Công nghệ thông tin - Lập trình"),
     }];
     let c = rusqlite::Connection::open(e.tmp.path().join("bo.db")).unwrap();
     c.execute_batch("ALTER TABLE files RENAME COLUMN path TO path_x")

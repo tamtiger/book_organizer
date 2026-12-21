@@ -15,6 +15,23 @@ impl Service {
         let store = self.store()?;
         let ctx = load_ctx(&store, &self.embed_cache)?;
         let (thr, defs, rules) = (ctx.thr, &ctx.defs, &ctx.rules);
+        let prepared = PreparedTopics::new(defs);
+        let parent_of: HashMap<i64, i64> = defs.iter().filter_map(|d| d.parent_id.map(|p| (d.id, p))).collect();
+        let mut ancestors: HashMap<i64, Vec<i64>> = HashMap::new();
+        for d in defs {
+            let mut chain = vec![d.id];
+            let mut cur = d.id;
+            for _ in 0..64 {
+                let Some(&p) = parent_of.get(&cur) else { break };
+                if chain.contains(&p) {
+                    break;
+                }
+                chain.push(p);
+                cur = p;
+            }
+            ancestors.insert(d.id, chain);
+        }
+        let mut scratch = ctx.semantic.scratch();
         let limit = if filter.limit == 0 {
             100
         } else {
@@ -31,6 +48,7 @@ impl Service {
         let mut new_count = 0u64;
         let mut items = Vec::new();
         for (f, vec) in ctx.rows {
+            let tags = f.tags;
             let dto = match f.assigned {
                 Some(t) => SuggestionDto {
                     file_id: f.id,
@@ -41,6 +59,7 @@ impl Service {
                     is_scan: f.is_scan,
                     is_new: f.is_new,
                     topic_id: Some(t),
+                    tag_ids: tags,
                     confidence: 1.0,
                     level: "assigned".into(),
                     assigned: true,
@@ -56,9 +75,9 @@ impl Service {
                         subject: f.subject,
                         folder: f.folder,
                         is_scan: f.is_scan,
-                        semantic: semantic_for(&ctx.centroids, &vec, None),
+                        semantic: semantic_for(&ctx.semantic, &mut scratch, &vec, None, f.words),
                     };
-                    let s = suggest(&facts, defs, rules, &thr);
+                    let s = suggest_prepared(&facts, &prepared, rules, &thr);
                     SuggestionDto {
                         file_id: f.id,
                         path: f.path,
@@ -68,6 +87,7 @@ impl Service {
                         is_scan: f.is_scan,
                         is_new: f.is_new,
                         topic_id: s.topic_id,
+                        tag_ids: tags,
                         confidence: s.confidence,
                         level: s.level.as_str().to_string(),
                         assigned: false,
@@ -92,11 +112,24 @@ impl Service {
             if filter.only_new && !dto.is_new {
                 continue;
             }
-            if let Some(t) = dto.topic_id {
+            let counted_topics: std::collections::HashSet<i64> = [dto.topic_id]
+                .into_iter()
+                .flatten()
+                .chain(dto.tag_ids.iter().copied().filter(|t| Some(*t) != dto.topic_id))
+                .flat_map(|t| ancestors.get(&t).cloned().unwrap_or_else(|| vec![t]))
+                .collect();
+            for t in counted_topics {
                 *topic_counts.entry(t).or_default() += 1;
             }
-            if filter.topic_id.is_some() && dto.topic_id != filter.topic_id {
-                continue;
+            if let Some(want) = filter.topic_id {
+                let hit = [dto.topic_id]
+                    .into_iter()
+                    .flatten()
+                    .chain(dto.tag_ids.iter().copied().filter(|t| Some(*t) != dto.topic_id))
+                    .any(|t| ancestors.get(&t).is_some_and(|a| a.contains(&want)) || t == want);
+                if !hit {
+                    continue;
+                }
             }
             match dto.level.as_str() {
                 "assigned" => counts.assigned += 1,

@@ -1,0 +1,205 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-213104-fix-classification-review",
+  "title": "Sửa lỗi review thuật toán nhận diện",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Khắc phục các lỗi review của thuật toán nhận diện: biến thể vị trí dấu, apply_template dùng chủ đề/từ khóa người dùng, placeholder title rõ hơn và đồng bộ tài liệu.",
+  "nonGoals": [],
+  "followUpOf": "20261220-205311-improve-classification-accuracy",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Khớp từ khóa chấp nhận biến thể vị trí dấu hợp lệ (hóa/hoá, khỏe/khoẻ, thủy/thuỷ) nhưng vẫn phân biệt dấu khác nghĩa (thơ/thở/thọ, toán/toàn, đảng/đang).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-1",
+        "ev-check-fmt-1",
+        "ev-check-lint-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "apply_template dùng toàn bộ chủ đề và từ khóa hiện có trong DB (gồm chủ đề người dùng và từ khóa tự thêm) khi tự gán, không chỉ bộ mẫu; vẫn idempotent và giữ nguyên assignment/thẻ/loại trừ hiện có.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-1",
+        "ev-check-fmt-1",
+        "ev-check-lint-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "effective_title chuẩn hóa NFC và nhận thêm biến thể placeholder; docs/05 mô tả đúng top-3 có zero-padding, leave-one-out với chủ đề 3 ví dụ và quy tắc tin cậy từ khóa thư mục.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-1",
+        "ev-check-docs-1",
+        "ev-check-fmt-1",
+        "ev-check-lint-1",
+        "ev-check-suite-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "**"
+      ]
+    },
+    {
+      "id": "check-classify",
+      "description": "Kiểm tra khớp dấu, apply_template và placeholder",
+      "scope": "focused",
+      "required": true,
+      "command": "cargo test -p bo_core --test classify --test semantic --test topics",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/core/src/classify.rs",
+        "crates/core/src/service_classify/ctx.rs",
+        "crates/core/src/service_classify/topics.rs",
+        "crates/core/tests/classify.rs",
+        "crates/core/tests/semantic.rs",
+        "crates/core/tests/topics.rs"
+      ]
+    },
+    {
+      "id": "check-docs",
+      "description": "Kiểm tra tài liệu",
+      "scope": "focused",
+      "required": true,
+      "command": "python tools/check_docs.py",
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "docs/**",
+        "tools/check_docs.py"
+      ]
+    },
+    {
+      "id": "check-fmt",
+      "description": "Định dạng Rust",
+      "scope": "focused",
+      "required": true,
+      "command": "cargo fmt --check",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**"
+      ]
+    },
+    {
+      "id": "check-lint",
+      "description": "Clippy toàn workspace",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**"
+      ],
+      "command": "cargo clippy --workspace --all-targets"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-classify-1",
+      "checkId": "check-classify",
+      "recordedAt": "2026-12-20T21:32:39.814+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test classify --test semantic --test topics — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "21445fb99a7fde2bd4f51236682b54ecce3eac69720053afca61bf74c2b535cb",
+      "durationMs": 1310
+    },
+    {
+      "id": "ev-check-docs-1",
+      "checkId": "check-docs",
+      "recordedAt": "2026-12-20T21:32:42.086+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7ca9c66b02900c81a49a1860e4b2cb7d28731e7bf8aa3aab69cf5a5611b72e43",
+      "durationMs": 154
+    },
+    {
+      "id": "ev-check-fmt-1",
+      "checkId": "check-fmt",
+      "recordedAt": "2026-12-20T21:32:43.460+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c11bc5bc74ee0de91ad06be217e078c280ba30cfc575d55fd2b9196181c6a504",
+      "durationMs": 491
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T21:33:44.083+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7b05d544c3a862f68378eecef2d347c0366565af5854eccc25d46ebe165c7805",
+      "durationMs": 59100
+    },
+    {
+      "id": "ev-check-lint-1",
+      "checkId": "check-lint",
+      "recordedAt": "2026-12-20T21:33:50.795+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0874962eae9ca8296299e0349bdb833928c980a48a81b2e3e7d2c0b8323be5b3",
+      "durationMs": 4972
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/classify.rs",
+    "crates/core/src/service_classify/topics.rs",
+    "crates/core/tests/classify.rs",
+    "crates/core/tests/topics.rs",
+    "docs/05-classification.md"
+  ],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-20T21:31:04.272+07:00",
+  "updatedAt": "2026-12-20T21:34:05.310+07:00",
+  "decisions": [
+    {
+      "id": "d1",
+      "text": "So khớp dấu dùng khóa gồm chữ cái gốc + tập dấu NFD đã sắp xếp, nên hóa/hoá, khỏe/khoẻ, thủy/thuỷ khớp nhau nhưng thơ/thở/thọ và toán/toàn vẫn tách.",
+      "rationale": "Tránh hồi quy với cách đặt dấu cũ/mới hợp lệ trong tiếng Việt mà vẫn chặn nhầm nghĩa."
+    }
+  ],
+  "completedAt": "2026-12-20T21:34:05.310+07:00"
+}

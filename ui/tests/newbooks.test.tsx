@@ -15,6 +15,7 @@ const item = (id: number, name: string, isNew: boolean): SuggestionDto => ({
   isScan: false,
   isNew,
   topicId: null,
+  tagIds: [],
   confidence: 0,
   level: "low",
   assigned: false,

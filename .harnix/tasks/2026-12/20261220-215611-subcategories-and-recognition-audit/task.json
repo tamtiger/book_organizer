@@ -1,0 +1,274 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261220-215611-subcategories-and-recognition-audit",
+  "title": "Phân loại con và rà soát lại nhận dạng",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Bổ sung bộ chủ đề con chi tiết cho các chủ đề chính, cải thiện nhận dạng bằng tín hiệu tác giả/series và xử lý subject/folder rác, đồng thời rà soát và sửa các assignment cũ bị gán sai do bộ mẫu trước mà không làm mất dữ liệu người dùng.",
+  "nonGoals": [],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Bộ chủ đề con (dựa trên Fahasa/BISAC/DDC và kho sách thực tế) được định nghĩa cho các chủ đề chính, tạo tự động qua migration v12 và apply_template, giữ nguyên chủ đề người dùng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-1",
+        "ev-check-fmt-1",
+        "ev-check-lint-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Sách khớp chủ đề con cụ thể được gán vào chủ đề con; lọc/đếm theo chủ đề cha bao gồm cả chủ đề con (và thẻ phụ); các ví dụ trong ảnh được phân loại đúng: hợp đồng mở tài khoản chứng khoán thuộc Đầu tư - Chứng khoán, bảo hiểm nhân thọ không còn ở Văn học, R. L. Stine thuộc Linh dị - Kinh dị.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-1",
+        "ev-check-fmt-1",
+        "ev-check-lint-1",
+        "ev-check-suite-1",
+        "ev-check-ui-suite-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Rà soát nhận dạng: giảm gán sai do subject/folder chung, bổ sung tín hiệu tác giả/series cho bộ mẫu, và phân loại lại an toàn các assignment cũ do bộ mẫu trước tạo sai trên bản sao DB thật; không đụng file trên đĩa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-1",
+        "ev-check-fmt-1",
+        "ev-check-lint-1",
+        "ev-check-suite-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Migration v12 idempotent, không mất dữ liệu; docs/03, docs/05, docs/11 cập nhật; toàn bộ check pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-classify-1",
+        "ev-check-docs-1",
+        "ev-check-fmt-1",
+        "ev-check-lint-1",
+        "ev-check-suite-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "**"
+      ]
+    },
+    {
+      "id": "check-classify",
+      "description": "Kiểm tra phân loại con, nhận dạng, migration v12",
+      "scope": "focused",
+      "required": true,
+      "command": "cargo test -p bo_core --test classify --test semantic --test topics --test suggestions --test migration",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "crates/core/src/classify.rs",
+        "crates/core/src/embed.rs",
+        "crates/core/src/service_classify/**",
+        "crates/core/src/service_semantic.rs",
+        "crates/core/src/store.rs",
+        "crates/core/tests/classify.rs",
+        "crates/core/tests/migration.rs",
+        "crates/core/tests/semantic.rs",
+        "crates/core/tests/suggestions.rs",
+        "crates/core/tests/topics.rs"
+      ]
+    },
+    {
+      "id": "check-fmt",
+      "description": "Định dạng Rust",
+      "scope": "focused",
+      "required": true,
+      "command": "cargo fmt --check",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**"
+      ]
+    },
+    {
+      "id": "check-docs",
+      "description": "Kiểm tra tài liệu",
+      "scope": "focused",
+      "required": true,
+      "command": "python tools/check_docs.py",
+      "criterionIds": [
+        "ac-4"
+      ],
+      "inputs": [
+        "docs/**",
+        "tools/check_docs.py"
+      ]
+    },
+    {
+      "id": "check-ui-suite",
+      "description": "Test giao diện",
+      "scope": "focused",
+      "required": true,
+      "command": "npm --prefix ui run test",
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "ui/**"
+      ]
+    },
+    {
+      "id": "check-lint",
+      "description": "Clippy toàn workspace",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**"
+      ],
+      "command": "cargo clippy --workspace --all-targets"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-classify-1",
+      "checkId": "check-classify",
+      "recordedAt": "2026-12-20T23:09:59.640+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test classify --test semantic --test topics --test suggestions --test migration — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a31042f4d65a0db54215d53048e454f86256922eef66eecfb29b0bdb90f78472",
+      "durationMs": 2052
+    },
+    {
+      "id": "ev-check-fmt-1",
+      "checkId": "check-fmt",
+      "recordedAt": "2026-12-20T23:10:02.721+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "eab0ca9758fa3255b605ff445b6c612397c24e5f9870b136025536d317be50d1",
+      "durationMs": 564
+    },
+    {
+      "id": "ev-check-docs-1",
+      "checkId": "check-docs",
+      "recordedAt": "2026-12-20T23:10:04.045+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "python tools/check_docs.py — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "12d2f3dd4b93d5cb64197e1746efc11e979599ff1d7c0bcfa5ba31b84a2385f7",
+      "durationMs": 162
+    },
+    {
+      "id": "ev-check-ui-suite-1",
+      "checkId": "check-ui-suite",
+      "recordedAt": "2026-12-20T23:10:21.419+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm --prefix ui run test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "658a4d08cb4532ef5ac0cf31b378f5219e52f51bdfe132e09caaed9727107c94",
+      "durationMs": 16538
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-20T23:11:18.832+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "786ea83d47be33a107df39576449c9af619ff33c327efc0aea58ead37ca78c56",
+      "durationMs": 56249
+    },
+    {
+      "id": "ev-check-lint-1",
+      "checkId": "check-lint",
+      "recordedAt": "2026-12-20T23:11:28.426+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo clippy --workspace --all-targets — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "35d4cc9d147c70d00d24b128568574049a51cfabe3cfd0fc04ba5ba42bad0375",
+      "durationMs": 8302
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/classify.rs",
+    "crates/core/src/service_classify/ctx.rs",
+    "crates/core/src/service_classify/suggest.rs",
+    "crates/core/src/service_classify/topics.rs",
+    "crates/core/src/store.rs",
+    "crates/core/tests/classify.rs",
+    "crates/core/tests/migration.rs",
+    "crates/core/tests/semantic.rs",
+    "crates/core/tests/suggestions.rs",
+    "crates/core/tests/topics.rs",
+    "docs/03-architecture.md",
+    "docs/05-classification.md",
+    "docs/11-user-guide.md"
+  ],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-20T21:56:11.999+07:00",
+  "updatedAt": "2026-12-20T23:11:54.380+07:00",
+  "decisions": [
+    {
+      "id": "d1",
+      "text": "Thêm 69 chủ đề con (TEMPLATE_CHILDREN_VI) dưới 21 chủ đề chính, giữ 28 thể loại truyện; lọc/đếm theo chủ đề cha gồm toàn bộ cây con; ưu tiên chủ đề con khi cùng điểm.",
+      "rationale": "Đáp ứng nhu cầu phân loại chi tiết (chứng khoán, bảo hiểm, lập trình, y học...) theo Fahasa/BISAC/DDC và kho thật; UI hiện có đã render được cây con."
+    },
+    {
+      "id": "d2",
+      "text": "Thêm tín hiệu tác giả cho bộ mẫu (W_AUTHOR 0.8); hạ subject chung ở chủ đề cha còn 0.55, bỏ folder khớp từ khóa chung của cha; nếu chủ đề con khớp tín hiệu trực tiếp thì chủ đề cha không cộng điểm từ khóa chung/subject.",
+      "rationale": "Sửa các ca như R. L. Stine bị Thiếu nhi vì subject, sách tin học bị Khoa học vì subject/folder chung, và tên chương trình bị chủ đề cha hơn điểm."
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "r1",
+      "text": "Migration v12 phân loại lại legacy assignment mà thuật toán cũ (bỏ dấu, khớp cả thư mục) có thể tạo ra; assignment người dùng tự gán tình cờ khớp từ khóa cũ cũng có thể bị đổi. Trên bản sao DB thật: 1932 assignment đổi chủ đề (nhiều sang chủ đề con), 32 assignment bị gỡ do không còn khớp.",
+      "severity": "medium"
+    },
+    {
+      "id": "r2",
+      "text": "Một số sách không có tín hiệu khớp mới sẽ chuyển sang chưa gán thay vì giữ chủ đề cũ sai; người dùng có thể cần gán tay hoặc bấm Dùng bộ chủ đề mẫu để tự gán thêm các sách mới khớp từ khóa (ví dụ R. L. Stine subject Rung ron).",
+      "severity": "low"
+    }
+  ],
+  "completedAt": "2026-12-20T23:11:54.380+07:00"
+}

@@ -1,0 +1,147 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261221-064414-compact-organize-ui-open-buttons",
+  "title": "Làm gọn UI Phân loại và thêm nút mở file/thư mục",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Làm bố cục màn Phân loại gọn gàng hơn và bổ sung nút Mở file/Mở thư mục trên từng dòng sách, có test UI và build pass.",
+  "nonGoals": [],
+  "followUpOf": "20261221-064016-fix-detective-genre-recognition",
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Màn Phân loại có bố cục gọn gàng hơn: thẻ sách compact, badge/lý do/đường dẫn dễ đọc, cột chủ đề gọn (nút đổi tên/xóa không chiếm chỗ), không tràn ngang ở 1280x800 và 900x600, đúng cả dark/light.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-check-ui-build-1",
+        "ev-check-ui-suite-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Mỗi dòng sách có nút Mở file và Mở thư mục gọi api.openFile/api.reveal; lỗi được chuyển cho onError; có test UI kiểm tra.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-check-ui-build-1",
+        "ev-check-ui-suite-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Toàn bộ test UI và build giao diện đều pass.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-check-suite-1",
+        "ev-check-ui-build-1",
+        "ev-check-ui-suite-1"
+      ]
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "check-suite",
+      "description": "Toàn bộ test của dự án phải xanh",
+      "scope": "full",
+      "required": true,
+      "command": "cargo test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "**"
+      ]
+    },
+    {
+      "id": "check-ui-suite",
+      "description": "Toàn bộ test giao diện",
+      "scope": "focused",
+      "required": true,
+      "command": "npm --prefix ui run test",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/**"
+      ]
+    },
+    {
+      "id": "check-ui-build",
+      "description": "Typecheck và build giao diện",
+      "scope": "focused",
+      "required": true,
+      "command": "npm --prefix ui run build",
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-check-ui-suite-1",
+      "checkId": "check-ui-suite",
+      "recordedAt": "2026-12-21T06:47:19.348+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm --prefix ui run test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "eb0c4d04f7ec646bb23f35b9d7d9437978fbca28fbd38a05300a2388b72762bc",
+      "durationMs": 16875
+    },
+    {
+      "id": "ev-check-ui-build-1",
+      "checkId": "check-ui-build",
+      "recordedAt": "2026-12-21T06:47:21.468+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm --prefix ui run build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "be83856489f2092430d638306a68e310b38b9bc7f69098e48e7bd2898f2f6ec9",
+      "durationMs": 1359
+    },
+    {
+      "id": "ev-check-suite-1",
+      "checkId": "check-suite",
+      "recordedAt": "2026-12-21T06:47:43.554+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "aecf78511b41b6e64c370ae19a749488e088baa90cedb5bee1a7c24693783ebc",
+      "durationMs": 20704
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/classify.rs",
+    "crates/core/src/service_classify/topics.rs",
+    "crates/core/src/store.rs",
+    "crates/core/tests/classify.rs",
+    "crates/core/tests/migration.rs",
+    "docs/03-architecture.md",
+    "docs/05-classification.md",
+    "docs/11-user-guide.md"
+  ],
+  "relevantSpecs": [],
+  "createdAt": "2026-12-21T06:44:14.448+07:00",
+  "updatedAt": "2026-12-21T06:47:53.994+07:00",
+  "decisions": [
+    {
+      "id": "d1",
+      "text": "Làm gọn thẻ sách màn Phân loại (header/meta/badge/actions gọn, đường dẫn 1 dòng có tooltip, lý do gọn), nút đổi tên/xóa chủ đề thành biểu tượng nhỏ và thêm nút Mở file/Mở thư mục dùng api.openFile/api.reveal sẵn có.",
+      "rationale": "Giảm chiều cao thẻ và độ rối cột chủ đề khi có 121 chủ đề, đồng thời mở file/thư mục trực tiếp từ từng dòng sách như các màn Nhóm trùng/Nghi trùng."
+    }
+  ],
+  "completedAt": "2026-12-21T06:47:53.994+07:00"
+}

@@ -139,8 +139,9 @@ fn topic_name_and_numbering_follow_the_selection_in_path_order() {
         .svc
         .apply_template()
         .unwrap()
+        .topics
         .into_iter()
-        .find(|t| t.name == "Kinh tế")
+        .find(|t| t.name == "Kinh tế - Quản trị")
         .unwrap();
     e.svc
         .assign(&AssignDto {
@@ -167,7 +168,7 @@ fn topic_name_and_numbering_follow_the_selection_in_path_order() {
         .unwrap();
     // b and c have no topic: required {topic} missing; only a is renamed, numbering by path order (a first)
     let a = plan.rows.iter().find(|r| r.old_name == "a.pdf").unwrap();
-    assert_eq!(a.new_name, "01 Kinh tế - a.pdf");
+    assert_eq!(a.new_name, "01 Kinh tế - Quản trị - a.pdf");
     assert_eq!(plan.missing_count, 2);
     let only_num = vec![Rule::Numbering {
         start: 1,

@@ -7,10 +7,11 @@ use std::sync::Arc;
 
 use bo_core::recycle::WinRecycler;
 use bo_core::service::{
-    ApplyResultDto, AssignDto, AssignResultDto, ClassificationReportDto, ClustersDto, ErrorDto, ExportResultDto,
-    GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto,
-    ScanErrorDto, SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto,
-    TopicDto, UndoResultDto,
+    ApplyResultDto, AssignDto, AssignResultDto, ClassificationExclusionDto, ClassificationReportDto, ClustersDto,
+    ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto,
+    RenamePlanDto, RenameRequestDto, RootDto, RulesetDto, ScanErrorDto, SelectionDto, Service, SettingsDto,
+    SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto, TemplateApplyDto, TopicDto,
+    UndoResultDto,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -150,8 +151,33 @@ async fn get_topics(core: Shared<'_>) -> Result<Vec<TopicDto>, ErrorDto> {
 }
 
 #[tauri::command]
-async fn apply_template(core: Shared<'_>) -> Result<Vec<TopicDto>, ErrorDto> {
+async fn apply_template(core: Shared<'_>) -> Result<TemplateApplyDto, ErrorDto> {
     blocking(&core, |c| c.apply_template()).await
+}
+
+#[tauri::command]
+async fn tag_files(core: Shared<'_>, request: TagDto) -> Result<TagResultDto, ErrorDto> {
+    blocking(&core, move |c| c.tag_files(&request)).await
+}
+
+#[tauri::command]
+async fn classification_exclusions(core: Shared<'_>) -> Result<Vec<ClassificationExclusionDto>, ErrorDto> {
+    blocking(&core, |c| c.classification_exclusions()).await
+}
+
+#[tauri::command]
+async fn exclude_file(core: Shared<'_>, file_id: i64) -> Result<ExclusionChangeDto, ErrorDto> {
+    blocking(&core, move |c| c.exclude_file(file_id)).await
+}
+
+#[tauri::command]
+async fn exclude_folder(core: Shared<'_>, file_id: i64) -> Result<ExclusionChangeDto, ErrorDto> {
+    blocking(&core, move |c| c.exclude_folder(file_id)).await
+}
+
+#[tauri::command]
+async fn restore_classification_exclusion(core: Shared<'_>, id: i64) -> Result<(), ErrorDto> {
+    blocking(&core, move |c| c.restore_classification_exclusion(id)).await
 }
 
 #[tauri::command]
@@ -309,6 +335,11 @@ pub fn run() {
             open_file,
             get_topics,
             apply_template,
+            tag_files,
+            classification_exclusions,
+            exclude_file,
+            exclude_folder,
+            restore_classification_exclusion,
             add_topic,
             rename_topic,
             delete_topic,

@@ -50,7 +50,7 @@ fn filter(f: impl FnOnce(&mut SuggestionFilterDto)) -> SuggestionFilterDto {
     d
 }
 
-/// 3 high (subject Programming), 2 medium (folder "Kinh tế"), 3 low (no signal, one is a scan).
+/// 3 high (subject Programming), 2 medium (folder "Kinh tế - Quản trị"), 3 low (no signal, one is a scan).
 fn library(e: &Env) {
     for i in 0..3 {
         put(
@@ -60,7 +60,11 @@ fn library(e: &Env) {
         );
     }
     for i in 0..2 {
-        put(&e.root, &format!("Kinh tế/k{i}.bin"), format!("kt{i}").as_bytes());
+        put(
+            &e.root,
+            &format!("Kinh tế - Quản trị/k{i}.bin"),
+            format!("kt{i}").as_bytes(),
+        );
     }
     put(&e.root, "q1.bin", b"qqq1");
     put(&e.root, "q2.bin", b"qqq2");
@@ -94,7 +98,7 @@ fn counts_total_and_levels_cover_the_whole_filtered_set() {
         .topics()
         .unwrap()
         .into_iter()
-        .find(|t| t.name == "Lập trình")
+        .find(|t| t.name == "Công nghệ thông tin - Lập trình")
         .unwrap()
         .id;
     let by_topic = e.svc.suggestions(&filter(|f| f.topic_id = Some(lt))).unwrap();
@@ -212,6 +216,7 @@ fn suggestion_and_topic_dtos_have_stable_json() {
             is_scan: true,
             is_new: true,
             topic_id: Some(3),
+            tag_ids: vec![5],
             confidence: 0.9,
             level: "high".into(),
             assigned: false,
@@ -226,7 +231,7 @@ fn suggestion_and_topic_dtos_have_stable_json() {
         serde_json::json!({
             "total": 1, "counts": {"high": 1, "medium": 0, "low": 0, "assigned": 0}, "topicCounts": {"3": 1}, "newCount": 1,
             "items": [{"fileId": 7, "path": "C:\\a.pdf", "title": "T", "author": null, "year": 2008, "isScan": true, "isNew": true,
-                       "topicId": 3, "confidence": 0.9, "level": "high", "assigned": false,
+                       "topicId": 3, "tagIds": [5], "confidence": 0.9, "level": "high", "assigned": false,
                        "reasons": [{"signal": "subject", "text": "x"}]}]
         })
     );

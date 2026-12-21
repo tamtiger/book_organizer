@@ -6,7 +6,7 @@
 
 ### Thêm
 - Lệnh Tauri `batch_cancel` và nút **Hủy** trên giao diện để dừng giữa chừng một lô áp dụng, di chuyển, đổi tên hoặc hoàn tác; các thao tác đã chạy vẫn hoàn tác được.
-- Công cụ `tools/clean_build.py` dọn dung lượng build (mặc định chỉ xem trước, `--apply` để xóa; chỉ đụng vào `target/` của repo) và `tools/check_profile.py` kiểm tra hồ sơ build.
+- Công cụ `tools/clean_build.py` dọn dung lượng build (mặc định chỉ xem trước, `--apply` để xóa; chỉ đụng vào `target/` của repo) và `tools/check_profile.py` kiểm tra hồ sơ build. Build release qua Tauri tự chạy `clean_build.py --apply` trong `beforeBuildCommand` để dọn artifact và bundle/installer cũ trước khi tạo bản mới; `clean_build.py` dọn thêm `target/debug/bundle` và `target/release/bundle`.
 - `tools/check_docs.py` kiểm tra liên kết và đường dẫn trong README và `docs/`.
 - Test hợp đồng giữa `ui/src/types.ts` và các DTO Rust; biến `BO_DATA_DIR` (chỉ bản debug) để smoke test không đụng cơ sở dữ liệu thật.
 - Migration V9: cột `ops.started_at` và `ops.ended_at` cho nhật ký thao tác.

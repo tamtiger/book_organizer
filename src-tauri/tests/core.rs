@@ -341,7 +341,8 @@ fn classify_and_move_commands_work_and_assignments_survive_a_rescan() {
     e.core.scan_start(roots(&e), vec![], emit).unwrap();
     e.core.wait_scan();
     let topics = e.core.apply_template().unwrap();
-    assert_eq!(topics.len(), 10);
+    assert_eq!(topics.topics.len(), 121);
+    let template_assigned = topics.assigned;
     let t = e.core.add_topic("Của tôi", None).unwrap();
     assert_eq!(e.core.add_topic("của tôi", None).unwrap_err().code, "topic_exists");
     e.core.rename_topic(t.id, "Chủ đề riêng").unwrap();
@@ -373,7 +374,11 @@ fn classify_and_move_commands_work_and_assignments_survive_a_rescan() {
             ..Default::default()
         })
         .unwrap();
-    assert_eq!(after.counts.assigned, 1, "phân công còn sau khi quét lại");
+    assert_eq!(
+        after.counts.assigned,
+        template_assigned + 1,
+        "phân công còn sau khi quét lại"
+    );
 
     let dest = e.tmp.path().join("Organized").to_string_lossy().into_owned();
     let items = [MoveItemDto {
