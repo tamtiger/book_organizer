@@ -1,6 +1,5 @@
 [workspace]
 members = ["crates/core", "src-tauri"]
-exclude = ["spikes/archive/s1-metadata"]
 resolver = "3"
 
 # Own crates keep line tables only (backtraces still show file:line): full debuginfo made every one of

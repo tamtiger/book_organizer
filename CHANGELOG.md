@@ -4,6 +4,9 @@
 
 ## [Chưa phát hành]
 
+### Đã xóa
+- Mã nguồn spike S1 đã lưu trữ (`spikes/archive/s1-metadata`); kết quả vẫn ở `docs/spikes/s1-metadata.md`, mã còn trong lịch sử git.
+
 ### Thêm
 - Lệnh Tauri `batch_cancel` và nút **Hủy** trên giao diện để dừng giữa chừng một lô áp dụng, di chuyển, đổi tên hoặc hoàn tác; các thao tác đã chạy vẫn hoàn tác được.
 - Công cụ `tools/clean_build.py` dọn dung lượng build (mặc định chỉ xem trước, `--apply` để xóa; chỉ đụng vào `target/` của repo) và `tools/check_profile.py` kiểm tra hồ sơ build. Build release qua Tauri tự chạy `clean_build.py --apply` trong `beforeBuildCommand` để dọn artifact và bundle/installer cũ trước khi tạo bản mới; `clean_build.py` dọn thêm `target/debug/bundle` và `target/release/bundle`.

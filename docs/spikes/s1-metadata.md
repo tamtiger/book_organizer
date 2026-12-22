@@ -1,6 +1,6 @@
 # Spike S1: đọc metadata, phát hiện PDF scan, thumbnail
 
-Mã nguồn: `spikes/archive/s1-metadata/` (đã lưu trữ) (thư viện `s1_metadata` và chương trình `probe`). Kiểm thử: `cargo test --manifest-path spikes/archive/s1-metadata/Cargo.toml` (8 test với file tổng hợp).
+Mã nguồn spike (thư viện `s1_metadata`, chương trình `probe`, 8 test với file tổng hợp) đã xóa khỏi repo; xem lại trong lịch sử git ở `spikes/archive/s1-metadata/` tại commit `03bc36d`.
 
 ## Phương pháp
 - Thư viện Rust (đều thuần Rust, không cần DLL ngoài): `zip` + `roxmltree` (EPUB), `lopdf` (PDF), `mobi` (MOBI/AZW3), `image` (thumbnail). DJVU và CHM chỉ nhận diện bằng magic bytes.

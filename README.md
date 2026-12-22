@@ -94,7 +94,7 @@ crates/core/        Lõi Rust (crate bo_core): quét, hash, trùng, phân loại
 src-tauri/          Vỏ Tauri (crate bo_app): lệnh IPC, sự kiện quét, tauri.conf.json
 ui/                 Giao diện React + TypeScript (Vite); tests/ dùng Vitest
 tools/              fixtures/ (bộ sinh fixture + test), e2e/ (kiểm tra quét và smoke app), clean_build.py (dọn target/), check_docs.py, check_profile.py
-spikes/             s3-drives/ (công cụ đo ổ, Python); archive/s1-metadata/ (spike S1 đã lưu trữ, ngoài workspace)
+spikes/             s3-drives/ (công cụ đo ổ, Python)
 docs/               Tài liệu 01 đến 11 và docs/spikes/
 CHANGELOG.md        Nhật ký thay đổi (cập nhật sau mỗi task hoàn tất)
 .harnix/            Trạng thái quy trình làm việc (task, epic); không phải mã sản phẩm

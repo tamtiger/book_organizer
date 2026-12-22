@@ -2,7 +2,7 @@
 
 ## Công việc nền (làm trước v0.1)
 - **Fixture và tập mẫu** (tài liệu 09; bộ sinh fixture `tools/fixtures/generate.py` đã xong, tập mẫu có nhãn thật vẫn cần người dùng gán nhãn): bộ sinh thư mục thử nghiệm tổng hợp và quy trình gán nhãn tập mẫu thật. Không có chúng thì không đo được tiêu chí chấp nhận.
-- **Spike S1 (1–2 ngày) — xong, xem `docs/spikes/s1-metadata.md`** (mã nguồn đã chuyển sang `spikes/archive/s1-metadata/`, ngoài workspace Cargo): đọc metadata EPUB/PDF/MOBI/AZW3/DJVU/CHM bằng thư viện Rust. Kết quả quyết định giữ Tauri hay chuyển stack/sidecar. Kết quả ghi vào tài liệu 08.
+- **Spike S1 (1–2 ngày) — xong, xem `docs/spikes/s1-metadata.md`** (mã nguồn spike đã xóa, còn trong lịch sử git): đọc metadata EPUB/PDF/MOBI/AZW3/DJVU/CHM bằng thư viện Rust. Kết quả quyết định giữ Tauri hay chuyển stack/sidecar. Kết quả ghi vào tài liệu 08.
 
 - **Spike S3 (nửa ngày) — xong một phần: ổ external đã đo, pCloud chưa kiểm chứng, xem `docs/spikes/s3-drives-pcloud.md`**: kiểm tra hành vi pCloud Drive/Sync và HDD external trên máy thật (tài liệu 10): file ID, thuộc tính offline, đọc 64 KB đầu có kích hoạt tải nguyên file không, tốc độ đọc 1 luồng trên HDD.
 
