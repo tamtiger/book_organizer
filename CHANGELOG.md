@@ -4,6 +4,14 @@
 
 ## [Chưa phát hành]
 
+## [1.1.0] - 2026-12-22
+
+Gom các bản 1.1.0-dev.1 đến 1.1.0-dev.8 bên dưới.
+
+### Nội bộ
+- Tách module phân loại của core theo trách nhiệm, không đổi hành vi.
+- Thêm test đối chiếu lệnh giữa giao diện, ứng dụng và bản mô phỏng trình duyệt; thêm `tools/e2e/ui_all.mjs` chạy mọi kịch bản trên app thật.
+
 ### Thay đổi (1.1.0-dev.8)
 - Lịch sử ghi đúng "Đổi tên" hay "Di chuyển" (kể cả lô cũ), mở lô xem được từng file với đường dẫn trước, sau và trạng thái; hoàn tác hỏi xác nhận.
 - Màn Quét hiện số đã làm trên tổng số và phần trăm khi băm, so nội dung và đọc metadata.

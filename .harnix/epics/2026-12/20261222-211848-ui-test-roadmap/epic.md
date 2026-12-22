@@ -10,7 +10,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 ## Next task
 
-- `20261222-211908-core-refactor` — Tách module core và bớt lặp ở lớp lệnh (`planning`)
+Không còn task nào chưa hoàn tất.
 
 ## Members (9 tasks)
 
@@ -24,7 +24,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 | 6 | `20261222-211905-classify-screen` | Màn Phân loại mới theo hướng A | `full` | `completed` |
 | 7 | `20261222-211906-duplicates-screen` | Gộp màn Trùng lặp và giảm báo sai | `full` | `completed` |
 | 8 | `20261222-211907-history-scan-settings` | Lịch sử, tiến độ quét và Cài đặt dễ hiểu | `full` | `completed` |
-| 9 | `20261222-211908-core-refactor` | Tách module core và bớt lặp ở lớp lệnh | `full` | `planning` |
+| 9 | `20261222-211908-core-refactor` | Tách module core và bớt lặp ở lớp lệnh | `full` | `completed` |
 
 ## Task Overview & Scope
 
@@ -78,6 +78,6 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 ### 9. `20261222-211908-core-refactor` — Tách module core và bớt lặp ở lớp lệnh
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Tách `topics.rs` theo trách nhiệm và giảm chỗ `mockApi.ts` lệch app thật, không đổi hành vi; chạy lại toàn bộ bảng phủ.
 - **Tiêu chí nghiệm thu:** 3 tiêu chí

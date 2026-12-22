@@ -1,0 +1,240 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261222-211908-core-refactor",
+  "epicId": "20261222-211848-ui-test-roadmap",
+  "title": "Tách module core và bớt lặp ở lớp lệnh",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Tách `topics.rs` theo trách nhiệm và giảm chỗ `mockApi.ts` lệch app thật, không đổi hành vi; chạy lại toàn bộ bảng phủ.",
+  "nonGoals": [
+    "Không đổi hành vi, DTO hay schema.",
+    "Không thêm công cụ sinh mã."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Không file nào dưới `crates/core/src/service_classify` dài quá 400 dòng và migration nằm ở module riêng; toàn bộ test core đạt mà không sửa test hành vi.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Có test đối chiếu mọi lệnh trong `api.ts` với lệnh đăng ký ở `src-tauri/src/lib.rs` và với `mockApi.ts`; thiếu hoặc thừa thì test fail.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Chạy lại mọi kịch bản `tools/e2e/ui_*.mjs` trên app thật đều đạt, và `CHANGELOG.md` ghi bản phát hành của epic.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/service_classify",
+    "tools/e2e",
+    "ui/src/api.ts",
+    "ui/src/mockApi.ts"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "chk-1",
+      "description": "Test core sau khi tách",
+      "command": "cargo test -p bo_core --test topics --test suggestions --test migration --test classify --test semantic",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-2",
+      "description": "Test hợp đồng lệnh và mock",
+      "command": "npm --prefix ui run test -- tests/contract.test.ts tests/mockapi.test.ts",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-3",
+      "description": "Chạy toàn bộ kịch bản app thật",
+      "command": "node tools/e2e/ui_all.mjs",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-suite",
+      "description": "Toàn bộ test Rust",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Toàn bộ test UI và kiểm tra kiểu",
+      "command": "bash -c \"npm --prefix ui run test && npm --prefix ui run build\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy và định dạng",
+      "command": "bash -c \"cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-chk-1-1",
+      "checkId": "chk-1",
+      "recordedAt": "2026-12-22T22:52:29.878+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test topics --test suggestions --test migration --test classify --test semantic — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "69438853cde09fec781356d61402610226c1cac51540d1acb0b4121092965dbc",
+      "durationMs": 15822
+    },
+    {
+      "id": "ev-chk-2-1",
+      "checkId": "chk-2",
+      "recordedAt": "2026-12-22T22:52:36.284+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm --prefix ui run test -- tests/contract.test.ts tests/mockapi.test.ts — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "45d2884e40b30aa4a7d044b81ab1b0ddd77491c5075dc47b4e0058984087700e",
+      "durationMs": 2639
+    },
+    {
+      "id": "ev-chk-3-1",
+      "checkId": "chk-3",
+      "recordedAt": "2026-12-22T22:53:59.295+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node tools/e2e/ui_all.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "229a8ec3a1caa8b2931aa80fd9f7b4c5c495ff3d6d85f05156b99f0b7ed4ff57",
+      "durationMs": 78817
+    },
+    {
+      "id": "ev-chk-suite-1",
+      "checkId": "chk-suite",
+      "recordedAt": "2026-12-22T22:55:14.415+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a9103674a558dfcbe23ace3f51217aacef0805d8511f4e2e836c993b5fcf309f",
+      "durationMs": 71135
+    },
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-22T22:55:37.058+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c npm --prefix ui run test && npm --prefix ui run build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "af7c5cc668ce619be4f2f140dc0ab8fd177a25658ae9337f36fc621b88a56648",
+      "durationMs": 18330
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-22T22:55:49.290+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "809d1817448360bf8c578f02ee3cba95a4d45091be3ecff9a880471d33e1e351",
+      "durationMs": 8590
+    }
+  ],
+  "createdAt": "2026-12-22T21:18:48.936+07:00",
+  "updatedAt": "2026-12-22T22:56:08.804+07:00",
+  "completedAt": "2026-12-22T22:56:08.804+07:00"
+}

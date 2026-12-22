@@ -185,10 +185,12 @@ pub(super) fn split_keywords(s: &str) -> Vec<String> {
 
 mod ctx;
 mod exclusions;
+mod semantic_index;
 mod suggest;
 mod topics;
 
 pub(crate) use ctx::*;
 pub(crate) use exclusions::*;
-use topics::*;
+pub(crate) use semantic_index::*;
+use topics::topics_of;
 pub(crate) use topics::{migrate_v12, migrate_v13, migrate_v14, refresh_template_keywords};
