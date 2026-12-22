@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Api } from "../api";
 import { isErrorDto } from "../api";
 import { baseName } from "../format";
 import { S } from "../strings";
 import type { ClassificationExclusionDto, SuggestionDto, SuggestionFilterDto, SuggestionLevel, TopicDto } from "../types";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { ExportButton } from "./ExportButton";
 import { ClusterPanel } from "./ClusterPanel";
 import { MovePanel } from "./MovePanel";
@@ -47,6 +48,8 @@ export function OrganizeScreen({ api, onError, active, version }: Props) {
   const [showClusters, setShowClusters] = useState(false);
   const [exclusions, setExclusions] = useState<ClassificationExclusionDto[]>([]);
   const [tagTarget, setTagTarget] = useState<number | "">("");
+  /** The pending question; it keeps the object it was opened for. */
+  const [ask, setAsk] = useState<Omit<ComponentProps<typeof ConfirmDialog>, "onClose"> | null>(null);
 
   const filter = useCallback(
     (offset: number, limit: number): SuggestionFilterDto => ({
@@ -239,19 +242,32 @@ export function OrganizeScreen({ api, onError, active, version }: Props) {
     });
 
   const renameTopic = (t: TopicDto) =>
-    topicGuard(async () => {
-      const name = window.prompt(S.organize.renamePrompt, t.name);
-      if (name === null) return;
-      await api.renameTopic(t.id, name);
-      await loadTopics();
+    setAsk({
+      title: S.organize.renameTitle,
+      input: { label: S.organize.renamePrompt, initial: t.name },
+      confirmLabel: S.organize.rename,
+      onConfirm: (name) =>
+        void topicGuard(async () => {
+          await api.renameTopic(t.id, name);
+          await loadTopics();
+        }),
     });
 
   const removeTopic = (t: TopicDto) =>
     guard(async () => {
-      if (!window.confirm(S.organize.removeConfirm(t.name))) return;
-      await api.deleteTopic(t.id);
-      if (topicId === t.id) setTopicId(null);
-      await Promise.all([loadTopics(), reload()]);
+      // books assigned to or tagged with this topic; suggestions alone lose nothing
+      const linked = await api.suggestions({ level: "assigned", topicId: t.id, onlyScans: false, onlyNew: false, offset: 0, limit: 1 });
+      setAsk({
+        title: S.organize.removeTitle(t.name),
+        message: S.organize.removeMessage(linked.total),
+        confirmLabel: S.organize.removeAction,
+        onConfirm: () =>
+          void guard(async () => {
+            await api.deleteTopic(t.id);
+            if (topicId === t.id) setTopicId(null);
+            await Promise.all([loadTopics(), reload()]);
+          }),
+      });
     });
 
   const template = () =>
@@ -308,20 +324,26 @@ export function OrganizeScreen({ api, onError, active, version }: Props) {
       await Promise.all([reload(), loadExclusions(), loadTopics()]);
     });
 
-  const excludeFolder = (s: SuggestionDto) =>
-    guard(async () => {
-      const folder = folderOf(s.path);
-      if (!window.confirm(S.organize.excludeFolderConfirm(folder))) return;
-      const r = await api.excludeFolder(s.fileId);
-      setNote(S.organize.excludeDone(r.hiddenFiles));
-      setSelected((cur) => {
-        const n = new Map(cur);
-        n.delete(s.fileId);
-        return n;
-      });
-      setClusterTick((n) => n + 1);
-      await Promise.all([reload(), loadExclusions(), loadTopics()]);
+  const excludeFolder = (s: SuggestionDto) => {
+    const folder = folderOf(s.path);
+    setAsk({
+      title: S.organize.excludeFolderTitle,
+      message: S.organize.excludeFolderConfirm(folder),
+      confirmLabel: S.organize.excludeFolder,
+      onConfirm: () =>
+        void guard(async () => {
+          const r = await api.excludeFolder(s.fileId);
+          setNote(S.organize.excludeDone(r.hiddenFiles));
+          setSelected((cur) => {
+            const n = new Map(cur);
+            n.delete(s.fileId);
+            return n;
+          });
+          setClusterTick((n) => n + 1);
+          await Promise.all([reload(), loadExclusions(), loadTopics()]);
+        }),
     });
+  };
 
   const restoreExclusion = (id: number) =>
     guard(async () => {
@@ -650,6 +672,7 @@ export function OrganizeScreen({ api, onError, active, version }: Props) {
           <MovePanel api={api} items={moveItems} selectedCount={selected.size} onError={onError} onMoved={() => { setSelected(new Map()); void Promise.all([reload(), loadTopics()]); }} />
         </div>
       </div>
+      {ask && <ConfirmDialog {...ask} onClose={() => setAsk(null)} />}
     </section>
   );
 }

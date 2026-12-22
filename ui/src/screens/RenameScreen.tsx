@@ -8,6 +8,7 @@ import { RuleFields } from "./RuleFields";
 import { useFocusWhen } from "../useFocus";
 import { useReloadWhenStale } from "../useStale";
 import type { ApplyResultDto, RenamePlanDto, RenameRule, RulesetDto, SuggestionDto } from "../types";
+import { ConfirmDialog } from "../ConfirmDialog";
 
 const PAGE = 100;
 const ROWS = 500;
@@ -43,6 +44,7 @@ export function RenameScreen({ api, onError, active, version }: Props) {
   const [undoNote, setUndoNote] = useState<string | null>(null);
   const [sets, setSets] = useState<RulesetDto[]>([]);
   const [setName, setSetName] = useState("");
+  const [doomed, setDoomed] = useState<RulesetDto | null>(null);
   const [setError, setSetError] = useState<string | null>(null);
   const resultTitle = useRef<HTMLHeadingElement>(null);
   const [busy, setBusy] = useState(false);
@@ -230,7 +232,6 @@ export function RenameScreen({ api, onError, active, version }: Props) {
   };
 
   const deleteSet = async (s: RulesetDto) => {
-    if (!window.confirm(S.rename.deleteConfirm(s.name))) return;
     try {
       await api.deleteRuleset(s.id);
       await loadSets();
@@ -397,7 +398,7 @@ export function RenameScreen({ api, onError, active, version }: Props) {
               <button aria-label={`${S.rename.load} ${s.name}`} onClick={() => setRules(s.rules)}>
                 {S.rename.load}
               </button>
-              <button aria-label={`${S.rename.delete} ${s.name}`} onClick={() => deleteSet(s)}>
+              <button aria-label={`${S.rename.delete} ${s.name}`} onClick={() => setDoomed(s)}>
                 {S.rename.delete}
               </button>
             </li>
@@ -438,6 +439,9 @@ export function RenameScreen({ api, onError, active, version }: Props) {
             </button>
           </div>
         </Modal>
+      )}
+      {doomed && (
+        <ConfirmDialog title={S.rename.deleteConfirm(doomed.name)} confirmLabel={S.rename.delete} onConfirm={() => void deleteSet(doomed)} onClose={() => setDoomed(null)} />
       )}
     </section>
   );

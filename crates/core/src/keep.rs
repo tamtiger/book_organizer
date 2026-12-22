@@ -137,12 +137,11 @@ fn has_year(stem: &str) -> bool {
             while i < bytes.len() && bytes[i].is_ascii_digit() {
                 i += 1;
             }
-            if i - start == 4 {
-                if let Ok(y) = stem[start..i].parse::<u32>() {
-                    if (1000..=2999).contains(&y) {
-                        return true;
-                    }
-                }
+            if i - start == 4
+                && let Ok(y) = stem[start..i].parse::<u32>()
+                && (1000..=2999).contains(&y)
+            {
+                return true;
             }
         } else {
             i += 1;
@@ -153,13 +152,13 @@ fn has_year(stem: &str) -> bool {
 
 fn has_copy_marker(stem_lower: &str) -> bool {
     let s = stem_lower.trim_end();
-    if s.ends_with(')') {
-        if let Some(open) = s.rfind('(') {
-            let inside = &s[open + 1..s.len() - 1];
-            // `(1)`, `(2)`... are copy counters; four digits like `(2008)` are a year.
-            if !inside.is_empty() && inside.len() <= 3 && inside.chars().all(|c| c.is_ascii_digit()) {
-                return true;
-            }
+    if s.ends_with(')')
+        && let Some(open) = s.rfind('(')
+    {
+        let inside = &s[open + 1..s.len() - 1];
+        // `(1)`, `(2)`... are copy counters; four digits like `(2008)` are a year.
+        if !inside.is_empty() && inside.len() <= 3 && inside.chars().all(|c| c.is_ascii_digit()) {
+            return true;
         }
     }
     s.ends_with("- copy") || s.ends_with(" copy") || s.starts_with("copy of ")
@@ -211,7 +210,7 @@ fn preferred_index(c: &Contender, rules: &KeepRules) -> usize {
             if r.contains('\\') || r.contains(':') {
                 path == r || path.starts_with(&format!("{r}\\"))
             } else {
-                folders.iter().any(|part| *part == r)
+                folders.contains(&r)
             }
         })
         .unwrap_or(usize::MAX)

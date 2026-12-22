@@ -477,6 +477,7 @@ td code { word-break: break-word; overflow-wrap: anywhere; }
   to { opacity: 1; transform: none; }
 }
 .modal-box h3 { margin: 0 0 var(--space-2); font-size: var(--font-lg); }
+.modal-box label { display: flex; flex-direction: column; gap: var(--space-1); }
 .modal-box p { margin: 0 0 var(--space-2); color: var(--text-soft); font-size: var(--font-md); line-height: 1.5; }
 .modal-box .row { justify-content: flex-end; margin: var(--space-5) 0 0; }
 

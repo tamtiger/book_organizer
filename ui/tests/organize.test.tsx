@@ -78,15 +78,34 @@ describe("Phân loại", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Đã có chủ đề cùng tên");
   });
 
-  it("deletes a topic only after confirmation", async () => {
+  it("deletes a topic only after confirmation, saying how many books lose it", async () => {
     const deleteTopic = vi.fn(async () => {});
     const { user } = await open({ deleteTopic });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     await user.click(screen.getByRole("button", { name: "Xóa Văn học" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Văn học");
+    expect(dialog).toHaveTextContent(/\d+ sách/);
+    await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(deleteTopic).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Xóa Văn học" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Xóa chủ đề" }));
     await waitFor(() => expect(deleteTopic).toHaveBeenCalledWith(2));
-    confirm.mockRestore();
+  });
+
+  it("renames a topic in a dialog that starts with the old name; Hủy keeps it", async () => {
+    const renameTopic = vi.fn(async () => {});
+    const { user } = await open({ renameTopic });
+    await user.click(screen.getByRole("button", { name: "Đổi tên Văn học" }));
+    const box = within(await screen.findByRole("dialog")).getByRole("textbox", { name: "Tên mới" });
+    expect(box).toHaveValue("Văn học");
+    await user.keyboard("{Escape}");
+    expect(renameTopic).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Đổi tên Văn học" }));
+    const again = within(await screen.findByRole("dialog")).getByRole("textbox", { name: "Tên mới" });
+    await user.clear(again);
+    await user.type(again, "Văn chương{Enter}");
+    await waitFor(() => expect(renameTopic).toHaveBeenCalledWith(2, "Văn chương"));
   });
 
   it("filters by level through the API", async () => {
@@ -250,13 +269,14 @@ describe("Phân loại", () => {
     expect(restore).toHaveBeenCalledWith(9);
     expect(await screen.findByText("Đã khôi phục mục vào Phân loại.")).toBeInTheDocument();
 
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     await user.click(screen.getAllByRole("button", { name: "Bỏ thư mục" })[0]!);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Bỏ cả thư mục");
+    await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
     expect(excludeFolder).not.toHaveBeenCalled();
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Bỏ cả thư mục"));
     await user.click(screen.getAllByRole("button", { name: "Bỏ thư mục" })[0]!);
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Bỏ thư mục" }));
     expect(excludeFolder).toHaveBeenCalledWith(1);
-    confirm.mockRestore();
   });
 });
 

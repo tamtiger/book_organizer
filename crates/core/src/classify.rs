@@ -531,10 +531,10 @@ pub fn suggest_matches_prepared(
                     name_len,
                 );
             }
-        } else if let Some((k, n)) = folder_hits[idx] {
-            if !has_children {
-                add(tp.id, W_FOLDER, "folder", format!("tên thư mục khớp “{k}”"), n);
-            }
+        } else if let Some((k, n)) = folder_hits[idx]
+            && !has_children
+        {
+            add(tp.id, W_FOLDER, "folder", format!("tên thư mục khớp “{k}”"), n);
         }
     }
     for s in &facts.semantic {
@@ -1405,10 +1405,13 @@ pub const TEMPLATE_FICTION_VI: &[(&str, &[&str])] = &[
     ("Vô hạn lưu", &["vô hạn lưu", "vô hạn", "luân hồi", "infinite flow"]),
 ];
 
+/// One child topic: its name and keywords.
+pub type TemplateChild = (&'static str, &'static [&'static str]);
+
 /// Child topics under built-in top-level topics (besides the story genres under
 /// [`FICTION_GROUP_NAME`]). Each entry is `(parent topic name, [(child name, keywords)..])`.
 /// Parent topics keep broad keywords; children hold the more specific sub-category keywords.
-pub const TEMPLATE_CHILDREN_VI: &[(&str, &[(&str, &[&str])])] = &[
+pub const TEMPLATE_CHILDREN_VI: &[(&str, &[TemplateChild])] = &[
     (
         "Văn học",
         &[

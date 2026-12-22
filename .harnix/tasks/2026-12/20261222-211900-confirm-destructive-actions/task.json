@@ -1,0 +1,269 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261222-211900-confirm-destructive-actions",
+  "epicId": "20261222-211848-ui-test-roadmap",
+  "title": "Hỏi xác nhận trước mọi thao tác xóa",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Xóa chủ đề, bỏ thư mục khỏi phân loại và xóa bộ quy tắc chỉ chạy sau khi người dùng đồng ý; đổi tên chủ đề dùng hộp thoại của app (phát hiện F1).",
+  "nonGoals": [
+    "Không thêm quyền dialog mới cho webview.",
+    "Không thêm hoàn tác cho xóa chủ đề."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Bấm × ở một chủ đề mở hộp thoại nêu tên chủ đề và số sách sẽ mất gán; chọn Hủy hoặc nhấn Escape thì chủ đề và các gán còn nguyên; chỉ khi chọn Xóa thì chủ đề mới bị xóa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Bấm \"Bỏ thư mục\" mở hộp thoại nêu đường dẫn thư mục; Hủy thì không file nào bị ẩn.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Bấm \"Xóa bộ\" mở hộp thoại nêu tên bộ quy tắc; Hủy thì bộ quy tắc còn nguyên.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Đổi tên chủ đề dùng hộp thoại của app có ô nhập điền sẵn tên cũ; Hủy giữ tên cũ; mã trong `ui/src` không còn gọi `window.confirm` hay `window.prompt`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Trên app Tauri thật, ba thao tác xóa với lựa chọn Hủy không làm đổi dữ liệu và console không có lỗi `dialog.message not allowed`.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "tools/e2e",
+    "ui/src/Modal.tsx",
+    "ui/src/screens/OrganizeScreen.tsx",
+    "ui/src/screens/RenameScreen.tsx",
+    "ui/tests"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "chk-1",
+      "description": "Test UI: hộp thoại chặn thao tác khi Hủy, cấm window.confirm/prompt",
+      "command": "npm --prefix ui run test -- tests/confirm.test.tsx tests/organize.test.tsx tests/rename.test.tsx",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-2",
+      "description": "Chạy app thật qua CDP: Hủy không xóa gì",
+      "command": "node tools/e2e/ui_confirm.mjs",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-suite",
+      "description": "Toàn bộ test Rust",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Toàn bộ test UI và kiểm tra kiểu",
+      "command": "bash -c \"npm --prefix ui run test && npm --prefix ui run build\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy và định dạng",
+      "command": "bash -c \"cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-chk-1-1",
+      "checkId": "chk-1",
+      "recordedAt": "2026-12-22T21:36:27.920+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm --prefix ui run test -- tests/confirm.test.tsx tests/organize.test.tsx tests/rename.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a6d2076138b58137a7973fd78505cc1efc16e1d7d76870468d255e7cc898c3bd",
+      "durationMs": 7615
+    },
+    {
+      "id": "ev-chk-2-1",
+      "checkId": "chk-2",
+      "recordedAt": "2026-12-22T21:36:56.219+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node tools/e2e/ui_confirm.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "b2515812cbecd34e00120ca816774fe34a4a8fc891e220b15b8b6860528c91dd",
+      "durationMs": 25536
+    },
+    {
+      "id": "ev-chk-suite-1",
+      "checkId": "chk-suite",
+      "recordedAt": "2026-12-22T21:38:05.739+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "9d94a16fac33c7a37ddb5b41b4c799dd8feeb7a7c83778a2c316591f38c5bfba",
+      "durationMs": 66978
+    },
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-22T21:38:26.001+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c npm --prefix ui run test && npm --prefix ui run build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "dc8e77165733fdbf326fb597aa2dc8249dd12f2291d801406c83f1eb1c972bb2",
+      "durationMs": 17484
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-22T21:38:37.549+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0fcc8d2a990c575c8a0c5567ee1d67ba630ca54bad8e0241abd5978aac060909",
+      "durationMs": 8662
+    }
+  ],
+  "createdAt": "2026-12-22T21:18:48.936+07:00",
+  "updatedAt": "2026-12-22T21:39:03.524+07:00",
+  "decisions": [
+    {
+      "id": "dec-direction-a",
+      "text": "Màn Phân loại theo hướng A, thêm nút \"Đúng\" của hướng B.",
+      "rationale": "Người dùng chọn theo đề xuất ngày 2026-12-22."
+    },
+    {
+      "id": "dec-full-roadmap",
+      "text": "Lập kế hoạch cho cả lộ trình thành một epic 9 task, làm tuần tự.",
+      "rationale": "Người dùng yêu cầu lên plan toàn bộ; mỗi task khác module, check hoặc rủi ro nên không gộp thêm."
+    }
+  ],
+  "residualRisks": [
+    {
+      "id": "risk-mock-drift",
+      "text": "Test UI mock hộp thoại khác app thật nên xanh giả; dấu hiệu sớm: test đạt mà ui_confirm.mjs trên app thật vẫn xóa; giảm bằng chk-2 chạy app thật; dừng và lập lại kế hoạch nếu không điều khiển được app thật.",
+      "severity": "medium"
+    }
+  ],
+  "completedAt": "2026-12-22T21:39:03.524+07:00"
+}

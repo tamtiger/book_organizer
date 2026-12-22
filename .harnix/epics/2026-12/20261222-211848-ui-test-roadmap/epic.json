@@ -1,0 +1,12 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 1,
+  "id": "20261222-211848-ui-test-roadmap",
+  "title": "Lộ trình sau test UI: an toàn, đúng dữ liệu, UI mới, refactor",
+  "goal": "Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong `.harnix/tmp/ui-test-report/report.md`.",
+  "nonGoals": [
+    "OCR, tra ISBN, AI cloud, tạm dừng quét."
+  ],
+  "createdAt": "2026-12-22T21:18:48.936+07:00",
+  "updatedAt": "2026-12-22T21:18:48.936+07:00"
+}

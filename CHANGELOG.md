@@ -4,6 +4,10 @@
 
 ## [Chưa phát hành]
 
+### Sửa (1.1.0-dev.1)
+- **Xóa chủ đề, bỏ thư mục khỏi Phân loại và xóa bộ quy tắc đổi tên giờ mới thật sự hỏi trước.** Bản cũ bỏ qua câu hỏi và xóa ngay khi bấm. Hộp thoại nêu rõ đối tượng (và số sách mất liên kết khi xóa chủ đề), mặc định đứng ở **Hủy**; đổi tên chủ đề cũng dùng hộp thoại của ứng dụng.
+- Sửa 9 cảnh báo `cargo clippy` có sẵn (không đổi hành vi).
+
 ### Đã xóa
 - Mã nguồn spike S1 đã lưu trữ (`spikes/archive/s1-metadata`); kết quả vẫn ở `docs/spikes/s1-metadata.md`, mã còn trong lịch sử git.
 

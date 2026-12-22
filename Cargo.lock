@@ -204,7 +204,7 @@ dependencies = [
 
 [[package]]
 name = "bo_app"
-version = "1.0.0"
+version = "1.1.0-dev.1"
 dependencies = [
  "bo_core",
  "tauri",
@@ -216,7 +216,7 @@ dependencies = [
 
 [[package]]
 name = "bo_core"
-version = "1.0.0"
+version = "1.1.0-dev.1"
 dependencies = [
  "blake3",
  "globset",

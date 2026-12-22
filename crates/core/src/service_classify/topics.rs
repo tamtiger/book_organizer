@@ -11,6 +11,17 @@ type PendingFile = (
     Option<String>,
 );
 
+/// (file id, topic id, path, title, author, subject, folder hint) of one assignment.
+type AssignedRow = (
+    i64,
+    i64,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
 impl Service {
     pub fn topics(&self) -> Result<Vec<TopicDto>, ErrorDto> {
         let store = self.store()?;
@@ -679,15 +690,7 @@ fn reclassify_source(conn: &rusqlite::Connection, legacy: bool) -> Result<(), ru
     let parent_ids: std::collections::HashSet<i64> = parent_of.values().copied().collect();
     let thresholds = Thresholds::default();
     let source = if legacy { "legacy" } else { "template" };
-    let rows: Vec<(
-        i64,
-        i64,
-        String,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-    )> = {
+    let rows: Vec<AssignedRow> = {
         let mut st = conn.prepare(
             "SELECT a.file_id, a.topic_id, f.path, b.title, b.author, b.subject, b.folder_hint
              FROM assignments a JOIN files f ON f.id = a.file_id
@@ -800,15 +803,7 @@ pub(crate) fn migrate_v14(conn: &rusqlite::Connection) -> Result<(), rusqlite::E
     let parent_of: HashMap<i64, i64> = topics.iter().filter_map(|d| d.parent_id.map(|p| (d.id, p))).collect();
     let parent_ids: std::collections::HashSet<i64> = parent_of.values().copied().collect();
     let thresholds = Thresholds::default();
-    let rows: Vec<(
-        i64,
-        i64,
-        String,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-    )> = {
+    let rows: Vec<AssignedRow> = {
         let mut st = conn.prepare(
             "SELECT a.file_id, a.topic_id, f.path, b.title, b.author, b.subject, b.folder_hint
              FROM assignments a JOIN files f ON f.id = a.file_id

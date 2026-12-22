@@ -447,7 +447,7 @@ pub fn scan(
                     sum.reparse += 1;
                 } else if attrs & ATTR_DIRECTORY != 0 {
                     let lower_name = name.trim().to_lowercase();
-                    if project_folders.iter().any(|f| *f == lower_name)
+                    if project_folders.contains(&lower_name)
                         || (opts.skip_project_folders && is_generated_project_dir(&name))
                     {
                         sum.skipped_project_dirs += 1;

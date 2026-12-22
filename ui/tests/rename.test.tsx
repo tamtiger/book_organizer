@@ -261,12 +261,14 @@ describe("Đổi tên hàng loạt", () => {
     await user.type(screen.getByLabelText("Tên bộ quy tắc"), "Mới");
     await user.click(screen.getByRole("button", { name: "Lưu bộ quy tắc" }));
     expect(saveRuleset).toHaveBeenCalledWith("Mới", [{ type: "case", mode: "upper" }]);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     await user.click(screen.getByRole("button", { name: "Xóa bộ Chuẩn" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Chuẩn");
+    await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
     expect(deleteRuleset).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Xóa bộ Chuẩn" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xóa bộ" }));
     await waitFor(() => expect(deleteRuleset).toHaveBeenCalledWith(4));
-    confirm.mockRestore();
   });
 });
 
