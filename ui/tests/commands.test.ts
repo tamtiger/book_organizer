@@ -2,9 +2,11 @@
 // browser mock offers exactly the same methods.
 import { describe, expect, it } from "vitest";
 import apiSource from "../src/api.ts?raw";
-import libSource from "../../src-tauri/src/lib.rs?raw";
+
 import { createMockApi } from "../src/mockApi";
 
+// a glob, like the contract test: a plain ?raw import outside ui/ is refused by the dev server
+const libSource = Object.values(import.meta.glob("../../src-tauri/src/lib.rs", { query: "?raw", import: "default", eager: true }) as Record<string, string>)[0] ?? "";
 const invoked = [...apiSource.matchAll(/\binvoke(?:<[^>]*>)?\("(\w+)"/g)].map((m) => m[1]!);
 const registered = (/generate_handler!\[([^\]]*)\]/.exec(libSource)?.[1] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 /** The members of `interface Api`. */

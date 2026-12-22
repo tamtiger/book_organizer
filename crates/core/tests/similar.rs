@@ -316,6 +316,15 @@ fn same_book_under_slightly_different_names_is_still_reported() {
         &["38 la thu gui con trai (scan).pdf", "38 Lá Thư Gửi Con Trai.pdf"],
         &["Mot tu duy moi la - D. Pink.epub", "Mot tu duy moi la - D. Pink.mobi"],
         &["De thi chung chi moi gioi.pdf", "De thi chung chi moi gioi_2.pdf"],
+        // a cut-off last word, and a typo in the author
+        &[
+            "Tim hieu lich su kien truc co do thanh p - Tran V. Lam.mobi",
+            "Tim hieu lich su kien truc do thanh pho - Tran V. Lam.pdf",
+        ],
+        &[
+            "Cach trong rau sach tai nha khong bao gio lo - Daniel Howard.epub",
+            "cach trong rau sach tai nha khong bao gio -danel howard.pdf",
+        ],
         &["Ngai vang gay - Tap 2.azw3", "Ngai vang gay - Tập 2.epub"],
         &[
             "Trieu do cuoi tuan ENG - N. Ka.epub",
@@ -393,4 +402,62 @@ fn identical_files_named_as_different_parts_are_flagged() {
 fn service(db: &std::path::Path) -> bo_core::service::Service {
     let bin = std::sync::Arc::new(bo_core::testing::DirRecycler::new(db.join("bin")).unwrap());
     bo_core::testing::with_test_extensions(bo_core::service::Service::new(db.join("bo.db"), bin))
+}
+
+#[test]
+fn names_that_each_have_words_of_their_own_are_different_books() {
+    let guide = "Cam nang cham soc cay canh trong nha";
+    for (a, b) in [("dao", "hoa giay"), ("mai", "xuong rong")] {
+        let one = normalize_name(&format!("{guide} {a} - Le Minh.pdf"));
+        let two = normalize_name(&format!("{guide} {b} - Le Minh.pdf"));
+        assert!(groups_of(&[one, two]).is_empty(), "{a} / {b}");
+    }
+}
+
+#[test]
+fn an_extra_number_on_one_side_still_groups_but_other_volumes_do_not() {
+    let same = |a: &str, b: &str| !groups_of(&[normalize_name(a), normalize_name(b)]).is_empty();
+    assert!(same(
+        "Harry Potter va Hoang tu Lai 3 tap 1.pdf",
+        "Harry Potter va Hoang tu Lai tap 1.epub"
+    ));
+    assert!(!same(
+        "Toan cao cap dai so tuyen tinh tap 1.pdf",
+        "Toan cao cap dai so tuyen tinh tap 2.pdf"
+    ));
+    assert!(!same(
+        "Giao trinh toan 12 nang cao tap 1.pdf",
+        "Giao trinh toan 11 nang cao tap 1.pdf"
+    ));
+    assert!(!same(
+        "Sach giao khoa vat ly dai cuong tap 1.pdf",
+        "Sach giao khoa vat ly dai cuong 2.pdf"
+    ));
+}
+
+fn groups_of(names: &[bo_core::normalize::Normalized]) -> Vec<bo_core::similar::RawCluster> {
+    let cands: Vec<Candidate> = names
+        .iter()
+        .enumerate()
+        .map(|(i, n)| Candidate {
+            id: i as i64,
+            identity: i.to_string(),
+            ext: "pdf".into(),
+            size: 1000 * (i as i64 + 1),
+            hash: None,
+            name: n.clone(),
+        })
+        .collect();
+    cluster(&cands, &Params::default()).0
+}
+
+#[test]
+fn every_copy_of_one_volume_joins_the_same_group() {
+    let names: Vec<_> = ["azw3", "epub", "mobi"]
+        .iter()
+        .map(|e| normalize_name(&format!("Ngai vang gay - Tap 2.{e}")))
+        .collect();
+    let groups = groups_of(&names);
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].members.len(), 3);
 }

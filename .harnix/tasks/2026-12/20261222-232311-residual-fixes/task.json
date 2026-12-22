@@ -1,0 +1,232 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261222-232311-residual-fixes",
+  "title": "Sửa các tồn đọng sau epic: lựa chọn, nghi trùng, từ khóa và tốc độ",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "epicId": "20261222-211848-ui-test-roadmap",
+  "createdAt": "2026-12-22T23:23:11.672+07:00",
+  "updatedAt": "2026-12-22T23:47:58.919+07:00",
+  "goal": "Sửa bốn tồn đọng người dùng yêu cầu sau khi review epic.",
+  "nonGoals": [
+    "Không đổi quy tắc chọn sẵn file để xóa ở nhóm Giống hệt.",
+    "Không đổi schema."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Đổi bộ lọc, chủ đề hoặc tab ở Phân loại thì bỏ chọn hết; \"Chọn tất cả\" trả về sau khi đã đổi bộ lọc bị bỏ qua.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-e2e-2",
+        "ev-chk-lint-2",
+        "ev-chk-suite-2",
+        "ev-chk-ui-2"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Hai tên mà mỗi bên có từ riêng (như thực đơn cho hai bệnh khác nhau) không bị gom vào Nghi trùng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-lint-2",
+        "ev-chk-suite-2"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Từ khóa một âm tiết có dấu khớp lại tên không dấu khi nằm trong cụm quen thuộc (\"Toan cao cap\"), còn \"Toan Tap\", \"Tra Loi\", \"Do Dang\" vẫn không khớp.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-lint-2",
+        "ev-chk-suite-2"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Hai tên chỉ khác ở số thừa một bên (\"Harry Potter 3 tap 1\" và \"Harry Potter tap 1\") được gom để xem; khác tập vẫn không gom; chọn sẵn ở nhóm Giống hệt không đổi.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-lint-2",
+        "ev-chk-suite-2"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "\"Chọn tất cả\" và xem trước đổi tên trên thư viện thật nhanh hơn rõ rệt so với 5,4 giây và 2,9 giây đo trước khi sửa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-e2e-2",
+        "ev-chk-lint-2",
+        "ev-chk-suite-2",
+        "ev-chk-ui-2"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src",
+    "crates/core/tests",
+    "src-tauri/src",
+    "tools/e2e",
+    "ui/src",
+    "ui/tests"
+  ],
+  "relevantSpecs": [],
+  "evidence": [
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-22T23:37:32.406+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c npm --prefix ui run test && npm --prefix ui run build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c7745c59c12c5895ede219544288324a70fac84cf0a79e5d1dba68c78dc2afed",
+      "durationMs": 18235
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-22T23:37:42.704+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c2864c8cd4be724b5f709e51d53228408099fa6515a295279db7cefa7fe388a4",
+      "durationMs": 8113
+    },
+    {
+      "id": "ev-chk-suite-1",
+      "checkId": "chk-suite",
+      "recordedAt": "2026-12-22T23:38:42.714+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "13a57c1d9e172a2e221523db2710c5f6e91c4e5a549a4ab7a7865a5ec5c52714",
+      "durationMs": 58267
+    },
+    {
+      "id": "ev-chk-e2e-1",
+      "checkId": "chk-e2e",
+      "recordedAt": "2026-12-22T23:40:01.209+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node tools/e2e/ui_all.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "4548d84441db6c681bf3805c43f9314bf9ab15e47c0249aed35f8e91ab575cb1",
+      "durationMs": 76947
+    },
+    {
+      "id": "ev-chk-lint-2",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-22T23:45:03.437+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "3947a1ee29d70d8a8ddbf9c1b156e2561b7f4dbacb43496594c7bb651ace2e0a",
+      "durationMs": 5266
+    },
+    {
+      "id": "ev-chk-ui-2",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-22T23:45:22.734+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c npm --prefix ui run test && npm --prefix ui run build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "deac2264bd3ab81bd1d673f94724ac34e42487fd37e6a0d3bce79b681194f7f3",
+      "durationMs": 17686
+    },
+    {
+      "id": "ev-chk-suite-2",
+      "checkId": "chk-suite",
+      "recordedAt": "2026-12-22T23:46:22.705+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "02f4f3aa24ea7ce2f28c7885787893c1e28cb661a61e63695cefb9fbcfbef504",
+      "durationMs": 58396
+    },
+    {
+      "id": "ev-chk-e2e-2",
+      "checkId": "chk-e2e",
+      "recordedAt": "2026-12-22T23:47:42.456+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node tools/e2e/ui_all.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "0f3c0833d5524493858c2970a1142440310359a52efd9a31245a0319994a7afd",
+      "durationMs": 78163
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "chk-suite",
+      "description": "Toàn bộ test Rust",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Test UI và kiểu",
+      "command": "bash -c \"npm --prefix ui run test && npm --prefix ui run build\"",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-5"
+      ],
+      "inputs": [
+        "**"
+      ]
+    },
+    {
+      "id": "chk-e2e",
+      "description": "Mọi kịch bản app thật",
+      "command": "node tools/e2e/ui_all.mjs",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-5"
+      ],
+      "inputs": [
+        "**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy và định dạng",
+      "command": "bash -c \"cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check\"",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "completedAt": "2026-12-22T23:47:58.919+07:00"
+}

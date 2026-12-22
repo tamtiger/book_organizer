@@ -7,11 +7,11 @@ use std::sync::Arc;
 
 use bo_core::recycle::WinRecycler;
 use bo_core::service::{
-    ApplyResultDto, AssignDto, AssignResultDto, BatchFileDto, ClassificationExclusionDto, ClassificationReportDto,
-    ClustersDto, ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, LastScanDto, MoveItemDto,
-    MovePlanDto, PlanDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto, ScanErrorDto, SelectionDto, Service,
-    SettingsDto, SimilarReportDto, SuggestionApplyDto, SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto,
-    TemplateApplyDto, TopicDto, UndoResultDto,
+    ApplyResultDto, AssignDto, AssignResultDto, BatchFileDto, BookPickDto, ClassificationExclusionDto,
+    ClassificationReportDto, ClustersDto, ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto,
+    LastScanDto, MoveItemDto, MovePlanDto, PlanDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto, ScanErrorDto,
+    SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionApplyDto, SuggestionFilterDto, SuggestionPageDto,
+    TagDto, TagResultDto, TemplateApplyDto, TopicDto, UndoResultDto,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -241,6 +241,11 @@ async fn suggestions(core: Shared<'_>, filter: SuggestionFilterDto) -> Result<Su
 }
 
 #[tauri::command]
+async fn suggestion_ids(core: Shared<'_>, filter: SuggestionFilterDto) -> Result<Vec<BookPickDto>, ErrorDto> {
+    blocking(&core, move |c| c.suggestion_ids(&filter)).await
+}
+
+#[tauri::command]
 async fn export_csv(
     core: Shared<'_>,
     kind: String,
@@ -382,6 +387,7 @@ pub fn run() {
             assign,
             assign_folder,
             suggestions,
+            suggestion_ids,
             thumbnail,
             clusters,
             classification_report,

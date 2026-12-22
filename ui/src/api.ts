@@ -23,6 +23,7 @@ import type {
   ScanErrorDto,
   ScanResultDto,
   SelectionDto,
+  BookPickDto,
   SettingsDto,
   SimilarReportDto,
   SuggestionFilterDto,
@@ -91,6 +92,8 @@ export interface Api {
   excludeFolder(fileId: number): Promise<ExclusionChangeDto>;
   restoreClassificationExclusion(id: number): Promise<void>;
   suggestions(filter: SuggestionFilterDto): Promise<SuggestionPageDto>;
+  /** Every book the filter lists (paging ignored), for "select all". */
+  suggestionIds(filter: SuggestionFilterDto): Promise<BookPickDto[]>;
   /** `data:image/png;base64,...` of the first page of a scanned PDF. */
   thumbnail(fileId: number): Promise<string>;
   previewMove(destRoot: string, items: MoveItemDto[]): Promise<MovePlanDto>;
@@ -161,6 +164,7 @@ export async function createTauriApi(): Promise<Api> {
     excludeFolder: (fileId) => invoke("exclude_folder", { fileId }),
     restoreClassificationExclusion: (id) => invoke("restore_classification_exclusion", { id }),
     suggestions: (filter) => invoke("suggestions", { filter }),
+    suggestionIds: (filter) => invoke("suggestion_ids", { filter }),
     thumbnail: (fileId) => invoke("thumbnail", { fileId }),
     previewMove: (destRoot, items) => invoke("preview_move", { destRoot, items }),
     applyMove: (destRoot, items) => invoke("apply_move", { destRoot, items }),

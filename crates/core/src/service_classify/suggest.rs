@@ -7,6 +7,25 @@ impl Service {
         self.suggestions_capped(filter, 500)
     }
 
+    /// Every book the filter lists, whatever its page, with the topic it has or is offered: what
+    /// "select all" needs, classified once.
+    pub fn suggestion_ids(&self, filter: &SuggestionFilterDto) -> Result<Vec<BookPickDto>, ErrorDto> {
+        let every = SuggestionFilterDto {
+            offset: 0,
+            limit: usize::MAX,
+            ..filter.clone()
+        };
+        let page = self.suggestions_capped(&every, usize::MAX)?;
+        Ok(page
+            .items
+            .into_iter()
+            .map(|i| BookPickDto {
+                file_id: i.file_id,
+                topic_id: i.topic_id,
+            })
+            .collect())
+    }
+
     /// `suggestions` with another page-size cap (the CSV export reads everything in one pass).
     pub(crate) fn suggestions_capped(
         &self,

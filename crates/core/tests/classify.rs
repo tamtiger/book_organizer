@@ -575,3 +575,12 @@ fn a_placeholder_title_left_by_an_office_program_gives_way_to_the_file_name() {
         );
     }
 }
+
+#[test]
+fn a_familiar_phrase_lets_an_unaccented_name_reach_a_one_syllable_keyword() {
+    assert_eq!(confident("Toan cao cap A1", "", "", "").as_deref(), Some("Toán học"));
+    assert_ne!(
+        confident("Toan tap ve cuoc doi", "", "", "").as_deref(),
+        Some("Khoa học - Toán học")
+    );
+}

@@ -432,3 +432,22 @@ fn undoing_a_bulk_acceptance_keeps_a_tag_the_user_then_added_by_hand() {
         .unwrap();
     assert_eq!(kept, 1);
 }
+
+#[test]
+fn the_whole_filtered_selection_comes_in_one_answer() {
+    let e = env();
+    library(&e);
+    scan(&e);
+    let high = e.svc.suggestions(&filter(|f| f.level = Some("high".into()))).unwrap();
+    // paging fields of the list do not cut the selection short
+    let all = e
+        .svc
+        .suggestion_ids(&filter(|f| {
+            f.level = Some("high".into());
+            f.limit = 1;
+            f.offset = 2;
+        }))
+        .unwrap();
+    let want: Vec<(i64, Option<i64>)> = high.items.iter().map(|i| (i.file_id, i.topic_id)).collect();
+    assert_eq!(all.iter().map(|s| (s.file_id, s.topic_id)).collect::<Vec<_>>(), want);
+}

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
@@ -228,9 +228,29 @@ describe("Phân loại", () => {
   it("selects everything in the filter, including pages that are not loaded", async () => {
     const all = [1, 2, 3, 4].map((i) => sug(i, `Sach ${i}`));
     const suggestions = vi.fn(async (f: { offset?: number; limit?: number }) => ({ ...page(all, 4), items: all.slice(f.offset ?? 0, (f.offset ?? 0) + (f.limit ?? 100)).slice(0, f.limit === 500 ? 2 : 1) }));
-    const { user } = await open({ suggestions }, "Sach 1");
+    const suggestionIds = vi.fn(async () => all.map((s) => ({ fileId: s.fileId, topicId: s.topicId })));
+    const { user } = await open({ suggestions, suggestionIds }, "Sach 1");
     await user.click(screen.getByRole("button", { name: "Chọn tất cả 4 file trong bộ lọc" }));
     expect(await screen.findByText("Đã chọn 4 file")).toBeInTheDocument();
+    expect(suggestionIds).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the ticks when the filter changes, so nothing hidden can be assigned", async () => {
+    const { user } = await open();
+    await user.click(screen.getByRole("checkbox", { name: "Chọn Clean Code.pdf" }));
+    expect(screen.getByText("Đã chọn 1 file")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cần xem (1)" }));
+    expect(await screen.findByText("Đã chọn 0 file")).toBeInTheDocument();
+  });
+
+  it("ignores a select-all answer that belongs to the filter before", async () => {
+    let answer!: (v: { fileId: number; topicId: number | null }[]) => void;
+    const suggestionIds = vi.fn(() => new Promise<{ fileId: number; topicId: number | null }[]>((r) => (answer = r)));
+    const { user } = await open({ suggestionIds });
+    await user.click(screen.getByRole("button", { name: /^Chọn tất cả 3 file/ }));
+    await user.click(screen.getByLabelText("Chỉ PDF scan"));
+    await act(async () => answer([{ fileId: 1, topicId: 1 }]));
+    expect(screen.getByText("Đã chọn 0 file")).toBeInTheDocument();
   });
   it("keeps filter and management controls for a user-created parent topic with children", async () => {
     const tree: TopicDto[] = [

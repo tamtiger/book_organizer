@@ -12,7 +12,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 Không còn task nào chưa hoàn tất.
 
-## Members (10 tasks)
+## Members (11 tasks)
 
 | # | Task ID | Title | Mode | Status |
 |---|---------|-------|------|--------|
@@ -26,6 +26,7 @@ Không còn task nào chưa hoàn tất.
 | 8 | `20261222-211907-history-scan-settings` | Lịch sử, tiến độ quét và Cài đặt dễ hiểu | `full` | `completed` |
 | 9 | `20261222-211908-core-refactor` | Tách module core và bớt lặp ở lớp lệnh | `full` | `completed` |
 | 10 | `20261222-230013-review-fixes` | Sửa lỗi phát hiện khi review epic | `lite` | `completed` |
+| 11 | `20261222-232311-residual-fixes` | Sửa các tồn đọng sau epic: lựa chọn, nghi trùng, từ khóa và tốc độ | `lite` | `completed` |
 
 ## Task Overview & Scope
 
@@ -88,3 +89,9 @@ Không còn task nào chưa hoàn tất.
 - **Trạng thái:** `completed`
 - **Mục tiêu:** Sửa các lỗi review toàn epic tìm ra, mỗi lỗi có test hồi quy.
 - **Tiêu chí nghiệm thu:** 4 tiêu chí
+
+### 11. `20261222-232311-residual-fixes` — Sửa các tồn đọng sau epic: lựa chọn, nghi trùng, từ khóa và tốc độ
+
+- **Trạng thái:** `completed`
+- **Mục tiêu:** Sửa bốn tồn đọng người dùng yêu cầu sau khi review epic.
+- **Tiêu chí nghiệm thu:** 5 tiêu chí

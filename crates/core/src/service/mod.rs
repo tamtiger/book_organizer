@@ -26,7 +26,7 @@ use crate::similar::{SimilarGroup, similar_groups};
 use crate::store::{Store, StoreError};
 
 pub use crate::service_classify::{
-    AssignDto, AssignResultDto, ClassificationExclusionDto, ExclusionChangeDto, LevelCountsDto, ReasonDto,
+    AssignDto, AssignResultDto, BookPickDto, ClassificationExclusionDto, ExclusionChangeDto, LevelCountsDto, ReasonDto,
     SuggestionApplyDto, SuggestionDto, SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto, TemplateApplyDto,
     TopicDto,
 };

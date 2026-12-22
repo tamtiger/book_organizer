@@ -639,6 +639,14 @@ export function createMockApi(): Api {
     async suggestions(f) {
       return page(f);
     },
+    async suggestionIds(f) {
+      const all: { fileId: number; topicId: number | null }[] = [];
+      for (;;) {
+        const p = page({ ...f, offset: all.length, limit: 500 });
+        all.push(...p.items.map((i) => ({ fileId: i.fileId, topicId: i.topicId })));
+        if (p.items.length === 0 || all.length >= p.total) return all;
+      }
+    },
     async thumbnail(id) {
       if (!files.some((f) => f.fileId === id)) return fail("unknown_file", "File không còn trong danh sách đã quét.");
       return "data:image/png;base64,iVBORw0KGgo=";

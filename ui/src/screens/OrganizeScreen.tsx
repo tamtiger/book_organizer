@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Api } from "../api";
 import { isErrorDto } from "../api";
 import { S } from "../strings";
-import type { ClassificationExclusionDto, SuggestionApplyDto, SuggestionDto, SuggestionFilterDto, TopicDto } from "../types";
+import type { ClassificationExclusionDto, SuggestionApplyDto, SuggestionDto, TopicDto } from "../types";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { ExportButton } from "./ExportButton";
 import { ClusterPanel } from "./ClusterPanel";
@@ -83,15 +83,12 @@ export function OrganizeScreen({ api, onError, active, version }: Props) {
     await Promise.all([reload(), loadTopics(), loadExclusions()]);
   });
 
-  /** Walks every page of a filter (500 at a time). */
-  const fetchAll = async (f: (o: number, l: number) => SuggestionFilterDto): Promise<SuggestionDto[]> => {
-    const all: SuggestionDto[] = [];
-    for (;;) {
-      const p = await api.suggestions(f(all.length, 500));
-      all.push(...p.items);
-      if (p.items.length === 0 || all.length >= p.total) return all;
-    }
-  };
+  // ticks belong to the list they were made in: under another filter they would act unseen
+  const latestFilter = useRef(filter);
+  latestFilter.current = filter;
+  useEffect(() => {
+    setSelected(new Map());
+  }, [filter]);
 
   /** Changing what is listed ends the "Đã gán" note: it described the previous view. */
   const changeFilter = (apply: () => void) => {
@@ -119,7 +116,8 @@ export function OrganizeScreen({ api, onError, active, version }: Props) {
 
   const selectAll = () =>
     guard(async () => {
-      const all = await fetchAll(filter);
+      const all = await api.suggestionIds(filter(0, PAGE));
+      if (latestFilter.current !== filter) return; // the list changed while the answer was coming
       setSelected(new Map(all.map((s) => [s.fileId, s.topicId])));
     });
 

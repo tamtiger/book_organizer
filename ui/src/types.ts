@@ -276,6 +276,11 @@ export interface LevelCountsDto {
   assigned: number;
 }
 
+export interface BookPickDto {
+  fileId: number;
+  topicId: number | null;
+}
+
 export interface SuggestionPageDto {
   total: number;
   counts: LevelCountsDto;

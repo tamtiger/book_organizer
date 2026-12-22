@@ -86,28 +86,29 @@ pub(crate) fn rename_items(store: &Store, ids: &[i64], rules: &[Rule]) -> Result
     validate_all(rules).map_err(bad_rule)?;
     let mut rows: Vec<(i64, String, Facts, String)> = Vec::new();
     let mut seen = std::collections::HashSet::new();
+    let mut one = store
+        .conn()
+        .prepare(
+            "SELECT f.path, b.title, b.author, b.year, b.isbn,
+                    (SELECT t.name FROM assignments a JOIN topics t ON t.id = a.topic_id WHERE a.file_id = f.id)
+             FROM files f LEFT JOIN book_meta b ON b.file_id = f.id WHERE f.id = ?1 AND f.status = 'ok'",
+        )
+        .map_err(sqlite_err)?;
     for &id in ids {
         if !seen.insert(id) {
             continue;
         }
-        let r = store
-            .conn()
-            .query_row(
-                "SELECT f.path, b.title, b.author, b.year, b.isbn,
-                        (SELECT t.name FROM assignments a JOIN topics t ON t.id = a.topic_id WHERE a.file_id = f.id)
-                 FROM files f LEFT JOIN book_meta b ON b.file_id = f.id WHERE f.id = ?1 AND f.status = 'ok'",
-                [id],
-                |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, Option<String>>(1)?,
-                        r.get::<_, Option<String>>(2)?,
-                        r.get::<_, Option<i32>>(3)?,
-                        r.get::<_, Option<String>>(4)?,
-                        r.get::<_, Option<String>>(5)?,
-                    ))
-                },
-            )
+        let r = one
+            .query_row([id], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, Option<String>>(1)?,
+                    r.get::<_, Option<String>>(2)?,
+                    r.get::<_, Option<i32>>(3)?,
+                    r.get::<_, Option<String>>(4)?,
+                    r.get::<_, Option<String>>(5)?,
+                ))
+            })
             .optional()
             .map_err(sqlite_err)?;
         let Some((path, title, author, year, isbn, topic)) = r else {

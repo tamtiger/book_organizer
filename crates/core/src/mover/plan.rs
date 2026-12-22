@@ -118,28 +118,26 @@ pub(super) fn plan_once(
     let mut seen_files: HashSet<i64> = HashSet::new();
     // folder key -> (name key -> names) in it, read once per planning pass
     let listings: std::cell::RefCell<HashMap<String, HashMap<String, Vec<String>>>> = Default::default();
+    let mut source = store.conn().prepare(
+        "SELECT f.path, f.size, f.mtime, f.flags, f.status, r.online FROM files f JOIN roots r ON r.id = f.root_id WHERE f.id = ?1",
+    )?;
     for r in reqs {
         // `\\?\` long paths do not accept `/`, so normalize once, here.
         let r = &MoveRequest {
             file_id: r.file_id,
             to: r.to.replace('/', "\\"),
         };
-        let row: Option<SourceRow> = store
-            .conn()
-            .query_row(
-                "SELECT f.path, f.size, f.mtime, f.flags, f.status, r.online FROM files f JOIN roots r ON r.id = f.root_id WHERE f.id = ?1",
-                [r.file_id],
-                |x| {
-                    Ok(SourceRow {
-                        path: x.get(0)?,
-                        size: x.get(1)?,
-                        mtime: x.get(2)?,
-                        flags: x.get(3)?,
-                        status: x.get(4)?,
-                        online: x.get::<_, i64>(5)? != 0,
-                    })
-                },
-            )
+        let row: Option<SourceRow> = source
+            .query_row([r.file_id], |x| {
+                Ok(SourceRow {
+                    path: x.get(0)?,
+                    size: x.get(1)?,
+                    mtime: x.get(2)?,
+                    flags: x.get(3)?,
+                    status: x.get(4)?,
+                    online: x.get::<_, i64>(5)? != 0,
+                })
+            })
             .optional()?;
         let blocked = |from: &str, size, mtime, b| MoveOp {
             file_id: r.file_id,
@@ -188,7 +186,13 @@ pub(super) fn plan_once(
             plan.ops.push(b(MoveBlock::SameLocation));
             continue;
         }
-        let src_id = file_identity(Path::new(&src.path)).ok();
+        // opening the file is slow over thousands of them: only when an answer needs it
+        let identity = std::cell::OnceCell::new();
+        let src_id = || {
+            identity
+                .get_or_init(|| file_identity(Path::new(&src.path)).ok())
+                .as_ref()
+        };
         let occupied = |cand: &str| -> bool {
             if taken.contains(&key(cand)) {
                 return true;
@@ -198,9 +202,12 @@ pub(super) fn plan_once(
                 return false;
             }
             // NTFS folds case but not Unicode forms: look the folder up for a look-alike name.
-            let twin = || {
+            // `(another entry answers to the name, the only entry that does is the source itself)`
+            let listed = || {
                 let parent = Path::new(cand).parent().map(|d| d.to_string_lossy().into_owned());
-                let Some(parent) = parent else { return false };
+                let Some(parent) = parent else {
+                    return (false, false);
+                };
                 let mut cache = listings.borrow_mut();
                 let by_key = cache.entry(key(&parent)).or_insert_with(|| {
                     let mut m: HashMap<String, Vec<String>> = HashMap::new();
@@ -215,17 +222,23 @@ pub(super) fn plan_once(
                 let own = Path::new(&src.path)
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned());
-                by_key
-                    .get(&key(cand))
-                    .is_some_and(|v| v.iter().any(|n| own.as_deref() != Some(n.as_str())))
+                by_key.get(&key(cand)).map_or((false, false), |v| {
+                    let other = v.iter().any(|n| own.as_deref() != Some(n.as_str()));
+                    (other, !other && v.len() == 1)
+                })
             };
-            if !exists(cand) && !twin() {
+            let (twin, only_self) = listed();
+            // a case-only rename: the folder holds nothing but the source under that name
+            if only_self && key(cand) == key(&src.path) {
+                return false;
+            }
+            if !twin && !exists(cand) {
                 return false;
             }
             // Only the source itself under another spelling (case-only rename) is not "taken";
             // a hardlink or symlink to it at the destination is a different directory entry.
             let same = key(cand) == key(&src.path)
-                && match (&src_id, file_identity(Path::new(cand)).ok()) {
+                && match (src_id(), file_identity(Path::new(cand)).ok()) {
                     (Some(a), Some(c)) => a.volume == c.volume && a.index == c.index,
                     _ => false,
                 };
@@ -234,15 +247,17 @@ pub(super) fn plan_once(
         let mut to = r.to.clone();
         let mut renamed = false;
         let mut n = 1;
-        while occupied(&to) {
+        let mut busy = occupied(&to);
+        while busy {
             n += 1;
             to = with_suffix(&r.to, n);
             renamed = true;
             if n > 999 || check_destination_max(&to, max_chars).is_err() {
                 break;
             }
+            busy = occupied(&to);
         }
-        if occupied(&to) || check_destination_max(&to, max_chars).is_err() {
+        if busy || check_destination_max(&to, max_chars).is_err() {
             plan.ops.push(b(if to.chars().count() > max_chars {
                 MoveBlock::PathTooLong
             } else {
@@ -251,11 +266,13 @@ pub(super) fn plan_once(
             continue;
         }
         taken.insert(key(&to));
+        // a name in the same folder is on the same volume, no need to ask the disk
         let cross = opts.force_copy
-            || match (&src_id, dest_volume(&to)) {
-                (Some(a), Some(v)) => a.volume != v,
-                _ => true,
-            };
+            || (Path::new(&to).parent() != Path::new(&src.path).parent()
+                && match (src_id(), dest_volume(&to)) {
+                    (Some(a), Some(v)) => a.volume != v,
+                    _ => true,
+                });
         plan.ops.push(MoveOp {
             file_id: r.file_id,
             from: src.path.clone(),

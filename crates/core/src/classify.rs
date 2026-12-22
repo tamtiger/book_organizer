@@ -19,6 +19,40 @@ pub const W_FOLDER: f64 = 0.55;
 /// A title or subject that only hits one very broad phrase: listed for review, never bulk-assigned.
 pub const W_GENERIC: f64 = 0.45;
 const GENERIC_KEYWORDS: &[&str] = &["science", "khoa học", "war", "environment"];
+/// A lone accented syllable never matches a name without marks ("Tra Loi" is not "trà"). These
+/// phrases carry enough context to do so, and count wherever a topic lists their syllable.
+const SYLLABLE_PHRASES: &[(&str, &[&str])] = &[
+    (
+        "toán",
+        &[
+            "toán cao cấp",
+            "toán rời rạc",
+            "toán đại cương",
+            "toán lớp",
+            "bài tập toán",
+            "giải toán",
+        ],
+    ),
+    (
+        "luật",
+        &[
+            "bộ luật",
+            "luật dân sự",
+            "luật hình sự",
+            "luật đất đai",
+            "luật lao động",
+            "luật doanh nghiệp",
+            "luật thương mại",
+        ],
+    ),
+    ("thuế", &["thuế thu nhập", "thuế giá trị", "luật thuế", "kê khai thuế"]),
+    ("rượu", &["rượu vang"]),
+    ("thiền", &["thiền định", "thiền tông"]),
+    ("trà", &["trà đạo"]),
+    ("truyện", &["truyện ngắn", "truyện tranh", "truyện cười"]),
+    ("điện", &["mạch điện", "điện công nghiệp", "điện tử"]),
+    ("đảng", &["đảng cộng sản"]),
+];
 /// Template author keywords (for example a genre author such as R. L. Stine).
 pub const W_AUTHOR: f64 = 0.8;
 /// Semantic similarity is a supporting signal: on its own it can reach `Medium` at most.
@@ -291,13 +325,21 @@ impl<'a> PreparedTopics<'a> {
     pub fn new(topics: &'a [TopicDef]) -> Self {
         let mut by_first: HashMap<String, Vec<KeywordEntry>> = HashMap::new();
         for (idx, tp) in topics.iter().enumerate() {
-            for k in &tp.keywords {
+            let implied = SYLLABLE_PHRASES
+                .iter()
+                .filter(|(word, _)| {
+                    tp.keywords
+                        .iter()
+                        .any(|k| same_accent(&preserving_tokens(k).join(" "), word))
+                })
+                .flat_map(|(_, phrases)| phrases.iter().copied());
+            for k in tp.keywords.iter().map(String::as_str).chain(implied) {
                 let preserved = preserving_tokens(k);
                 let folded = folded_tokens_of(&preserved);
                 if let Some(first) = folded.first() {
                     by_first.entry(first.clone()).or_default().push(KeywordEntry {
                         topic_idx: idx,
-                        original: k.clone(),
+                        original: k.to_string(),
                         folded,
                         preserved,
                     });

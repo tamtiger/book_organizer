@@ -16,6 +16,8 @@ pub struct Normalized {
     /// Sorted numbers that tell one volume or part of a set from another: bare numbers up to
     /// three digits and `tap`/`phan`/`vol`/`part`/`p` numbers. Years and editions are not these.
     pub parts: Vec<u32>,
+    /// The `parts` that were written as `tap`/`phan`/`vol`/`part N`.
+    pub volumes: Vec<u32>,
     /// Sorted unique base tokens joined by a space: equal keys mean the same name.
     pub key: String,
 }
@@ -112,6 +114,18 @@ fn part_number(t: &str) -> Option<u32> {
     plain.then(|| digits.parse().ok()).flatten()
 }
 
+/// Like [`parts_conflict`] for names that are only listed for review: a number that one side merely
+/// has on top of the other ("Harry Potter 3 tap 1" / "Harry Potter tap 1") does not tell them apart,
+/// while differing volume numbers ("tap 1" / "tap 2") always do.
+pub fn volumes_conflict(a: &Normalized, b: &[u32], b_volumes: &[u32]) -> bool {
+    // counted: "3 ... - 3" is not contained in "3 ... - 1"
+    let within = |x: &[u32], y: &[u32]| {
+        x.iter()
+            .all(|n| x.iter().filter(|m| *m == n).count() <= y.iter().filter(|m| *m == n).count())
+    };
+    parts_conflict(&a.volumes, b_volumes) || (!within(&a.parts, b) && !within(b, &a.parts))
+}
+
 /// Two names belong to different volumes when both carry numbers and the numbers differ.
 pub fn parts_conflict(a: &[u32], b: &[u32]) -> bool {
     !a.is_empty() && !b.is_empty() && a != b
@@ -126,6 +140,7 @@ pub fn normalize_name(file_name: &str) -> Normalized {
         .collect();
     let raw: Vec<&str> = spaced.split_whitespace().collect();
     let (mut tokens, mut versions, mut parts) = (Vec::new(), Vec::new(), Vec::new());
+    let mut volumes: Vec<u32> = Vec::new();
     let mut i = 0;
     while i < raw.len() {
         let t = raw[i];
@@ -142,6 +157,7 @@ pub fn normalize_name(file_name: &str) -> Normalized {
         } else if let (true, Some(n)) = (matches!(t, "vol" | "volume" | "tap" | "phan" | "part"), next_num) {
             versions.push(format!("vol{n}"));
             parts.extend(n.parse::<u32>().ok());
+            volumes.extend(n.parse::<u32>().ok());
             i += 1;
         } else if t.len() > 1 && t.starts_with('v') && t[1..].chars().all(|c| c.is_ascii_digit()) {
             versions.push(t.to_string());
@@ -154,6 +170,7 @@ pub fn normalize_name(file_name: &str) -> Normalized {
     versions.sort();
     versions.dedup();
     parts.sort_unstable();
+    volumes.sort_unstable();
     let mut keyed = tokens.clone();
     keyed.sort();
     keyed.dedup();
@@ -161,6 +178,7 @@ pub fn normalize_name(file_name: &str) -> Normalized {
         tokens,
         version_tokens: versions,
         parts,
+        volumes,
         key: keyed.join(" "),
     }
 }

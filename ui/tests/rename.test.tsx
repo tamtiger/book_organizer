@@ -96,7 +96,8 @@ describe("Đổi tên hàng loạt", () => {
       topicCounts: {}, newCount: 0,
       items: all.slice(f.offset ?? 0).slice(0, f.limit === 500 ? 2 : 1),
     }));
-    const { user } = await open({ suggestions }, "D:\\Sach\\f1.pdf");
+    const suggestionIds = vi.fn(async () => all.map((s) => ({ fileId: s.fileId, topicId: null })));
+    const { user } = await open({ suggestions, suggestionIds }, "D:\\Sach\\f1.pdf");
     await user.click(await screen.findByRole("button", { name: "Chọn tất cả 4 file" }));
     expect(await screen.findByText("Đã chọn 4 file")).toBeInTheDocument();
   });

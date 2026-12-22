@@ -9,6 +9,11 @@
 Gom các bản 1.1.0-dev.1 đến 1.1.0-dev.8 bên dưới.
 
 ### Sửa sau review
+- Đổi bộ lọc hay chủ đề ở Phân loại thì bỏ chọn hết, để không gán nhầm sách đang không hiện.
+- "Nghi trùng" không còn gom các tên chung khung nhưng khác chủ đề.
+- Tên chỉ thừa một số ở một bên được gom để xem; khác tập vẫn tách.
+- Từ khóa như "toán", "luật", "thuế" khớp lại tên không dấu khi nằm trong cụm quen thuộc ("Toan cao cap").
+- "Chọn tất cả" và xem trước đổi tên cả thư viện nhanh hơn khoảng 3 lần (đo với 4.751 sách).
 - Hoàn tác "gán gợi ý" không còn xóa thẻ bạn đã tự gắn lại sau đó.
 - Lịch sử đếm đúng số file của lô đổi tên có hoán đổi.
 - Tên file rất dài không còn làm bảng xem trước đẩy trang cuộn ngang.

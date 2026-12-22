@@ -102,6 +102,7 @@ function fakeApi(
     excludeFile: async () => ({ id: 1, path: "", kind: "file" as const, added: true, hiddenFiles: 1 }),
     excludeFolder: async () => ({ id: 1, path: "", kind: "folder" as const, added: true, hiddenFiles: 1 }),
     restoreClassificationExclusion: async () => {},
+    suggestionIds: async () => [],
     suggestions: async () => ({ total: 0, counts: { high: 0, medium: 0, low: 0, assigned: 0 }, topicCounts: {}, newCount: 0, items: [] }),
     thumbnail: async () => "data:image/png;base64,AA==",
     previewMove: async () => ({ ops: [], plannedCount: 0, blockedCount: 0, renamedCount: 0, crossVolumeCount: 0, totalBytes: 0 }),

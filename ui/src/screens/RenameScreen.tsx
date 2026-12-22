@@ -140,12 +140,7 @@ export function RenameScreen({ api, onError, active, version }: Props) {
 
   const selectAll = async () => {
     try {
-      const all: SuggestionDto[] = [];
-      for (;;) {
-        const p = await api.suggestions({ query, offset: all.length, limit: 500 });
-        all.push(...p.items);
-        if (p.items.length === 0 || all.length >= p.total) break;
-      }
+      const all = await api.suggestionIds({ query });
       setSelected(new Set(all.map((s) => s.fileId)));
     } catch (e) {
       onError(e);

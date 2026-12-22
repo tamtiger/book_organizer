@@ -10,11 +10,12 @@ use std::time::{Duration, Instant};
 
 use bo_core::control::ScanControl;
 use bo_core::service::{
-    ApplyResultDto, AssignDto, AssignResultDto, BatchFileDto, ClassificationExclusionDto, ClassificationReportDto,
-    ClustersDto, ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, LastScanDto, MoveItemDto,
-    MovePlanDto, PlanDto, ProgressDto, RecoverResultDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto,
-    ScanErrorDto, ScanResultDto, SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionApplyDto,
-    SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto, TemplateApplyDto, TopicDto, UndoResultDto,
+    ApplyResultDto, AssignDto, AssignResultDto, BatchFileDto, BookPickDto, ClassificationExclusionDto,
+    ClassificationReportDto, ClustersDto, ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto,
+    LastScanDto, MoveItemDto, MovePlanDto, PlanDto, ProgressDto, RecoverResultDto, RenamePlanDto, RenameRequestDto,
+    RootDto, RulesetDto, ScanErrorDto, ScanResultDto, SelectionDto, Service, SettingsDto, SimilarReportDto,
+    SuggestionApplyDto, SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto, TemplateApplyDto, TopicDto,
+    UndoResultDto,
 };
 
 #[derive(Debug, Clone)]
@@ -391,6 +392,10 @@ impl Core {
 
     pub fn suggestions(&self, f: &SuggestionFilterDto) -> Result<SuggestionPageDto, ErrorDto> {
         self.service.suggestions(f)
+    }
+
+    pub fn suggestion_ids(&self, f: &SuggestionFilterDto) -> Result<Vec<BookPickDto>, ErrorDto> {
+        self.service.suggestion_ids(f)
     }
 
     pub fn export_csv(

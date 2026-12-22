@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use crate::bookmeta::META_SCORE_SQL;
 use crate::dedupe::Member;
 use crate::keep::KeepRules;
-use crate::normalize::{Normalized, normalize_name, parts_conflict};
+use crate::normalize::{Normalized, normalize_name, volumes_conflict};
 use crate::store::{Result, Store};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -100,17 +100,63 @@ fn dice(a: &[&str], b: &[&str]) -> f64 {
     2.0 * common as f64 / (a.len() + b.len()) as f64
 }
 
+/// Numbers are judged as volumes, and a language tag marks a translation of the same book: neither
+/// is a word that tells two names apart.
+fn is_word(t: &str) -> bool {
+    !t.bytes().all(|c| c.is_ascii_digit()) && !matches!(t, "eng" | "vie" | "en" | "vi")
+}
+
 /// One word traded for another ("... Viết" against "... Đọc") names a different book, however long
 /// the rest is. Both sets are sorted and unique.
 fn swapped_word(a: &[&str], b: &[&str]) -> bool {
     let only = |x: &[&str], y: &[&str]| -> Vec<bool> {
         x.iter()
             .filter(|t| y.binary_search(t).is_err())
-            // numbers are judged as volumes; a language tag marks a translation of the same book
-            .map(|t| t.bytes().all(|c| c.is_ascii_digit()) || matches!(*t, "eng" | "vie" | "en" | "vi"))
+            .map(|t| is_word(t))
             .collect()
     };
-    only(a, b) == [false] && only(b, a) == [false]
+    only(a, b) == [true] && only(b, a) == [true]
+}
+
+/// Whether two words are one, typed differently: a letter off in a word long enough for that to be
+/// a typo.
+fn one_typo(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    if short.len() < 4 || long.len() - short.len() > 1 {
+        return false;
+    }
+    let start = short.iter().zip(&long).take_while(|(x, y)| x == y).count();
+    let skip = usize::from(short.len() == long.len());
+    start == short.len() || short[start + skip..] == long[start + 1..]
+}
+
+/// So does the same frame around another subject ("Care guide for red roses - Ann" against "Care guide
+/// for wild orchids - Ann"): a shared start and end, and words of its own on each side in between.
+/// Takes the tokens in name order.
+fn other_subject(a: &[String], b: &[String]) -> bool {
+    let start = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let end = a[start..]
+        .iter()
+        .rev()
+        .zip(b[start..].iter().rev())
+        .take_while(|(x, y)| x == y)
+        .count();
+    let (mid_a, mid_b) = (&a[start..a.len() - end], &b[start..b.len() - end]);
+    // the last word of a name cut short is the start of the whole word
+    let cut = |short: &[String], long: &[String]| {
+        short
+            .last()
+            .zip(long.last())
+            .is_some_and(|(s, l)| l.starts_with(s.as_str()))
+    };
+    let cut_off = cut(mid_a, mid_b) || cut(mid_b, mid_a);
+    let own = |x: &[String], y: &[String], all: &[String]| {
+        x.iter().enumerate().any(|(i, t)| {
+            is_word(t) && !all.contains(t) && !y.iter().any(|u| one_typo(t, u)) && !(cut_off && i + 1 == x.len())
+        })
+    };
+    start > 0 && end > 0 && own(mid_a, mid_b, b) && own(mid_b, mid_a, a)
 }
 
 /// Prefix filtering: two token sets with Dice >= `t` must share a token among the first
@@ -196,28 +242,34 @@ pub fn cluster(cands: &[Candidate], params: &Params) -> (Vec<RawCluster>, Stats)
                 }
                 stats.comparisons += 1;
                 let d = dice(&sets[i], &sets[j]);
-                if d >= params.name_threshold && !swapped_word(&sets[i], &sets[j]) {
+                if d >= params.name_threshold
+                    && !swapped_word(&sets[i], &sets[j])
+                    && !other_subject(&cands[i].name.tokens, &cands[j].name.tokens)
+                {
                     edges.push((i, j, d));
                 }
             }
         }
     }
-    // a joined set keeps the volume numbers of its members, so an unnumbered name cannot chain
-    // two volumes into one group
-    let mut parts: Vec<Vec<u32>> = cands.iter().map(|c| c.name.parts.clone()).collect();
+    // a joined set keeps the numbers of all its members, so an unnumbered name cannot chain two
+    // volumes into one group
+    let mut joined: Vec<Normalized> = cands.iter().map(|c| c.name.clone()).collect();
     edges.retain(|&(i, j, _)| {
         let (a, b) = (dsu.find(i), dsu.find(j));
-        if parts_conflict(&parts[a], &parts[b]) {
+        if volumes_conflict(&joined[a], &joined[b].parts, &joined[b].volumes) {
             return false;
         }
         if a != b {
             dsu.union(a, b);
-            let numbers = if parts[a].is_empty() {
-                parts[b].clone()
-            } else {
-                parts[a].clone()
-            };
-            parts[a.min(b)] = numbers;
+            // without a conflict one list holds the other: keep the longer, never both
+            let mut merged = joined[a].clone();
+            if joined[b].parts.len() > merged.parts.len() {
+                merged.parts = joined[b].parts.clone();
+            }
+            if merged.volumes.is_empty() {
+                merged.volumes = joined[b].volumes.clone();
+            }
+            joined[a.min(b)] = merged;
         }
         true
     });
