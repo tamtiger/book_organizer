@@ -1,0 +1,284 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261222-211907-history-scan-settings",
+  "epicId": "20261222-211848-ui-test-roadmap",
+  "title": "Lịch sử, tiến độ quét và Cài đặt dễ hiểu",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Lịch sử ghi đúng loại lô và xem được file; quét có tiến độ và chặn đường dẫn sai; Cài đặt nhập được thư mục ưu tiên (F10, F18, F20).",
+  "nonGoals": [
+    "Không làm tạm dừng quét."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Lô đổi tên hiện là \"Đổi tên\", lô di chuyển là \"Di chuyển\", kể cả lô đã có trong cơ sở dữ liệu cũ.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-2-1",
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Mở một lô thấy danh sách file kèm đường dẫn trước, sau và trạng thái; hoàn tác lô hỏi xác nhận.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-2-1",
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Trong khi đọc metadata và băm, màn Quét hiện số đã làm trên tổng số và phần trăm, cập nhật ít nhất mỗi 2 giây.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Thêm đường dẫn không tồn tại hoặc là file thì bị báo ngay và không vào danh sách.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-2-1",
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Thư mục ưu tiên nhập được bằng gõ đường dẫn hoặc tên thư mục, hoặc chọn bằng hộp thoại.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-2-1",
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/service",
+    "src-tauri/src",
+    "ui/src/screens/HistoryScreen.tsx",
+    "ui/src/screens/ScanScreen.tsx",
+    "ui/src/screens/SettingsScreen.tsx"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "chk-1",
+      "description": "Test core: loại lô, chi tiết lô, tiến độ",
+      "command": "cargo test -p bo_core --test service --test store --test scanner",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-2",
+      "description": "Test UI Lịch sử, Quét, Cài đặt",
+      "command": "npm --prefix ui run test -- tests/screens.test.tsx tests/settings.test.tsx tests/roots.test.tsx tests/contract.test.ts",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-3",
+      "description": "Chạy app thật: lịch sử, tiến độ, đường dẫn sai, thư mục ưu tiên",
+      "command": "node tools/e2e/ui_history.mjs",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-suite",
+      "description": "Toàn bộ test Rust",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Toàn bộ test UI và kiểm tra kiểu",
+      "command": "bash -c \"npm --prefix ui run test && npm --prefix ui run build\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy và định dạng",
+      "command": "bash -c \"cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-chk-1-1",
+      "checkId": "chk-1",
+      "recordedAt": "2026-12-22T22:43:54.266+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test service --test store --test scanner — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e6393b321f2a284c8827e089f4f65746dc3b36f44d381474c8ef32ddc85062ee",
+      "durationMs": 16399
+    },
+    {
+      "id": "ev-chk-2-1",
+      "checkId": "chk-2",
+      "recordedAt": "2026-12-22T22:44:14.224+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm --prefix ui run test -- tests/screens.test.tsx tests/settings.test.tsx tests/roots.test.tsx tests/contract.test.ts — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d7b24bfe5819225b8ba4ae7e39dc3f19bcfdf1ff2626e65fb12ef466dc9f0e9e",
+      "durationMs": 15194
+    },
+    {
+      "id": "ev-chk-3-1",
+      "checkId": "chk-3",
+      "recordedAt": "2026-12-22T22:44:59.389+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node tools/e2e/ui_history.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e1ac2f7f73aef6a56f24beaa3baec8902e130c441e7bb19bc1fb03e5945a18bf",
+      "durationMs": 40385
+    },
+    {
+      "id": "ev-chk-suite-1",
+      "checkId": "chk-suite",
+      "recordedAt": "2026-12-22T22:46:27.626+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7d99881ad98c375e3afb3d6903afc357c052f6c1fd2db328ee84ca3632b7a014",
+      "durationMs": 84095
+    },
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-22T22:46:49.049+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c npm --prefix ui run test && npm --prefix ui run build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "117ac0cc8ff4c8eea34e993b6818e4f8f809fd065a4fa94c2eef7b1f71eb0eeb",
+      "durationMs": 18279
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-22T22:47:03.348+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "032e379a3390ce90b3e06d782db9bad90c864595aef8e386e489fc991ca8cffd",
+      "durationMs": 9988
+    }
+  ],
+  "createdAt": "2026-12-22T21:18:48.936+07:00",
+  "updatedAt": "2026-12-22T22:47:48.629+07:00",
+  "completedAt": "2026-12-22T22:47:48.629+07:00"
+}

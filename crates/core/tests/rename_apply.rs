@@ -242,7 +242,7 @@ fn service_apply_rename_changes_names_reports_files_and_undoes() {
         .collect();
     now.sort();
     assert_eq!(now, ["ALPHA.txt", "BETA.txt", "GAMMA.txt"]);
-    assert_eq!(svc.history().unwrap().batches[0].kind, "move");
+    assert_eq!(svc.history().unwrap().batches[0].kind, "rename");
     let u = svc.undo(r.batch_id).unwrap();
     assert_eq!((u.restored, u.skipped), (3, 0));
     assert!(root.join("alpha.txt").exists() && root.join("gamma.txt").exists());

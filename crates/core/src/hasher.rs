@@ -154,7 +154,9 @@ pub fn hash_pending(store: &mut Store, ctl: &ScanControl, progress: &mut dyn FnM
            AND size IN (SELECT size FROM files WHERE {ELIGIBLE} GROUP BY size
                         HAVING COUNT(DISTINCT ({IDENT})) >= 2)"
     );
-    for c in representatives(store, &sql_a)? {
+    let first = representatives(store, &sql_a)?;
+    prog.total = first.len() as u64;
+    for c in first {
         if ctl.is_paused() {
             batch.commit()?;
         }
@@ -182,6 +184,7 @@ pub fn hash_pending(store: &mut Store, ctl: &ScanControl, progress: &mut dyn FnM
                 prog.errors += 1;
             }
         }
+        prog.done += 1;
         progress(&prog);
     }
 
@@ -198,7 +201,9 @@ pub fn hash_pending(store: &mut Store, ctl: &ScanControl, progress: &mut dyn FnM
                HAVING COUNT(DISTINCT ({IDENT})) >= 2)"
     );
     batch.commit()?;
-    for c in representatives(store, &sql_b)? {
+    let second = representatives(store, &sql_b)?;
+    (prog.comparing, prog.done, prog.total) = (true, 0, second.len() as u64);
+    for c in second {
         if ctl.is_paused() {
             batch.commit()?;
         }
@@ -226,6 +231,7 @@ pub fn hash_pending(store: &mut Store, ctl: &ScanControl, progress: &mut dyn FnM
                 prog.errors += 1;
             }
         }
+        prog.done += 1;
         progress(&prog);
     }
     batch.commit()?;

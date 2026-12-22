@@ -30,6 +30,7 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
   const [loadFailed, setLoadFailed] = useState(false);
   const [tries, setTries] = useState(0);
   const [folderText, setFolderText] = useState("");
+  const [typed, setTyped] = useState("");
   const [projectText, setProjectText] = useState("");
   // the keep rules as last loaded or saved, to tell whether a save changed them
   const keepBase = useRef<string | null>(null);
@@ -89,10 +90,15 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
     order[j] = a;
     change({ formatOrder: order });
   };
+  const addPreferred = (value: string) => {
+    const folder = value.trim();
+    if (folder && !form.preferredRoots.includes(folder)) change({ preferredRoots: [...form.preferredRoots, folder] });
+    setTyped("");
+  };
   const addFolder = async () => {
     try {
       const p = await api.pickFolder();
-      if (p && !form.preferredRoots.includes(p)) change({ preferredRoots: [...form.preferredRoots, p] });
+      if (p) addPreferred(p);
     } catch (e) {
       onError(e);
     }
@@ -157,7 +163,19 @@ export function SettingsScreen({ api, onError, onKeepRulesChanged, onSaved, onRo
             ))}
           </ul>
         )}
-        <button onClick={addFolder}>{S.settings.addFolder}</button>
+        <div className="row">
+          <input
+            aria-label={S.settings.typedFolder}
+            placeholder={S.settings.typedFolder}
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && addPreferred(typed)}
+          />
+          <button disabled={!typed.trim()} onClick={() => addPreferred(typed)}>
+            {S.settings.addTyped}
+          </button>
+          <button onClick={addFolder}>{S.settings.addFolder}</button>
+        </div>
         <p className="note">{S.settings.preferredNote}</p>
         <h3>{S.settings.formats}</h3>
         <ol>

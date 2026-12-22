@@ -27,11 +27,14 @@ impl std::error::Error for ErrorDto {}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProgressDto {
-    /// `scanning`, `hashing`, `reading`, `done` or `cancelled`.
+    /// `scanning`, `hashing`, `comparing`, `reading`, `done` or `cancelled`.
     pub phase: String,
     pub files_seen: u64,
     pub files_hashed: u64,
     pub errors: u64,
+    /// Progress of the current phase (`hashing`, `comparing`, `reading`); `total` 0 when unknown.
+    pub done: u64,
+    pub total: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -161,7 +164,7 @@ pub struct BatchDto {
     pub id: i64,
     pub created_at_secs: i64,
     pub status: String,
-    /// `delete` or `move`.
+    /// `delete`, `move` or `rename`.
     pub kind: String,
     pub total: u64,
     pub counts: BTreeMap<String, u64>,
@@ -171,6 +174,15 @@ pub struct BatchDto {
 #[serde(rename_all = "camelCase")]
 pub struct HistoryDto {
     pub batches: Vec<BatchDto>,
+}
+
+/// One file of a batch. `to` is empty for a file sent to the Recycle Bin.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchFileDto {
+    pub from: String,
+    pub to: Option<String>,
+    pub state: String,
 }
 
 /// Suspected-duplicate group: for review only, never deletable.

@@ -172,6 +172,7 @@ describe("U03: khóa danh sách sau áp dụng và hoàn tác", () => {
     const { user } = await boot({ history: async () => ({ batches: [batch] }) as never });
     await user.click(nav("Lịch sử"));
     await user.click(await screen.findByRole("button", { name: /Hoàn tác/ }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Hoàn tác" }));
     await waitFor(() => expect(screen.getByText(/Đã khôi phục/)).toBeInTheDocument());
     await user.click(nav("Trùng lặp"));
     await user.click(nav("Giống hệt"));

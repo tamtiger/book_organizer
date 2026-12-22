@@ -4,6 +4,12 @@
 
 ## [Chưa phát hành]
 
+### Thay đổi (1.1.0-dev.8)
+- Lịch sử ghi đúng "Đổi tên" hay "Di chuyển" (kể cả lô cũ), mở lô xem được từng file với đường dẫn trước, sau và trạng thái; hoàn tác hỏi xác nhận.
+- Màn Quét hiện số đã làm trên tổng số và phần trăm khi băm, so nội dung và đọc metadata.
+- Thư mục không tồn tại hoặc là file bị báo ngay khi thêm.
+- Cài đặt gõ được thư mục ưu tiên (đường dẫn hoặc tên thư mục), không chỉ chọn bằng hộp thoại.
+
 ### Thay đổi (1.1.0-dev.7)
 - Nhóm trùng, Nghi trùng và Kế hoạch gộp thành một màn "Trùng lặp" với ba chế độ xem.
 - Nghi trùng không còn gộp các tập hoặc phần khác số, cũng như hai tên chỉ đổi một từ; 20 nhóm mỗi trang; xem lại và khôi phục được nhóm "Đã bỏ qua".

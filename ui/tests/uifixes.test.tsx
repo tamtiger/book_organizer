@@ -521,6 +521,7 @@ describe("Nút Hủy lô", () => {
     await user.click(screen.getByRole("button", { name: "Lịch sử" }));
     expect(cancelBtn()).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Hoàn tác Lô #2" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Hoàn tác" }));
     await user.click(await screen.findByRole("button", { name: "Hủy lô đang chạy" }));
     expect(batchCancel).toHaveBeenCalledTimes(1);
     expect(await screen.findByText(/Đã gửi yêu cầu hủy/)).toBeInTheDocument();

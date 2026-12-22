@@ -10,11 +10,11 @@ use std::time::{Duration, Instant};
 
 use bo_core::control::ScanControl;
 use bo_core::service::{
-    ApplyResultDto, AssignDto, AssignResultDto, ClassificationExclusionDto, ClassificationReportDto, ClustersDto,
-    ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, LastScanDto, MoveItemDto, MovePlanDto,
-    PlanDto, ProgressDto, RecoverResultDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto, ScanErrorDto,
-    ScanResultDto, SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionApplyDto, SuggestionFilterDto,
-    SuggestionPageDto, TagDto, TagResultDto, TemplateApplyDto, TopicDto, UndoResultDto,
+    ApplyResultDto, AssignDto, AssignResultDto, BatchFileDto, ClassificationExclusionDto, ClassificationReportDto,
+    ClustersDto, ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, LastScanDto, MoveItemDto,
+    MovePlanDto, PlanDto, ProgressDto, RecoverResultDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto,
+    ScanErrorDto, ScanResultDto, SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionApplyDto,
+    SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto, TemplateApplyDto, TopicDto, UndoResultDto,
 };
 
 #[derive(Debug, Clone)]
@@ -286,6 +286,14 @@ impl Core {
 
     pub fn similar_groups(&self) -> Result<SimilarReportDto, ErrorDto> {
         self.service.similar_groups()
+    }
+
+    pub fn batch_files(&self, batch_id: i64) -> Result<Vec<BatchFileDto>, ErrorDto> {
+        self.service.batch_files(batch_id)
+    }
+
+    pub fn check_root(&self, path: &str) -> Result<(), ErrorDto> {
+        self.service.check_root(path)
     }
 
     pub fn restore_similar(&self, group_id: &str) -> Result<(), ErrorDto> {

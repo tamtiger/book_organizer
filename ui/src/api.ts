@@ -18,6 +18,7 @@ import type {
   RulesetDto,
   ProgressDto,
   RootDto,
+  BatchFileDto,
   LastScanDto,
   ScanErrorDto,
   ScanResultDto,
@@ -67,6 +68,8 @@ export interface Api {
   similarGroups(): Promise<SimilarReportDto>;
   dismissSimilar(groupId: string): Promise<void>;
   restoreSimilar(groupId: string): Promise<void>;
+  batchFiles(batchId: number): Promise<BatchFileDto[]>;
+  checkRoot(path: string): Promise<void>;
   settings(): Promise<SettingsDto>;
   saveSettings(s: SettingsDto): Promise<SettingsDto>;
   /** Opens Explorer with the file selected (only files known to the app). */
@@ -137,6 +140,8 @@ export async function createTauriApi(): Promise<Api> {
     similarGroups: () => invoke("similar_groups"),
     dismissSimilar: (groupId) => invoke("dismiss_similar", { groupId }),
     restoreSimilar: (groupId) => invoke("restore_similar", { groupId }),
+    batchFiles: (batchId) => invoke("batch_files", { batchId }),
+    checkRoot: (path) => invoke("check_root", { path }),
     settings: () => invoke("get_settings"),
     saveSettings: (settings) => invoke("save_settings", { settings }),
     reveal: (path) => invoke("reveal", { path }),

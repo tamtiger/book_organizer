@@ -327,7 +327,7 @@ export function createMockApi(): Api {
       let seen = 0;
       timer = window.setInterval(() => {
         seen += 250;
-        emit((h) => h.onProgress({ phase: seen < 1000 ? "scanning" : "hashing", filesSeen: seen, filesHashed: Math.max(0, seen - 1000), errors: 0 }));
+        emit((h) => h.onProgress({ phase: seen < 1000 ? "scanning" : "hashing", filesSeen: seen, filesHashed: Math.max(0, seen - 1000), errors: 0, done: Math.min(1500, seen), total: 1500 }));
         if (seen >= 1500) {
           window.clearInterval(timer);
           timer = undefined;
@@ -427,6 +427,10 @@ export function createMockApi(): Api {
       dismissed = [...dismissed, ...similar.filter((g) => g.id === id)];
       similar = similar.filter((g) => g.id !== id);
     },
+    async batchFiles() {
+      return [{ from: "D:\\Sach\\cu.pdf", to: "D:\\Sach\\moi.pdf", state: "done" }];
+    },
+    async checkRoot() {},
     async restoreSimilar(id) {
       similar = [...similar, ...dismissed.filter((g) => g.id === id)];
       dismissed = dismissed.filter((g) => g.id !== id);

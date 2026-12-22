@@ -90,7 +90,7 @@ async function runScan(user: ReturnType<typeof userEvent.setup>, ctl: ReturnType
   await addRoot(user, "D:\\Sach");
   await user.click(screen.getByRole("button", { name: "Bắt đầu quét" }));
   await waitFor(() => expect(ctl.h()).not.toBeNull());
-  act(() => ctl.h().onProgress({ phase: "hashing", filesSeen: 10, filesHashed: 4, errors: result.errors }));
+  act(() => ctl.h().onProgress({ phase: "hashing", filesSeen: 10, filesHashed: 4, errors: result.errors, done: 0, total: 0 }));
   act(() => ctl.h().onFinished(result));
 }
 
@@ -249,6 +249,7 @@ describe("ac-3 focus và vùng status", () => {
     const user = userEvent.setup();
     render(<HistoryScreen api={api} onError={vi.fn()} onUndone={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: /Hoàn tác Lô #4/ }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Hoàn tác" }));
     const note = await screen.findByRole("status");
     expect(note).toHaveTextContent("Đã khôi phục 1");
     await waitFor(() => expect(stateOf()).toBe(note));

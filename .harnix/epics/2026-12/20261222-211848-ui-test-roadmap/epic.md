@@ -10,7 +10,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 ## Next task
 
-- `20261222-211907-history-scan-settings` — Lịch sử, tiến độ quét và Cài đặt dễ hiểu (`planning`)
+- `20261222-211908-core-refactor` — Tách module core và bớt lặp ở lớp lệnh (`planning`)
 
 ## Members (9 tasks)
 
@@ -23,7 +23,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 | 5 | `20261222-211904-ui-foundation` | Nền UI mới và bảng xem trước di chuyển | `full` | `completed` |
 | 6 | `20261222-211905-classify-screen` | Màn Phân loại mới theo hướng A | `full` | `completed` |
 | 7 | `20261222-211906-duplicates-screen` | Gộp màn Trùng lặp và giảm báo sai | `full` | `completed` |
-| 8 | `20261222-211907-history-scan-settings` | Lịch sử, tiến độ quét và Cài đặt dễ hiểu | `full` | `planning` |
+| 8 | `20261222-211907-history-scan-settings` | Lịch sử, tiến độ quét và Cài đặt dễ hiểu | `full` | `completed` |
 | 9 | `20261222-211908-core-refactor` | Tách module core và bớt lặp ở lớp lệnh | `full` | `planning` |
 
 ## Task Overview & Scope
@@ -72,7 +72,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 ### 8. `20261222-211907-history-scan-settings` — Lịch sử, tiến độ quét và Cài đặt dễ hiểu
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Lịch sử ghi đúng loại lô và xem được file; quét có tiến độ và chặn đường dẫn sai; Cài đặt nhập được thư mục ưu tiên (F10, F18, F20).
 - **Tiêu chí nghiệm thu:** 5 tiêu chí
 

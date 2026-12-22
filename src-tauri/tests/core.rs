@@ -882,6 +882,8 @@ fn cancelling_an_undo_midway_leaves_a_partially_undone_batch_and_frees_the_write
 
 fn prog(phase: &str, seen: u64) -> ScanEvent {
     ScanEvent::Progress(ProgressDto {
+        done: 0,
+        total: 0,
         phase: phase.into(),
         files_seen: seen,
         files_hashed: 0,

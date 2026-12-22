@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
@@ -79,6 +79,8 @@ function fakeApi(
     exportCsv: async () => ({ rows: 0 }),
     markNewReviewed: async () => {},
     restoreSimilar: async () => {},
+    batchFiles: async () => [],
+    checkRoot: async () => {},
     pickFolder: async () => "E:\\Kho sach",
     similarGroups: async () => ({ groups: [], dismissed: [], comparisons: 0, skippedBlocks: 0, skippedFiles: 0 }),
     dismissSimilar: async () => {},
@@ -141,7 +143,7 @@ describe("scan screen", () => {
     expect(screen.getByRole("button", { name: "Bắt đầu quét" })).toBeDisabled(); // no root yet
     await startScan(user, api);
     expect(api.calls.scanStart?.[0]?.[0]).toEqual(["D:\\Sach"]);
-    api.handlers!.onProgress({ phase: "hashing", filesSeen: 1234, filesHashed: 56, errors: 2 });
+    api.handlers!.onProgress({ phase: "hashing", filesSeen: 1234, filesHashed: 56, errors: 2, done: 0, total: 0 });
     expect(await screen.findByText("Đang tính hash")).toBeInTheDocument();
     expect(screen.getByText("1.234")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Hủy quét" }));
@@ -508,6 +510,7 @@ describe("history screen", () => {
     render(<App api={api} />);
     await goto(user, "Lịch sử");
     await user.click(await screen.findByRole("button", { name: "Hoàn tác Lô #2" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Hoàn tác" }));
     expect(api.calls.undo?.[0]?.[0]).toBe(2);
     expect(await screen.findByText("Đã khôi phục 3, bỏ qua 0.")).toBeInTheDocument();
   });
@@ -554,7 +557,8 @@ describe("robustness", () => {
     await goto(user, "Lịch sử");
     const btn = await screen.findByRole("button", { name: "Hoàn tác Lô #2" });
     await user.click(btn);
-    await user.click(btn);
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Hoàn tác" }));
+    await user.click(btn); // disabled while the undo runs
     expect(btn).toBeDisabled();
     release();
     await waitFor(() => expect(btn).toBeEnabled());
@@ -587,5 +591,42 @@ describe("Trùng lặp: tên khác số phần", () => {
     expect(await screen.findByText(/tên ghi khác số tập hoặc phần/)).toBeInTheDocument();
     for (const box of screen.getAllByRole("checkbox", { name: /Bỏ bản này/ })) expect(box).not.toBeChecked();
     expect(screen.queryByText("Bạn đã chọn giữ bản này")).not.toBeInTheDocument();
+  });
+});
+
+describe("Lịch sử, tiến độ và thư mục sai", () => {
+  const batch: BatchDto = { id: 4, createdAtSecs: 1, status: "done", kind: "rename", total: 1, counts: { done: 1 } };
+
+  it("shows the files of a batch and asks before undoing it", async () => {
+    const api = fakeApi({ history: [batch] }, { batchFiles: async () => [{ from: "D:\\Sach\\cu.pdf", to: "D:\\Sach\\moi.pdf", state: "done" }] });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await goto(user, "Lịch sử");
+    expect(await screen.findByText("Đổi tên", { selector: ".badge" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Xem file của Lô #4" }));
+    expect(await screen.findByText("D:\\Sach\\cu.pdf")).toBeInTheDocument();
+    expect(screen.getByText("D:\\Sach\\moi.pdf")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hoàn tác Lô #4" }));
+    expect(api.calls.undo).toBeUndefined();
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Hoàn tác" }));
+    expect(api.calls.undo).toEqual([[4]]);
+  });
+
+  it("shows how far the current phase is", async () => {
+    const api = fakeApi();
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await startScan(user, api);
+    act(() => api.handlers!.onProgress({ phase: "reading", filesSeen: 200, filesHashed: 0, errors: 0, done: 50, total: 200 }));
+    expect(screen.getByText("50 / 200 (25%)")).toBeInTheDocument();
+  });
+
+  it("refuses a folder that does not exist as soon as it is added", async () => {
+    const api = fakeApi({}, { checkRoot: async () => Promise.reject({ code: "root_missing", message: "Không tìm thấy thư mục này." }) });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await user.type(screen.getByPlaceholderText(/Dán đường dẫn/), "D:\\Khong co{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy thư mục này.");
+    expect(screen.getByRole("button", { name: "Bắt đầu quét" })).toBeDisabled();
   });
 });

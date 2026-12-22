@@ -118,9 +118,11 @@ fn progress_scan_result_and_history_dtos() {
             phase: "scanning".into(),
             files_seen: 10,
             files_hashed: 4,
-            errors: 1
+            errors: 1,
+            done: 2,
+            total: 8
         }),
-        json!({"phase": "scanning", "filesSeen": 10, "filesHashed": 4, "errors": 1})
+        json!({"phase": "scanning", "filesSeen": 10, "filesHashed": 4, "errors": 1, "done": 2, "total": 8})
     );
     assert_eq!(
         to_value(&ScanResultDto {

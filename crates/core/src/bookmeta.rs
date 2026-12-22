@@ -75,6 +75,11 @@ fn parent_name(path: &str) -> Option<String> {
 }
 
 /// Reads metadata for every file that needs it. Safe to call again; cancellable.
+/// How many files the next [`extract_pending`] will read.
+pub fn pending_count(store: &Store) -> Result<u64> {
+    Ok(pending(store)?.len() as u64)
+}
+
 pub fn extract_pending(
     store: &mut Store,
     ctl: &ScanControl,

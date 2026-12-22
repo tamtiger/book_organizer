@@ -89,7 +89,7 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
     };
   }, [api]);
 
-  const addRoot = (p: string) => {
+  const addRoot = async (p: string) => {
     const path = p.trim();
     if (!path) return;
     if (!ABSOLUTE.test(path)) return setRootWarn(S.scan.rootRelative(path)); // the draft stays so it can be fixed
@@ -97,7 +97,14 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
       setRootWarn(S.scan.rootExists(path));
       return setDraft("");
     }
-    setRoots([...roots, path]);
+    try {
+      await api.checkRoot(path);
+    } catch (e) {
+      // the draft stays so it can be fixed
+      if (isErrorDto(e)) return setRootWarn(e.message);
+      return onError(e);
+    }
+    setRoots((cur) => (cur.some((r) => sameRoot(r, path)) ? cur : [...cur, path]));
     setRootWarn(null);
     setDraft("");
   };
@@ -125,7 +132,7 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
   const pick = async () => {
     try {
       const p = await api.pickFolder();
-      if (p) addRoot(p);
+      if (p) await addRoot(p);
     } catch (e) {
       onError(e);
     }
@@ -146,9 +153,9 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
               setDraft(e.target.value);
               setRootWarn(null);
             }}
-            onKeyDown={(e) => e.key === "Enter" && addRoot(draft)}
+            onKeyDown={(e) => e.key === "Enter" && void addRoot(draft)}
           />
-          <button disabled={running || !draft.trim()} onClick={() => addRoot(draft)}>
+          <button disabled={running || !draft.trim()} onClick={() => void addRoot(draft)}>
             {S.scan.add}
           </button>
           <button disabled={running} onClick={pick}>
@@ -196,7 +203,14 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
             <dd>{progress.filesHashed.toLocaleString("vi-VN")}</dd>
             <dt>{S.scan.errors}</dt>
             <dd>{progress.errors.toLocaleString("vi-VN")}</dd>
+            {progress.total > 0 && !result && (
+              <>
+                <dt>{S.scan.doneLabel}</dt>
+                <dd>{S.scan.done(progress.done, progress.total)}</dd>
+              </>
+            )}
           </dl>
+          {progress.total > 0 && !result && <progress aria-label={S.scan.doneLabel} max={progress.total} value={progress.done} />}
         </div>
       )}
       {result && !running && <ScanSummary api={api} result={result} onError={onError} onViewGroups={onViewGroups} />}

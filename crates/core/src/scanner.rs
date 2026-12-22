@@ -138,6 +138,11 @@ pub struct Progress {
     pub files_seen: u64,
     pub files_hashed: u64,
     pub errors: u64,
+    /// Files handled and to handle in the current hashing stage; 0 while the total is unknown.
+    pub done: u64,
+    pub total: u64,
+    /// The full-content comparison of files whose head and tail matched.
+    pub comparing: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

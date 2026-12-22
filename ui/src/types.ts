@@ -13,6 +13,9 @@ export interface ProgressDto {
   filesSeen: number;
   filesHashed: number;
   errors: number;
+  /** Progress of the current phase; `total` is 0 when unknown. */
+  done: number;
+  total: number;
 }
 
 export interface ScanResultDto {
@@ -37,6 +40,13 @@ export interface ScanResultDto {
 export interface LastScanDto {
   roots: string[];
   excludes: string[];
+}
+
+export interface BatchFileDto {
+  from: string;
+  /** Null for a file sent to the Recycle Bin. */
+  to: string | null;
+  state: string;
 }
 
 export interface RootDto {
@@ -125,7 +135,7 @@ export interface BatchDto {
   /** `done`, `done_with_issues` (some ops done, some failed/skipped/blocked; undoable), `nothing_done` (no op done; not undoable), `applying`, `interrupted` (left by a crash), `cancelled` (stopped by the user, undoable), `undone`, `partially_undone`. */
   status: string;
   /** `delete` or `move`. */
-  kind: "delete" | "move";
+  kind: "delete" | "move" | "rename";
   total: number;
   counts: Record<string, number>;
 }

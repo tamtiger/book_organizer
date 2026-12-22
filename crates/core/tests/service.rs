@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use bo_core::control::ScanControl;
 use bo_core::executor::{BinEntry, Recycler, RestoreError};
 use bo_core::service::{SelectionDto, Service};
+use bo_core::store::Store;
 
 /// Moves files into a private folder instead of the real Recycle Bin.
 #[derive(Default)]
@@ -440,4 +441,82 @@ fn scan_reads_metadata_after_hashing_and_reports_counts() {
     );
     // a second scan changes nothing, so nothing is read again
     assert_eq!(scan(&e).metadata_read, 0);
+}
+
+#[test]
+fn history_tells_renames_from_moves_and_lists_the_files_of_a_batch() {
+    let e = env();
+    scan(&e);
+    let root = e.root.to_string_lossy().into_owned();
+    let store = Store::open(&e._tmp.path().join("bo.db")).unwrap();
+    let c = store.conn();
+    // batches as older versions wrote them: a rename is a 'move' inside one folder
+    c.execute_batch("INSERT INTO batches (id, created_at, status) VALUES (1, 1, 'done'), (2, 2, 'done')")
+        .unwrap();
+    let add = |batch: i64, seq: i64, from: &str, to: &str| {
+        c.execute(
+            "INSERT INTO ops (batch_id, seq, kind, path, dest, pre_size, pre_mtime, state) VALUES (?1, ?2, 'move', ?3, ?4, 1, 1, 'done')",
+            rusqlite::params![batch, seq, format!("{root}\\{from}"), format!("{root}\\{to}")],
+        )
+        .unwrap();
+    };
+    add(1, 0, "a.bin", "a.bo-swap-1");
+    add(1, 1, "d.bin", "a.bin");
+    add(1, 2, "a.bo-swap-1", "d.bin");
+    add(2, 0, "e.bin", "sub\\e.bin");
+
+    let h = e.svc.history().unwrap().batches;
+    assert_eq!(
+        h.iter().map(|b| (b.id, b.kind.as_str())).collect::<Vec<_>>(),
+        [(2, "move"), (1, "rename")]
+    );
+
+    let files = e.svc.batch_files(1).unwrap();
+    let names: Vec<(String, String)> = files
+        .iter()
+        .map(|f| {
+            let short = |p: &str| p.rsplit('\\').next().unwrap().to_string();
+            (short(&f.from), short(f.to.as_deref().unwrap()))
+        })
+        .collect();
+    // the temporary name used to swap two files is not shown
+    assert_eq!(
+        names,
+        [("d.bin".into(), "a.bin".into()), ("a.bin".into(), "d.bin".into())]
+    );
+    assert!(files.iter().all(|f| f.state == "done"));
+}
+
+#[test]
+fn scan_progress_counts_each_phase_against_its_total() {
+    let e = env();
+    let mut seen: Vec<(String, u64, u64)> = Vec::new();
+    e.svc
+        .scan(std::slice::from_ref(&e.root), &[], &ScanControl::new(), &mut |p| {
+            seen.push((p.phase.clone(), p.done, p.total))
+        })
+        .unwrap();
+    for phase in ["hashing", "comparing", "reading"] {
+        let of_phase: Vec<_> = seen.iter().filter(|s| s.0 == phase && s.2 > 0).collect();
+        let last = of_phase.last().unwrap_or_else(|| panic!("no {phase} totals: {seen:?}"));
+        assert_eq!(last.1, last.2, "{phase} ends at its total: {seen:?}");
+        assert!(of_phase.iter().all(|s| s.1 <= s.2));
+    }
+}
+
+#[test]
+fn a_root_that_is_missing_or_a_file_is_refused_when_it_is_added() {
+    let e = env();
+    let svc = &e.svc;
+    svc.check_root(&e.root.to_string_lossy()).unwrap();
+    assert_eq!(
+        svc.check_root(&e.root.join("nope").to_string_lossy()).unwrap_err().code,
+        "root_missing"
+    );
+    assert_eq!(
+        svc.check_root(&e.root.join("a.bin").to_string_lossy())
+            .unwrap_err()
+            .code,
+        "root_is_file"
+    );
 }

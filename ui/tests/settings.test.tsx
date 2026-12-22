@@ -100,3 +100,18 @@ describe("Cài đặt", () => {
     expect(screen.queryByText("Đã lưu")).not.toBeInTheDocument();
   });
 });
+
+describe("Cài đặt: thư mục ưu tiên gõ tay", () => {
+  it("adds a typed folder name or path to the list", async () => {
+    const saveSettings = vi.fn(async (s) => s);
+    const user = userEvent.setup();
+    render(<App api={makeApi({ saveSettings })} />);
+    await user.click(screen.getByRole("button", { name: "Cài đặt" }));
+    const box = await screen.findByLabelText("Tên thư mục hoặc đường dẫn");
+    await user.type(box, "  Selfhelp {Enter}");
+    await user.type(box, "D:\\Sach\\Chinh");
+    await user.click(screen.getByRole("button", { name: "Thêm vào danh sách" }));
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ preferredRoots: ["Selfhelp", "D:\\Sach\\Chinh"] }));
+  });
+});

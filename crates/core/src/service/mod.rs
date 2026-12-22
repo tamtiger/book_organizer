@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::bookmeta::extract_pending;
+use crate::bookmeta::{extract_pending, pending_count};
 use crate::control::ScanControl;
 use crate::dedupe::{Group, exact_groups_with};
 use crate::executor::{self, ApplySummary, Recycler};
@@ -45,6 +45,25 @@ pub(crate) use map::*;
 
 fn root_missing_err() -> ErrorDto {
     ErrorDto::new("root_not_found", "Thư mục cần quét không hợp lệ.")
+}
+
+/// `delete`, `move` or `rename`. A rename is stored as a move that stays in its folder, which also
+/// identifies the batches of older versions.
+fn batch_kind(conn: &rusqlite::Connection, id: i64) -> rusqlite::Result<String> {
+    let mut st = conn.prepare("SELECT kind, path, dest FROM ops WHERE batch_id = ?1")?;
+    let ops: Vec<(String, String, Option<String>)> = st
+        .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let folder = |p: &str| p.rsplit_once(['\\', '/']).map(|(f, _)| f.to_lowercase());
+    let renamed = !ops.is_empty()
+        && ops
+            .iter()
+            .all(|(k, from, to)| k == "move" && to.as_deref().is_some_and(|t| folder(t) == folder(from)));
+    Ok(match ops.first() {
+        _ if renamed => "rename".into(),
+        Some((kind, ..)) => kind.clone(),
+        None => "delete".into(),
+    })
 }
 
 /// Files of a folder that was unreachable at the last scan are not touched: their copies may
@@ -156,6 +175,8 @@ impl Service {
                 files_seen: p.files_seen,
                 files_hashed: 0,
                 errors: p.errors,
+                done: 0,
+                total: 0,
             });
         })
         .map_err(scan_err)?;
@@ -181,6 +202,8 @@ impl Service {
                 files_seen: last.files_seen,
                 files_hashed: 0,
                 errors: last.errors,
+                done: 0,
+                total: 0,
             });
             return Ok(res);
         }
@@ -189,13 +212,17 @@ impl Service {
             files_seen: s.files_seen,
             files_hashed: 0,
             errors: s.errors,
+            done: 0,
+            total: 0,
         });
         let h = hash_pending(&mut store, ctl, &mut |p| {
             progress(&ProgressDto {
-                phase: "hashing".into(),
+                phase: if p.comparing { "comparing" } else { "hashing" }.into(),
                 files_seen: s.files_seen,
                 files_hashed: p.files_hashed,
                 errors: s.errors + p.errors,
+                done: p.done,
+                total: p.total,
             });
         })
         .map_err(scan_err)?;
@@ -204,12 +231,15 @@ impl Service {
         res.errors += h.errors;
         if !ctl.is_cancelled() {
             let hashed = h.head_tail_hashed + h.full_hashed;
+            let total = pending_count(&store).map_err(scan_err)?;
             let m = extract_pending(&mut store, ctl, NameOrder::default(), &mut |n| {
                 progress(&ProgressDto {
                     phase: "reading".into(),
                     files_seen: s.files_seen,
                     files_hashed: hashed.max(n),
                     errors: res.errors,
+                    done: n,
+                    total,
                 });
             })
             .map_err(scan_err)?;
@@ -225,6 +255,8 @@ impl Service {
             files_seen: s.files_seen,
             files_hashed: h.head_tail_hashed + h.full_hashed,
             errors: res.errors,
+            done: 0,
+            total: 0,
         });
         Ok(res)
     }
@@ -290,6 +322,56 @@ impl Service {
             skipped_blocks: r.stats.skipped_blocks,
             skipped_files: r.stats.skipped_files,
         })
+    }
+
+    /// The files of one batch in the order they were run. The temporary name used to swap two
+    /// files is folded away: the file shows its original name.
+    pub fn batch_files(&self, batch_id: i64) -> Result<Vec<BatchFileDto>, ErrorDto> {
+        let store = self.store()?;
+        let mut st = store
+            .conn()
+            .prepare("SELECT path, dest, state FROM ops WHERE batch_id = ?1 ORDER BY seq")
+            .map_err(sqlite_err)?;
+        let rows: Vec<BatchFileDto> = st
+            .query_map([batch_id], |r| {
+                Ok(BatchFileDto {
+                    from: r.get(0)?,
+                    to: r.get(1)?,
+                    state: r.get(2)?,
+                })
+            })
+            .map_err(sqlite_err)?
+            .collect::<Result<_, _>>()
+            .map_err(sqlite_err)?;
+        let parked: std::collections::HashMap<String, String> = rows
+            .iter()
+            .filter_map(|f| {
+                let to = f.to.as_deref()?;
+                to.contains(".bo-swap-").then(|| (to.to_string(), f.from.clone()))
+            })
+            .collect();
+        Ok(rows
+            .into_iter()
+            .filter(|f| !f.to.as_deref().is_some_and(|t| t.contains(".bo-swap-")))
+            .map(|mut f| {
+                if let Some(original) = parked.get(&f.from) {
+                    f.from = original.clone();
+                }
+                f
+            })
+            .collect())
+    }
+
+    /// Why a folder cannot be added to the scan list, if it cannot.
+    pub fn check_root(&self, path: &str) -> Result<(), ErrorDto> {
+        match std::fs::metadata(crate::scanner::long_path(std::path::Path::new(path))) {
+            Ok(m) if m.is_dir() => Ok(()),
+            Ok(_) => Err(ErrorDto::new("root_is_file", "Đây là một file, không phải thư mục.")),
+            Err(_) => Err(ErrorDto::new(
+                "root_missing",
+                "Không tìm thấy thư mục này, hoặc không truy cập được.",
+            )),
+        }
     }
 
     fn dismissed(&self, store: &Store) -> Result<std::collections::HashSet<String>, ErrorDto> {
@@ -420,13 +502,7 @@ impl Service {
                 .map_err(sqlite_err)?
                 .collect::<Result<_, _>>()
                 .map_err(sqlite_err)?;
-            let kind: String = conn
-                .query_row(
-                    "SELECT COALESCE(MIN(kind), 'delete') FROM ops WHERE batch_id = ?1",
-                    [id],
-                    |r| r.get(0),
-                )
-                .map_err(sqlite_err)?;
+            let kind = batch_kind(conn, id).map_err(sqlite_err)?;
             batches.push(BatchDto {
                 id,
                 created_at_secs,

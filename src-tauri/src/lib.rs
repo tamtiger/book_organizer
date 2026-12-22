@@ -7,10 +7,10 @@ use std::sync::Arc;
 
 use bo_core::recycle::WinRecycler;
 use bo_core::service::{
-    ApplyResultDto, AssignDto, AssignResultDto, ClassificationExclusionDto, ClassificationReportDto, ClustersDto,
-    ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, LastScanDto, MoveItemDto, MovePlanDto,
-    PlanDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto, ScanErrorDto, SelectionDto, Service, SettingsDto,
-    SimilarReportDto, SuggestionApplyDto, SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto,
+    ApplyResultDto, AssignDto, AssignResultDto, BatchFileDto, ClassificationExclusionDto, ClassificationReportDto,
+    ClustersDto, ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, LastScanDto, MoveItemDto,
+    MovePlanDto, PlanDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto, ScanErrorDto, SelectionDto, Service,
+    SettingsDto, SimilarReportDto, SuggestionApplyDto, SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto,
     TemplateApplyDto, TopicDto, UndoResultDto,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -118,6 +118,16 @@ async fn undo(core: Shared<'_>, batch_id: i64) -> Result<UndoResultDto, ErrorDto
 #[tauri::command]
 async fn similar_groups(core: Shared<'_>) -> Result<SimilarReportDto, ErrorDto> {
     blocking(&core, |c| c.similar_groups()).await
+}
+
+#[tauri::command]
+async fn batch_files(core: Shared<'_>, batch_id: i64) -> Result<Vec<BatchFileDto>, ErrorDto> {
+    blocking(&core, move |c| c.batch_files(batch_id)).await
+}
+
+#[tauri::command]
+async fn check_root(core: Shared<'_>, path: String) -> Result<(), ErrorDto> {
+    blocking(&core, move |c| c.check_root(&path)).await
 }
 
 #[tauri::command]
@@ -350,6 +360,8 @@ pub fn run() {
             similar_groups,
             dismiss_similar,
             restore_similar,
+            batch_files,
+            check_root,
             get_settings,
             save_settings,
             reveal,
