@@ -171,6 +171,7 @@ export function createMockApi(): Api {
     const text = (f.title ?? baseOf(f.path)).toLowerCase();
     return templateDefs.filter((d) => d.keywords.some((k) => text.includes(k.toLowerCase())));
   };
+  let scanned: { roots: string[]; excludes: string[] } = { roots: [], excludes: [] };
   const handlers = new Set<ScanHandlers>();
   let timer: number | undefined;
   let batchRunning = false;
@@ -319,8 +320,9 @@ export function createMockApi(): Api {
   };
 
   return {
-    async scanStart() {
+    async scanStart(roots, excludes) {
       if (timer !== undefined) return fail("scan_running", "Đang quét: hãy đợi quét xong hoặc hủy.");
+      scanned = { roots, excludes };
       let seen = 0;
       timer = window.setInterval(() => {
         seen += 250;
@@ -375,6 +377,9 @@ export function createMockApi(): Api {
         { path: "D:\\Sach\\Rieng tu.epub", reason: "access_denied" },
       ];
       return all.slice(0, Math.max(0, limit));
+    },
+    async lastScan() {
+      return { roots: [...scanned.roots], excludes: [...scanned.excludes] };
     },
     async listRoots() {
       return [...ghostRoots];

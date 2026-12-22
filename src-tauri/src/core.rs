@@ -11,10 +11,10 @@ use std::time::{Duration, Instant};
 use bo_core::control::ScanControl;
 use bo_core::service::{
     ApplyResultDto, AssignDto, AssignResultDto, ClassificationExclusionDto, ClassificationReportDto, ClustersDto,
-    ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto,
-    ProgressDto, RecoverResultDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto, ScanErrorDto, ScanResultDto,
-    SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionApplyDto, SuggestionFilterDto, SuggestionPageDto,
-    TagDto, TagResultDto, TemplateApplyDto, TopicDto, UndoResultDto,
+    ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, LastScanDto, MoveItemDto, MovePlanDto,
+    PlanDto, ProgressDto, RecoverResultDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto, ScanErrorDto,
+    ScanResultDto, SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionApplyDto, SuggestionFilterDto,
+    SuggestionPageDto, TagDto, TagResultDto, TemplateApplyDto, TopicDto, UndoResultDto,
 };
 
 #[derive(Debug, Clone)]
@@ -393,6 +393,13 @@ impl Core {
 
     pub fn last_scan_roots(&self) -> Result<Vec<String>, ErrorDto> {
         self.service.last_scan_roots()
+    }
+
+    pub fn last_scan(&self) -> Result<LastScanDto, ErrorDto> {
+        Ok(LastScanDto {
+            roots: self.service.last_scan_roots()?,
+            excludes: self.service.last_scan_excludes()?,
+        })
     }
 
     pub fn mark_new_reviewed(&self) -> Result<(), ErrorDto> {

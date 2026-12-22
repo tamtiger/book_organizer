@@ -315,6 +315,7 @@ export const S = {
   scan: {
     title: "Chọn thư mục để quét",
     rootPlaceholder: "Dán đường dẫn thư mục, ví dụ D:\\Sach",
+    offlineBadge: "Không truy cập được",
     add: "Thêm",
     pick: "Chọn thư mục…",
     remove: "Bỏ",

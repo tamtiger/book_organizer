@@ -4,6 +4,9 @@
 
 ## [Chưa phát hành]
 
+### Sửa (1.1.0-dev.4)
+- Mở lại ứng dụng, màn Quét vẫn liệt kê thư mục và mục loại trừ của lần quét gần nhất (có nhãn khi không truy cập được), màn Nhóm trùng hiện lại các nhóm.
+
 ### Sửa (1.1.0-dev.3)
 - Đổi tên: dòng lấy tên từ tiêu đề rác ("New Microsoft Excel Worksheet", "Microsoft Word - x.doc") hoặc khác xa tên đang có **không còn được chọn sẵn**, có ghi lý do, đếm riêng và lọc được.
 - Hoàn tác một lô hoán đổi tên báo đúng số file; "Gỡ gán" báo "Đã gỡ gán", không còn báo "Đã gán".

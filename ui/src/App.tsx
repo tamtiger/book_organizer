@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Api } from "./api";
 import { isErrorDto } from "./api";
 import { GroupsScreen } from "./screens/GroupsScreen";
@@ -60,6 +60,14 @@ export function App({ api }: { api: Api }) {
       fail(e);
     }
   }, [api, fail]);
+
+  // the database keeps the last scan across restarts: show its duplicate groups again
+  useEffect(() => {
+    void api
+      .lastScan()
+      .then((last) => (last.roots.length > 0 ? loadGroups(false, false) : undefined))
+      .catch(fail);
+  }, [api, loadGroups, fail]);
 
   const nav: [Screen, string][] = [
     ["scan", S.nav.scan],

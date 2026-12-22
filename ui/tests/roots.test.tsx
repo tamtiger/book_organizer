@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import type { Api } from "../src/api";
-import type { RootDto } from "../src/types";
+import type { GroupDto, RootDto } from "../src/types";
 import { makeApi, SIMILAR } from "./fakes";
 
 const ROOTS: RootDto[] = [
@@ -59,7 +59,7 @@ describe("Thư mục đã quét trong Cài đặt", () => {
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Quên thư mục" }));
     expect(forgetRoot).toHaveBeenCalledWith(2);
     await waitFor(() => expect(screen.queryByText("F:\\Ngoai")).not.toBeInTheDocument());
-    expect(listRoots).toHaveBeenCalledTimes(3); // open, reopen, after forget
+    expect(listRoots).toHaveBeenCalledTimes(4); // start-up, open, reopen, after forget
     expect(similarGroups).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole("button", { name: "Nghi trùng" }));
     await waitFor(() => expect(similarGroups).toHaveBeenCalledTimes(2));
@@ -85,5 +85,50 @@ describe("Thư mục đã quét trong Cài đặt", () => {
     await user.click(screen.getByRole("button", { name: /Quên thư mục này/ }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Quên thư mục" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("lỗi đĩa");
+  });
+});
+
+describe("Khởi động lại ứng dụng", () => {
+  const scanned = { roots: ["D:\\Sach", "F:\\Ngoai"], excludes: ["*.tmp"] };
+  const member = (id: number, path: string) => ({ id, path, size: 10, mtimeSecs: 0, volumeId: null, ext: "pdf" });
+  const group: GroupDto = {
+    id: "g1",
+    size: 10,
+    members: [member(11, "D:\\Sach\\a.pdf"), member(12, "D:\\Sach\\b.pdf")],
+    keepIndex: 0,
+    keepReason: "",
+    keepDetails: [],
+    reclaimableByVolume: {},
+    reclaimableBytes: 10,
+  };
+
+  it("lists the folders of the last scan, marks the unreachable one, and can scan at once", async () => {
+    const scanStart = vi.fn(async () => {});
+    const api = makeApi({ lastScan: async () => scanned, listRoots: async () => ROOTS, scanStart });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    const list = (await screen.findByText("D:\\Sach")).closest("ul") as HTMLElement;
+    const offline = within(list).getByText("F:\\Ngoai").closest("li") as HTMLElement;
+    await waitFor(() => expect(within(offline).getByText("Không truy cập được")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Bắt đầu quét" }));
+    expect(scanStart).toHaveBeenCalledWith(scanned.roots, scanned.excludes);
+  });
+
+  it("loads the duplicate groups with the default marks", async () => {
+    const groups = vi.fn(async () => [group]);
+    const api = makeApi({ lastScan: async () => scanned, groups });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    await waitFor(() => expect(groups).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    expect(await screen.findByText("D:\\Sach\\b.pdf")).toBeInTheDocument();
+  });
+
+  it("asks for no groups before anything was ever scanned", async () => {
+    const groups = vi.fn(async () => []);
+    const lastScan = vi.fn(async () => ({ roots: [], excludes: [] }));
+    render(<App api={makeApi({ lastScan, groups })} />);
+    await waitFor(() => expect(lastScan).toHaveBeenCalled());
+    expect(groups).not.toHaveBeenCalled();
   });
 });

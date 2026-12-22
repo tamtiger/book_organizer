@@ -1,0 +1,246 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261222-211903-restore-session",
+  "epicId": "20261222-211848-ui-test-roadmap",
+  "title": "Mở lại app vẫn còn thư mục và nhóm trùng",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Danh sách thư mục đã quét và nhóm trùng được nạp lại từ cơ sở dữ liệu khi mở app (F12).",
+  "nonGoals": [
+    "Không tự quét lại khi mở app."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Sau khi quét, đóng rồi mở lại app: màn Quét liệt kê đúng các thư mục của lần quét gần nhất và bấm \"Bắt đầu quét\" được ngay.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-2-1",
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Mở lại app: màn Nhóm trùng hiện đúng số nhóm như trước khi đóng, lựa chọn mặc định theo quy tắc giữ.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Thư mục đang không truy cập được vẫn hiện trong danh sách kèm nhãn và không làm lỗi việc nạp.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/service_roots.rs",
+    "ui/src/App.tsx",
+    "ui/src/screens/ScanScreen.tsx"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "chk-1",
+      "description": "Test UI: nạp thư mục và nhóm khi khởi động",
+      "command": "npm --prefix ui run test -- tests/roots.test.tsx tests/screens.test.tsx tests/flow.test.tsx",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-2",
+      "description": "Test core: thư mục của lần quét gần nhất",
+      "command": "cargo test -p bo_core --test new_books --test service",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-3",
+      "description": "Chạy app thật: quét, đóng, mở lại",
+      "command": "node tools/e2e/ui_restore.mjs",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-suite",
+      "description": "Toàn bộ test Rust",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Toàn bộ test UI và kiểm tra kiểu",
+      "command": "bash -c \"npm --prefix ui run test && npm --prefix ui run build\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy và định dạng",
+      "command": "bash -c \"cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-chk-1-1",
+      "checkId": "chk-1",
+      "recordedAt": "2026-12-22T22:03:00.575+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm --prefix ui run test -- tests/roots.test.tsx tests/screens.test.tsx tests/flow.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d53c99d9893ab394fa38dc009907de3352d61474631435be98b4fbbf936c0ff8",
+      "durationMs": 12611
+    },
+    {
+      "id": "ev-chk-2-1",
+      "checkId": "chk-2",
+      "recordedAt": "2026-12-22T22:03:13.379+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test new_books --test service — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "6ae6609751c94778ae4c6dd493677dea46cd904665adac686be8e0011e177120",
+      "durationMs": 10193
+    },
+    {
+      "id": "ev-chk-3-1",
+      "checkId": "chk-3",
+      "recordedAt": "2026-12-22T22:03:35.969+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node tools/e2e/ui_restore.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "34da057e58e07de4f774facf672c01c13b640ce39617d4d0d67632b1b48dc993",
+      "durationMs": 19931
+    },
+    {
+      "id": "ev-chk-suite-1",
+      "checkId": "chk-suite",
+      "recordedAt": "2026-12-22T22:04:41.045+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "1453cdd17f95117718b43ef455290b78827534cacf59c87c22fb50affd41caac",
+      "durationMs": 62352
+    },
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-22T22:05:01.277+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c npm --prefix ui run test && npm --prefix ui run build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "290f363b1f3608f3f5845741e855fb18171351b7c9936aa8b31cfa8882b507c7",
+      "durationMs": 17221
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-22T22:05:12.645+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "f0bc248532144a947a925f95f2fee965a2c900b2c393f480b6c5fccc1e2583a3",
+      "durationMs": 8511
+    }
+  ],
+  "createdAt": "2026-12-22T21:18:48.936+07:00",
+  "updatedAt": "2026-12-22T22:05:36.040+07:00",
+  "completedAt": "2026-12-22T22:05:36.040+07:00"
+}

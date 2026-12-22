@@ -34,6 +34,27 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
   // synchronous guard: two clicks before React re-renders must start only one scan
   const starting = useRef(false);
 
+  // Folders unreachable at the last check, by normalised path.
+  const [offline, setOffline] = useState<Set<string>>(new Set());
+
+  // After a restart the last scan's folders are listed again; anything typed meanwhile wins.
+  useEffect(() => {
+    let disposed = false;
+    void Promise.all([api.lastScan(), api.listRoots()])
+      .then(([last, known]) => {
+        if (disposed) return;
+        setRoots((cur) => (cur.length > 0 ? cur : last.roots));
+        setExcludes((cur) => (cur ? cur : last.excludes.join("\n")));
+        setOffline(new Set(known.filter((r) => !r.online).map((r) => norm(r.path))));
+      })
+      .catch((e: unknown) => {
+        if (!disposed) cb.current.onError(e);
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [api]);
+
   useEffect(() => {
     let off: (() => void) | undefined;
     let disposed = false;
@@ -146,6 +167,7 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
             {roots.map((r) => (
               <li key={r}>
                 <code>{r}</code>
+                {offline.has(norm(r)) && <span className="badge ext">{S.scan.offlineBadge}</span>}
                 <button disabled={running} aria-label={`${S.scan.remove} ${r}`} onClick={() => setRoots(roots.filter((x) => x !== r))}>
                   {S.scan.remove}
                 </button>

@@ -64,6 +64,7 @@ function fakeApi(
     batchCancel: async () => (rec("batchCancel"), true),
     scanErrors: async () => [],
     listRoots: async () => [],
+    lastScan: async () => ({ roots: [], excludes: [] }),
     forgetRoot: async () => {},
     onScan: async (h) => {
       api.handlers = h;

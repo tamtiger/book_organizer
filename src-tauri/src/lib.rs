@@ -8,8 +8,8 @@ use std::sync::Arc;
 use bo_core::recycle::WinRecycler;
 use bo_core::service::{
     ApplyResultDto, AssignDto, AssignResultDto, ClassificationExclusionDto, ClassificationReportDto, ClustersDto,
-    ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto,
-    RenamePlanDto, RenameRequestDto, RootDto, RulesetDto, ScanErrorDto, SelectionDto, Service, SettingsDto,
+    ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, LastScanDto, MoveItemDto, MovePlanDto,
+    PlanDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto, ScanErrorDto, SelectionDto, Service, SettingsDto,
     SimilarReportDto, SuggestionApplyDto, SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto,
     TemplateApplyDto, TopicDto, UndoResultDto,
 };
@@ -153,6 +153,11 @@ async fn get_topics(core: Shared<'_>) -> Result<Vec<TopicDto>, ErrorDto> {
 #[tauri::command]
 async fn apply_template(core: Shared<'_>) -> Result<TemplateApplyDto, ErrorDto> {
     blocking(&core, |c| c.apply_template()).await
+}
+
+#[tauri::command]
+async fn last_scan(core: Shared<'_>) -> Result<LastScanDto, ErrorDto> {
+    blocking(&core, |c| c.last_scan()).await
 }
 
 #[tauri::command]
@@ -346,6 +351,7 @@ pub fn run() {
             get_topics,
             apply_template,
             apply_suggestions,
+            last_scan,
             undo_suggestions,
             tag_files,
             classification_exclusions,

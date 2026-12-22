@@ -32,6 +32,7 @@ pub use crate::service_classify::{
 };
 pub use crate::service_export::ExportResultDto;
 pub use crate::service_move::{MoveItemDto, MoveOpDto, MovePlanDto, MoveToDto};
+pub use crate::service_new::LastScanDto;
 pub use crate::service_rename::{RenamePlanDto, RenameRequestDto, RenameRowDto, RulesetDto};
 pub use crate::service_roots::RootDto;
 pub use crate::service_semantic::{ClassificationReportDto, ClusterDto, ClustersDto, LevelAccuracyDto};

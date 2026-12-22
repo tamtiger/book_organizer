@@ -75,24 +75,37 @@ export async function withApp(name, run) {
     vite = spawn(process.execPath, [join(UI, "node_modules", "vite", "bin", "vite.js"), "--port", "1420", "--strictPort"], { cwd: UI, env, stdio: "ignore" });
     await until("Vite", async () => (await fetch("http://localhost:1420")).ok);
     const port = await freePort();
-    app = spawn(join(ROOT, "target", "debug", "bo_app.exe"), [], {
-      cwd: tmp,
-      stdio: "ignore",
-      env: {
-        ...env,
-        BO_DATA_DIR: data,
-        WEBVIEW2_USER_DATA_FOLDER: profile,
-        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
-      },
-    });
     const { chromium } = playwright();
-    browser = await until("cổng CDP", () => chromium.connectOverCDP(`http://127.0.0.1:${port}`));
-    const page = await until("trang app", () => browser.contexts()[0]?.pages()[0]);
-    page.setDefaultTimeout(10_000);
-    page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
-    page.on("pageerror", (e) => consoleErrors.push(String(e)));
+    let page;
+    /** Starts the app (again) on the same data and returns its page. */
+    const launch = async () => {
+      app = spawn(join(ROOT, "target", "debug", "bo_app.exe"), [], {
+        cwd: tmp,
+        stdio: "ignore",
+        env: {
+          ...env,
+          BO_DATA_DIR: data,
+          WEBVIEW2_USER_DATA_FOLDER: profile,
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+        },
+      });
+      browser = await until("cổng CDP", () => chromium.connectOverCDP(`http://127.0.0.1:${port}`));
+      page = await until("trang app", () => browser.contexts()[0]?.pages()[0]);
+      page.setDefaultTimeout(10_000);
+      page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+      page.on("pageerror", (e) => consoleErrors.push(String(e)));
+      await until("màn hình đầu", () => page.getByRole("navigation").isVisible());
+      return page;
+    };
+    await launch();
+    const restart = async () => {
+      await browser.close();
+      const gone = new Promise((done) => app.once("exit", done));
+      killTree(app);
+      await gone;
+      return launch();
+    };
     const nav = (label) => page.getByRole("navigation").getByRole("button", { name: label, exact: true }).click();
-    await until("màn hình đầu", () => page.getByRole("navigation").isVisible());
 
     const invoke = (cmd, args = {}) => page.evaluate(([c, a]) => window.__TAURI_INTERNALS__.invoke(c, a), [cmd, args]);
     const check = (ok, what) => {
@@ -108,7 +121,7 @@ export async function withApp(name, run) {
       await page.reload();
       await until("màn hình đầu", () => page.getByRole("navigation").isVisible());
     };
-    await run({ page, nav, invoke, check, scan, reload, until, books, consoleErrors });
+    await run({ page, nav, invoke, check, scan, reload, restart, until, books, consoleErrors });
   } catch (e) {
     failures.push(e.message);
     console.log(`ERROR ${e.message.slice(0, 2000)}`);

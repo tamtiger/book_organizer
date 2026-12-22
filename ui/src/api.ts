@@ -18,6 +18,7 @@ import type {
   RulesetDto,
   ProgressDto,
   RootDto,
+  LastScanDto,
   ScanErrorDto,
   ScanResultDto,
   SelectionDto,
@@ -54,6 +55,7 @@ export interface Api {
   scanErrors(limit: number): Promise<ScanErrorDto[]>;
   /** Every scan folder the index knows, with its online flag. */
   listRoots(): Promise<RootDto[]>;
+  lastScan(): Promise<LastScanDto>;
   /** Forgets an offline folder (index rows only, never files on disk); fails with `root_online` otherwise. */
   forgetRoot(rootId: number): Promise<void>;
   undo(batchId: number): Promise<UndoResultDto>;
@@ -128,6 +130,7 @@ export async function createTauriApi(): Promise<Api> {
     history: () => invoke("history"),
     scanErrors: (limit) => invoke("scan_errors", { limit }),
     listRoots: () => invoke("list_roots"),
+    lastScan: () => invoke("last_scan"),
     forgetRoot: (rootId) => invoke("forget_root", { rootId }),
     undo: (batchId) => invoke("undo", { batchId }),
     similarGroups: () => invoke("similar_groups"),

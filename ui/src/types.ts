@@ -33,6 +33,12 @@ export interface ScanResultDto {
 
 /** A file the scan could not open. */
 /** A scan folder known to the index. */
+/** What the last completed scan covered; empty before the first one. */
+export interface LastScanDto {
+  roots: string[];
+  excludes: string[];
+}
+
 export interface RootDto {
   id: number;
   path: string;

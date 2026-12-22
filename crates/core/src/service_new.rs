@@ -43,6 +43,14 @@ pub(crate) fn after_scan(store: &Store, remember: Option<(&[PathBuf], &[String])
     Ok(())
 }
 
+/// What the last completed scan covered; both empty before the first one.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LastScanDto {
+    pub roots: Vec<String>,
+    pub excludes: Vec<String>,
+}
+
 impl Service {
     /// The folders of the last completed scan (empty before the first).
     pub fn last_scan_roots(&self) -> std::result::Result<Vec<String>, ErrorDto> {
