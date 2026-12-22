@@ -121,6 +121,11 @@ async fn similar_groups(core: Shared<'_>) -> Result<SimilarReportDto, ErrorDto> 
 }
 
 #[tauri::command]
+async fn restore_similar(core: Shared<'_>, group_id: String) -> Result<(), ErrorDto> {
+    blocking(&core, move |c| c.restore_similar(&group_id)).await
+}
+
+#[tauri::command]
 async fn dismiss_similar(core: Shared<'_>, group_id: String) -> Result<(), ErrorDto> {
     blocking(&core, move |c| c.dismiss_similar(&group_id)).await
 }
@@ -344,6 +349,7 @@ pub fn run() {
             undo,
             similar_groups,
             dismiss_similar,
+            restore_similar,
             get_settings,
             save_settings,
             reveal,

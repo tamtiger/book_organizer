@@ -10,7 +10,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 ## Next task
 
-- `20261222-211906-duplicates-screen` — Gộp màn Trùng lặp và giảm báo sai (`planning`)
+- `20261222-211907-history-scan-settings` — Lịch sử, tiến độ quét và Cài đặt dễ hiểu (`planning`)
 
 ## Members (9 tasks)
 
@@ -22,7 +22,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 | 4 | `20261222-211903-restore-session` | Mở lại app vẫn còn thư mục và nhóm trùng | `full` | `completed` |
 | 5 | `20261222-211904-ui-foundation` | Nền UI mới và bảng xem trước di chuyển | `full` | `completed` |
 | 6 | `20261222-211905-classify-screen` | Màn Phân loại mới theo hướng A | `full` | `completed` |
-| 7 | `20261222-211906-duplicates-screen` | Gộp màn Trùng lặp và giảm báo sai | `full` | `planning` |
+| 7 | `20261222-211906-duplicates-screen` | Gộp màn Trùng lặp và giảm báo sai | `full` | `completed` |
 | 8 | `20261222-211907-history-scan-settings` | Lịch sử, tiến độ quét và Cài đặt dễ hiểu | `full` | `planning` |
 | 9 | `20261222-211908-core-refactor` | Tách module core và bớt lặp ở lớp lệnh | `full` | `planning` |
 
@@ -66,7 +66,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 ### 7. `20261222-211906-duplicates-screen` — Gộp màn Trùng lặp và giảm báo sai
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Một màn Trùng lặp gồm giống hệt, nghi trùng và kế hoạch; nhận ra bộ nhiều tập, phân trang, khôi phục nhóm đã bỏ qua (F5, F6, F13, F15, F16).
 - **Tiêu chí nghiệm thu:** 6 tiêu chí
 

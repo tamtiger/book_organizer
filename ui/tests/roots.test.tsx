@@ -50,8 +50,9 @@ describe("Thư mục đã quét trong Cài đặt", () => {
     const forgetRoot = vi.fn(async () => {
       roots = ROOTS.slice(0, 1);
     });
-    const similarGroups = vi.fn(async () => ({ groups: SIMILAR, comparisons: 5, skippedBlocks: 0, skippedFiles: 0 }));
+    const similarGroups = vi.fn(async () => ({ groups: SIMILAR, dismissed: [], comparisons: 5, skippedBlocks: 0, skippedFiles: 0 }));
     const { user } = await open({ listRoots, forgetRoot, similarGroups });
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
     await user.click(screen.getByRole("button", { name: "Nghi trùng" }));
     await waitFor(() => expect(similarGroups).toHaveBeenCalledTimes(1));
     await user.click(screen.getByRole("button", { name: "Cài đặt" }));
@@ -61,6 +62,7 @@ describe("Thư mục đã quét trong Cài đặt", () => {
     await waitFor(() => expect(screen.queryByText("F:\\Ngoai")).not.toBeInTheDocument());
     expect(listRoots).toHaveBeenCalledTimes(4); // start-up, open, reopen, after forget
     expect(similarGroups).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
     await user.click(screen.getByRole("button", { name: "Nghi trùng" }));
     await waitFor(() => expect(similarGroups).toHaveBeenCalledTimes(2));
   });
@@ -95,7 +97,7 @@ describe("Khởi động lại ứng dụng", () => {
     id: "g1",
     size: 10,
     members: [member(11, "D:\\Sach\\a.pdf"), member(12, "D:\\Sach\\b.pdf")],
-    keepIndex: 0,
+    keepIndex: 0, nameWarning: false,
     keepReason: "",
     keepDetails: [],
     reclaimableByVolume: {},
@@ -120,7 +122,8 @@ describe("Khởi động lại ứng dụng", () => {
     const user = userEvent.setup();
     render(<App api={api} />);
     await waitFor(() => expect(groups).toHaveBeenCalled());
-    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
+    await user.click(screen.getByRole("button", { name: "Giống hệt" }));
     expect(await screen.findByText("D:\\Sach\\b.pdf")).toBeInTheDocument();
   });
 

@@ -80,7 +80,7 @@ function sampleGroups(): GroupDto[] {
       volumeId: "1A2B3C4D",
       ext: "pdf",
     })),
-    keepIndex: 0,
+    keepIndex: 0, nameWarning: false,
     keepReason: "giữ bản có ngày sửa cũ nhất",
     keepDetails: copies.map((_, i) => ({
       memberId: Number(id.slice(0, 2)) * 10 + i,
@@ -133,6 +133,7 @@ function sampleSimilar(): SimilarGroupDto[] {
 export function createMockApi(): Api {
   const groups = sampleGroups();
   let similar = sampleSimilar();
+  let dismissed: typeof similar = [];
   const ghostRoots: RootDto[] = [];
   let settings: SettingsDto = { preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0, scanExtensions: ["pdf", "epub", "mobi", "azw3", "djvu", "chm"], uncategorizedFolders: ["other", "others", "khac", "chưa phân loại", "unsorted", "inbox", "download", "downloads", "tải về", "new", "temp", "tmp"], preferScanNames: true, skipProjectFolders: true, projectFolders: [] };
   const batches: BatchDto[] = [];
@@ -420,10 +421,15 @@ export function createMockApi(): Api {
       return "D:\\Sach";
     },
     async similarGroups() {
-      return { groups: similar, comparisons: 12, skippedBlocks: 0, skippedFiles: 0 };
+      return { groups: similar, dismissed, comparisons: 12, skippedBlocks: 0, skippedFiles: 0 };
     },
     async dismissSimilar(id) {
+      dismissed = [...dismissed, ...similar.filter((g) => g.id === id)];
       similar = similar.filter((g) => g.id !== id);
+    },
+    async restoreSimilar(id) {
+      similar = [...similar, ...dismissed.filter((g) => g.id === id)];
+      dismissed = dismissed.filter((g) => g.id !== id);
     },
     async settings() {
       return settings;

@@ -15,6 +15,8 @@ import { S } from "./strings";
 import type { GroupDto } from "./types";
 
 type Screen = "scan" | "groups" | "organize" | "rename" | "similar" | "plan" | "history" | "settings";
+/** The three views of the one "Trùng lặp" screen. */
+const DUPLICATES: Screen[] = ["groups", "similar", "plan"];
 
 export function App({ api }: { api: Api }) {
   const [screen, setScreen] = useState<Screen>("scan");
@@ -29,7 +31,11 @@ export function App({ api }: { api: Api }) {
   // bumped when the plan must start over: after a scan or an undo done elsewhere
   const [planVersion, setPlanVersion] = useState(0);
 
+  /** The view of "Trùng lặp" to come back to. */
+  const [duplicatesView, setDuplicatesView] = useState<Screen>("groups");
+
   const go = (s: Screen) => {
+    if (DUPLICATES.includes(s)) setDuplicatesView(s);
     setVisited((v) => (v.has(s) ? v : new Set(v).add(s)));
     setError(null); // an error belongs to the screen where it happened
     setScreen(s);
@@ -71,7 +77,7 @@ export function App({ api }: { api: Api }) {
 
   const nav: [string, [Screen, string][]][] = [
     [S.nav.prepare, [["scan", S.nav.scan], ["organize", S.nav.organize], ["rename", S.nav.rename]]],
-    [S.nav.cleanup, [["groups", S.nav.groups], ["similar", S.nav.similar], ["plan", S.nav.plan]]],
+    [S.nav.cleanup, [["groups", S.nav.duplicates]]],
     [S.nav.system, [["history", S.nav.history], ["settings", S.nav.settings]]],
   ];
 
@@ -91,7 +97,11 @@ export function App({ api }: { api: Api }) {
                 {group}
               </span>
               {items.map(([id, label]) => (
-                <button key={id} aria-current={screen === id ? "page" : undefined} onClick={() => go(id)}>
+                <button
+                  key={id}
+                  aria-current={screen === id || (id === "groups" && DUPLICATES.includes(screen)) ? "page" : undefined}
+                  onClick={() => go(id === "groups" ? duplicatesView : id)}
+                >
                   <span className="nav-icon">
                     <NavIcon name={id} />
                   </span>
@@ -110,6 +120,21 @@ export function App({ api }: { api: Api }) {
           </div>
         )}
         <main>
+        {DUPLICATES.includes(screen) && (
+          <div className="filters tabs" role="group" aria-label={S.nav.duplicates}>
+            {(
+              [
+                ["groups", S.nav.identical],
+                ["similar", S.nav.similar],
+                ["plan", S.nav.plan],
+              ] as [Screen, string][]
+            ).map(([id, label]) => (
+              <button key={id} aria-pressed={screen === id} onClick={() => go(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {/* Always mounted (only hidden) so scan events are never missed while on another screen. */}
         <div hidden={screen !== "scan"}>
           <ScanScreen

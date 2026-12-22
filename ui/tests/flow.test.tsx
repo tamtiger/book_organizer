@@ -23,7 +23,7 @@ const mkGroup = (id: string, ids: number[]): GroupDto => ({
   id,
   size: 100,
   members: ids.map((i) => ({ id: i, path: `D:\\Sach\\${i}\\a.pdf`, size: 100, mtimeSecs: 1_600_000_000, volumeId: "V", ext: "pdf" })),
-  keepIndex: 0,
+  keepIndex: 0, nameWarning: false,
   keepReason: "giữ bản cũ nhất",
   keepDetails: ids.map((i, rank) => ({
     memberId: i,
@@ -64,7 +64,8 @@ async function boot(over: Partial<Api> = {}) {
 }
 
 async function applyFromPlan(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(nav("Nhóm trùng"));
+  await user.click(nav("Trùng lặp"));
+  await user.click(nav("Giống hệt"));
   await user.click(await screen.findByRole("button", { name: "Xem kế hoạch" }));
   const apply = await screen.findByRole("button", { name: "Áp dụng" });
   await waitFor(() => expect(apply).toBeEnabled());
@@ -79,6 +80,7 @@ describe("U01: bộ lọc Nghi trùng", () => {
     const api = makeApi();
     const user = userEvent.setup();
     render(<App api={api} />);
+    await user.click(nav("Trùng lặp"));
     await user.click(nav("Nghi trùng"));
     await user.click(await screen.findByRole("button", { name: "Tên gần giống" }));
     expect(screen.getByRole("button", { name: "Tên gần giống" })).toHaveAttribute("aria-pressed", "true");
@@ -108,7 +110,8 @@ describe("U02: selection.keepOnly", () => {
 describe("U02: Giữ bản này", () => {
   it("swaps the kept copy in one click and updates label and reason", async () => {
     const { user } = await boot();
-    await user.click(nav("Nhóm trùng"));
+    await user.click(nav("Trùng lặp"));
+    await user.click(nav("Giống hệt"));
     expect(await screen.findByText("giữ bản cũ nhất")).toBeInTheDocument();
     expect(screen.queryByText("Bạn đã chọn giữ bản này")).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /^Giữ bản này/ })).toHaveLength(1);
@@ -125,7 +128,8 @@ describe("U02: Giữ bản này", () => {
 
   it("explains the locked checkbox", async () => {
     const { user } = await boot();
-    await user.click(nav("Nhóm trùng"));
+    await user.click(nav("Trùng lặp"));
+    await user.click(nav("Giống hệt"));
     expect(await screen.findByText(/Dùng “Giữ bản này” ở bản khác để đổi/)).toBeInTheDocument();
   });
 });
@@ -137,7 +141,8 @@ describe("U03: khóa danh sách sau áp dụng và hoàn tác", () => {
     const { user, handlers } = await boot({ apply: async () => result() });
     await applyFromPlan(user);
     await screen.findByText(/Đã chuyển 1/);
-    await user.click(nav("Nhóm trùng"));
+    await user.click(nav("Trùng lặp"));
+    await user.click(nav("Giống hệt"));
     expect(screen.getByRole("checkbox", { name: boxName(1) })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: boxName(2) })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Xem kế hoạch" })).toBeDisabled();
@@ -145,7 +150,8 @@ describe("U03: khóa danh sách sau áp dụng và hoàn tác", () => {
     expect(screen.getByRole("heading", { name: "Chọn thư mục để quét" })).toBeVisible();
     // a finished scan unlocks the list again
     act(() => handlers().onFinished(DONE_SCAN));
-    await user.click(nav("Nhóm trùng"));
+    await user.click(nav("Trùng lặp"));
+    await user.click(nav("Giống hệt"));
     await waitFor(() => expect(screen.getByRole("button", { name: "Xem kế hoạch" })).toBeEnabled());
     expect(screen.getByRole("checkbox", { name: boxName(2) })).toBeEnabled();
   });
@@ -155,7 +161,8 @@ describe("U03: khóa danh sách sau áp dụng và hoàn tác", () => {
     await applyFromPlan(user);
     await user.click(await screen.findByRole("button", { name: "Hoàn tác lô này" }));
     await screen.findByText(/Đã khôi phục/);
-    await user.click(nav("Nhóm trùng"));
+    await user.click(nav("Trùng lặp"));
+    await user.click(nav("Giống hệt"));
     expect(screen.getByRole("button", { name: "Xem kế hoạch" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Đến màn Quét" })).toBeInTheDocument();
   });
@@ -166,7 +173,8 @@ describe("U03: khóa danh sách sau áp dụng và hoàn tác", () => {
     await user.click(nav("Lịch sử"));
     await user.click(await screen.findByRole("button", { name: /Hoàn tác/ }));
     await waitFor(() => expect(screen.getByText(/Đã khôi phục/)).toBeInTheDocument());
-    await user.click(nav("Nhóm trùng"));
+    await user.click(nav("Trùng lặp"));
+    await user.click(nav("Giống hệt"));
     expect(screen.getByRole("button", { name: "Xem kế hoạch" })).toBeDisabled();
   });
 });
@@ -183,7 +191,8 @@ describe("U25: áp dụng lỗi giữ lựa chọn", () => {
     await applyFromPlan(user);
     expect(await screen.findByRole("alert")).toHaveTextContent("Không áp dụng được.");
     await waitFor(() => expect(screen.getByRole("button", { name: "Áp dụng" })).toBeEnabled());
-    await user.click(nav("Nhóm trùng"));
+    await user.click(nav("Trùng lặp"));
+    await user.click(nav("Giống hệt"));
     expect(screen.getByRole("checkbox", { name: boxName(2) })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: boxName(1) })).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Đến màn Quét" })).toBeInTheDocument();
@@ -235,15 +244,18 @@ describe("U17: màn giữ trạng thái khi chuyển màn", () => {
     const api = makeApi();
     const user = userEvent.setup();
     render(<App api={api} />);
+    await user.click(nav("Trùng lặp"));
     await user.click(nav("Nghi trùng"));
     await screen.findByText("Dune.epub");
     await user.click(nav("Cài đặt"));
+    await user.click(nav("Trùng lặp"));
     await user.click(nav("Nghi trùng"));
     expect(api.calls.similarGroups).toHaveLength(1);
   });
 
   it("rebuilds the screens with new data after a scan", async () => {
     const { api, user, handlers } = await boot();
+    await user.click(nav("Trùng lặp"));
     await user.click(nav("Nghi trùng"));
     await screen.findByText("Dune.epub");
     expect(api.calls.similarGroups).toHaveLength(1);
@@ -265,11 +277,13 @@ describe("U26: Kế hoạch sống khi rời màn", () => {
     await applyFromPlan(user);
     expect(await screen.findByRole("button", { name: "Đang áp dụng…" })).toBeDisabled();
     await user.click(nav("Cài đặt"));
+    await user.click(nav("Trùng lặp"));
     await user.click(nav("Kế hoạch"));
     expect(screen.getByRole("button", { name: "Đang áp dụng…" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Hủy lô đang chạy" })).toBeInTheDocument();
     await user.click(nav("Cài đặt"));
     await act(async () => d.resolve(result()));
+    await user.click(nav("Trùng lặp"));
     await user.click(nav("Kế hoạch"));
     expect(screen.getByText(/Đã chuyển 1/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Hoàn tác lô này" })).toBeInTheDocument();
@@ -278,14 +292,17 @@ describe("U26: Kế hoạch sống khi rời màn", () => {
 
   it("does not call preview while the plan screen is hidden", async () => {
     const { api, user } = await boot();
-    await user.click(nav("Nhóm trùng"));
+    await user.click(nav("Trùng lặp"));
+    await user.click(nav("Giống hệt"));
     await user.click(await screen.findByRole("button", { name: "Xem kế hoạch" }));
     await screen.findByText(/1 thao tác/);
     const before = api.calls.preview?.length ?? 0;
-    await user.click(nav("Nhóm trùng"));
+    await user.click(nav("Trùng lặp"));
+    await user.click(nav("Giống hệt"));
     await user.click(await screen.findByRole("button", { name: /^Giữ bản này/ }));
     await user.click(nav("Cài đặt"));
-    await user.click(nav("Nhóm trùng"));
+    await user.click(nav("Trùng lặp"));
+    await user.click(nav("Giống hệt"));
     await act(async () => {});
     expect(api.calls.preview?.length ?? 0).toBe(before);
   });

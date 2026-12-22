@@ -16,6 +16,8 @@ export const S = {
     organize: "Phân loại",
     rename: "Đổi tên",
     similar: "Nghi trùng",
+    duplicates: "Trùng lặp",
+    identical: "Giống hệt",
     plan: "Kế hoạch",
     history: "Lịch sử",
     settings: "Cài đặt",
@@ -247,6 +249,8 @@ export const S = {
     keepSuggest: "Gợi ý giữ",
     open: "Mở thư mục",
     dismiss: "Không phải trùng",
+    dismissed: (n: number) => `Đã bỏ qua (${n})`,
+    restore: "Khôi phục nhóm",
     members: (n: number) => `${n} file`,
     skipped: (blocks: number, files: number) =>
       `${blocks} nhóm tên quá phổ biến nên chưa được so sánh (${files} file). Có thể tăng giới hạn khối trong Cài đặt.`,
@@ -354,6 +358,8 @@ export const S = {
     readOnlyNote: "Quét chỉ đọc: không thay đổi gì trong thư mục của bạn.",
   },
   groups: {
+    nameWarning: "Hai bản giống hệt nhau nhưng tên ghi khác số tập hoặc phần: có thể một bản đã tải nhầm. Không bản nào được đánh dấu sẵn.",
+    keepAll: "Chưa đánh dấu bản nào để bỏ: giữ tất cả.",
     title: "Nhóm file trùng chắc chắn",
     empty: "Không tìm thấy file trùng. Kho của bạn đang gọn gàng.",
     notScanned: "Chưa có kết quả. Hãy quét thư mục trước.",

@@ -257,3 +257,140 @@ fn fifty_thousand_names_cluster_fast_with_few_comparisons() {
         stats.comparisons, stats.skipped_blocks
     );
 }
+
+/// Shapes of the false reports found in a review of 50 real groups, with made-up titles.
+#[test]
+fn different_volumes_and_swapped_words_are_not_suspected_duplicates() {
+    let apart: &[&[&str]] = &[
+        &[
+            "Chuyen lang toi - Tap 100.mobi",
+            "Chuyen lang toi - Tap 102.mobi",
+            "Chuyen lang toi T001.mobi",
+            "Chuyen lang toi T002.mobi",
+        ],
+        &[
+            "Ngai vang gay - Tap 1 - A. Tac Gia.azw3",
+            "Ngai vang gay - Tap 2 - A. Tac Gia.azw3",
+        ],
+        &[
+            "Vuon, 3 cay co thu - 1 - Lam An.azw3",
+            "Vuon, 3 cay co thu - 3 - Lam An.azw3",
+        ],
+        &["Bach khoa lam vuon - Tập 3.pdf", "Bach khoa lam vuon -Tập 4.pdf"],
+        &["Gan lì 1 (scan) - Vu Hoa.pdf", "Gan lì 2 (scan) - Vu Hoa.pdf"],
+        &[
+            "SPCB 2 - Se chia tam tinh cuoc song - Mai Lan.azw3",
+            "SPCB 3 - Se chia tam tinh cuoc song - Mai Lan.azw3",
+        ],
+        &[
+            "Rong lua 1 - Nguoi cuoi rong (Phan 1) - K. Paul.mobi",
+            "Rong lua 1 - Nguoi cuoi rong (Phan 2) - K. Paul.mobi",
+        ],
+        &[
+            "HUONG-DAN-CHOI-DAN-CHO-TRE-EM-LE-AN-p1.pdf",
+            "HUONG-DAN-CHOI-DAN-CHO-TRE-EM-LE-AN-p2.pdf",
+        ],
+        &[
+            "Cam nang ren luyen Viết - R. Paul, L. Elder.pdf",
+            "Cam nang ren luyen Đọc - R. Paul, L. Elder.pdf",
+        ],
+        &["Nghĩ ngược lại - Tran Van Binh.epub", "Nghĩ Mở ra - Tran Van Binh.epub"],
+    ];
+    for names_apart in apart {
+        let mut db = Db::new();
+        for (i, n) in names_apart.iter().enumerate() {
+            db.add(n, 1000 + i as i64 * 500, Some(i as u8 + 1));
+        }
+        assert!(
+            db.groups().is_empty(),
+            "{names_apart:?}: {:?}",
+            db.groups().iter().map(names).collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn same_book_under_slightly_different_names_is_still_reported() {
+    let together: &[&[&str]] = &[
+        &["10. Loi thu cua nguoi giu kho.epub", "Lời thú của người giữ kho.pdf"],
+        &["38 la thu gui con trai (scan).pdf", "38 Lá Thư Gửi Con Trai.pdf"],
+        &["Mot tu duy moi la - D. Pink.epub", "Mot tu duy moi la - D. Pink.mobi"],
+        &["De thi chung chi moi gioi.pdf", "De thi chung chi moi gioi_2.pdf"],
+        &["Ngai vang gay - Tap 2.azw3", "Ngai vang gay - Tập 2.epub"],
+        &[
+            "Trieu do cuoi tuan ENG - N. Ka.epub",
+            "Trieu do cuoi tuan VIE - N. Ka.epub",
+        ],
+    ];
+    for same in together {
+        let mut db = Db::new();
+        for (i, n) in same.iter().enumerate() {
+            db.add(n, 1000 + i as i64 * 500, Some(i as u8 + 1));
+        }
+        assert_eq!(db.groups().len(), 1, "{same:?}");
+    }
+}
+
+#[test]
+fn an_unnumbered_name_does_not_chain_two_volumes_together() {
+    let mut db = Db::new();
+    db.add("Ngai vang gay.pdf", 1000, Some(1));
+    db.add("Ngai vang gay - Tap 1.pdf", 2000, Some(2));
+    db.add("Ngai vang gay - Tap 2.pdf", 3000, Some(3));
+    for g in db.groups() {
+        let n = names(&g);
+        assert!(
+            !(n.iter().any(|x| x.contains("Tap 1")) && n.iter().any(|x| x.contains("Tap 2"))),
+            "{n:?}"
+        );
+    }
+}
+
+#[test]
+fn a_dismissed_group_can_be_listed_again_and_restored() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("Mot tu duy moi - D. Pink.epub"), b"one").unwrap();
+    std::fs::write(dir.path().join("Mot tu duy moi - D. Pink.mobi"), b"other bytes").unwrap();
+    let db = tempfile::tempdir().unwrap();
+    let svc = service(db.path());
+    svc.scan(&[dir.path().to_path_buf()], &[], &Default::default(), &mut |_| {})
+        .unwrap();
+    let id = svc.similar_groups().unwrap().groups[0].id.clone();
+
+    svc.dismiss_similar(&id).unwrap();
+    let r = svc.similar_groups().unwrap();
+    assert!(r.groups.is_empty());
+    assert_eq!(r.dismissed.iter().map(|g| &g.id).collect::<Vec<_>>(), [&id]);
+
+    svc.restore_similar(&id).unwrap();
+    let r = svc.similar_groups().unwrap();
+    assert_eq!((r.groups.len(), r.dismissed.len()), (1, 0));
+}
+
+#[test]
+fn identical_files_named_as_different_parts_are_flagged() {
+    let dir = tempfile::tempdir().unwrap();
+    for n in ["Giao trinh (Phan 6).pdf", "Giao trinh (Phan 7).pdf"] {
+        std::fs::write(dir.path().join(n), b"same bytes").unwrap();
+    }
+    for n in ["Sach.pdf", "Sach (1).pdf"] {
+        std::fs::write(dir.path().join(n), b"copy").unwrap();
+    }
+    let db = tempfile::tempdir().unwrap();
+    let svc = service(db.path());
+    svc.scan(&[dir.path().to_path_buf()], &[], &Default::default(), &mut |_| {})
+        .unwrap();
+    let mut flags: Vec<(usize, bool)> = svc
+        .groups()
+        .unwrap()
+        .iter()
+        .map(|g| (g.size as usize, g.name_warning))
+        .collect();
+    flags.sort();
+    assert_eq!(flags, [(4, false), (10, true)]);
+}
+
+fn service(db: &std::path::Path) -> bo_core::service::Service {
+    let bin = std::sync::Arc::new(bo_core::testing::DirRecycler::new(db.join("bin")).unwrap());
+    bo_core::testing::with_test_extensions(bo_core::service::Service::new(db.join("bo.db"), bin))
+}

@@ -120,7 +120,7 @@ describe("Xuất nhóm trùng", () => {
         { id: 1, path: "D:\\a.pdf", size: 1024, mtimeSecs: 1, volumeId: null, ext: "pdf" },
         { id: 2, path: "D:\\b.pdf", size: 1024, mtimeSecs: 1, volumeId: null, ext: "pdf" },
       ],
-      keepIndex: 0,
+      keepIndex: 0, nameWarning: false,
       keepReason: "x",
       keepDetails: [],
       reclaimableByVolume: {},
@@ -142,7 +142,8 @@ describe("Xuất nhóm trùng", () => {
     await user.click(screen.getByRole("button", { name: "Bắt đầu quét" }));
     await waitFor(() => expect(handlers).not.toBeNull());
     (handlers as unknown as { onFinished: (r: unknown) => void }).onFinished({ status: "completed", filesSeen: 2, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 1, fullHashed: 1, metadataRead: 0, scanPdfs: 0, offlineRoots: [], skippedProjectDirs: 0 });
-    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
+    await user.click(screen.getByRole("button", { name: "Giống hệt" }));
     await user.click(await screen.findByRole("button", { name: "Xuất nhóm trùng CSV" }));
     expect(exportCsv).toHaveBeenCalledWith("duplicates", "E:\\out.csv", null, true);
     expect(await screen.findByText("Đã xuất 2 dòng ra file CSV.")).toBeInTheDocument();
@@ -152,7 +153,8 @@ describe("Xuất nhóm trùng", () => {
     const api = makeApi({ groups: async () => [] });
     const user = userEvent.setup();
     render(<App api={api} />);
-    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
+    await user.click(screen.getByRole("button", { name: "Giống hệt" }));
     expect(screen.queryByRole("button", { name: "Xuất nhóm trùng CSV" })).not.toBeInTheDocument();
   });
 });

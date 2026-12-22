@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, SIMILAR, makeApi } from "./fakes";
 async function openSimilar(api = makeApi()) {
   const user = userEvent.setup();
   render(<App api={api} />);
+  await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
   await user.click(screen.getByRole("button", { name: "Nghi trùng" }));
   await screen.findByRole("heading", { name: /Nghi trùng/ });
   return { user, api };
@@ -65,7 +66,7 @@ describe("Nghi trùng", () => {
   });
 
   it("shows a warning when blocks were skipped, and an empty state otherwise", async () => {
-    await openSimilar(makeApi({ similarGroups: async () => ({ groups: [], comparisons: 0, skippedBlocks: 2, skippedFiles: 900 }) }));
+    await openSimilar(makeApi({ similarGroups: async () => ({ groups: [], dismissed: [], comparisons: 0, skippedBlocks: 2, skippedFiles: 900 }) }));
     expect(screen.getByText(/2 nhóm tên quá phổ biến.*900 file/)).toBeInTheDocument();
     expect(screen.getByText("Không có nhóm nghi trùng nào cần xem.")).toBeInTheDocument();
   });
@@ -74,6 +75,7 @@ describe("Nghi trùng", () => {
     const api = makeApi();
     const { user } = await openSimilar(api);
     await user.click(screen.getByRole("button", { name: "Lịch sử" }));
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
     await user.click(screen.getByRole("button", { name: "Nghi trùng" }));
     expect(api.calls.similarGroups?.length).toBe(1);
     await user.click(screen.getByRole("button", { name: "Cài đặt" }));
@@ -81,8 +83,36 @@ describe("Nghi trùng", () => {
     await screen.findByText("Đã lưu");
     // hidden now: no request until the screen is opened again
     expect(api.calls.similarGroups?.length).toBe(1);
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
     await user.click(screen.getByRole("button", { name: "Nghi trùng" }));
     await waitFor(() => expect(api.calls.similarGroups?.length).toBe(2));
     expect(DEFAULT_SETTINGS.maxBlock).toBe(300);
+  });
+});
+
+describe("Nghi trùng: phân trang và nhóm đã bỏ qua", () => {
+  const many = Array.from({ length: 45 }, (_, i) => ({ ...SIMILAR[1]!, id: `s:${i}` }));
+  const report = (dismissed: typeof many) => async () => ({ groups: many.filter((g) => !dismissed.includes(g)), dismissed, comparisons: 0, skippedBlocks: 0, skippedFiles: 0 });
+
+  it("shows 20 groups a page", async () => {
+    const { user } = await openSimilar(makeApi({ similarGroups: report([]) }));
+    await screen.findByText("Trang 1/3 (45 dòng)");
+    expect(screen.getAllByRole("button", { name: "Không phải trùng" })).toHaveLength(20);
+    await user.click(screen.getByRole("button", { name: "Trang sau" }));
+    expect(screen.getByText("Trang 2/3 (45 dòng)")).toBeInTheDocument();
+  });
+
+  it("lists dismissed groups in their own view and can restore one", async () => {
+    const dismissed = [many[0]!];
+    const restored: string[] = [];
+    const api = makeApi({
+      similarGroups: async () => report(restored.length ? [] : dismissed)(),
+      restoreSimilar: async (id) => void restored.push(id),
+    });
+    const { user } = await openSimilar(api);
+    await user.click(await screen.findByRole("button", { name: "Đã bỏ qua (1)" }));
+    await user.click(screen.getByRole("button", { name: "Khôi phục nhóm" }));
+    expect(restored).toEqual(["s:0"]);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Đã bỏ qua (1)" })).not.toBeInTheDocument());
   });
 });

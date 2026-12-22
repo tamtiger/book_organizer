@@ -17,7 +17,7 @@ await withApp("restore", async ({ page, nav, invoke, check, until, books, restar
     check(shown, `liệt kê lại thư mục ${folder.slice(-1)}`);
   }
   check(await scan.getByRole("button", { name: "Bắt đầu quét" }).isEnabled(), "quét lại được ngay");
-  await page.getByRole("navigation").getByRole("button", { name: "Nhóm trùng", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Trùng lặp", exact: true }).click();
   await page.getByText("hai.pdf").first().waitFor();
   check((await page.getByRole("checkbox", { checked: true }).count()) >= 1, "nhóm trùng hiện lại với lựa chọn mặc định");
 });

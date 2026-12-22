@@ -1,0 +1,295 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261222-211906-duplicates-screen",
+  "epicId": "20261222-211848-ui-test-roadmap",
+  "title": "Gộp màn Trùng lặp và giảm báo sai",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Một màn Trùng lặp gồm giống hệt, nghi trùng và kế hoạch; nhận ra bộ nhiều tập, phân trang, khôi phục nhóm đã bỏ qua (F5, F6, F13, F15, F16).",
+  "nonGoals": [
+    "Không tự xóa file nghi trùng.",
+    "Không so nội dung bên trong sách."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Các tập hoặc phần khác số của cùng một bộ không còn thành nhóm trùng; trên bộ 50 ca ở phụ lục B (dựng lại bằng tên giả), số báo sai giảm từ 11 xuống không quá 3 và không mất ca hợp lý nào.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Nghi trùng phân trang 20 nhóm; số nhóm trong DOM không quá 20.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-2-1",
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Nhóm đã bấm \"Không phải trùng\" xem lại được trong tab \"Đã bỏ qua\" và khôi phục được.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-2-1",
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Nhóm giống hệt có tên khác số tập hoặc phần hiện cảnh báo và không chọn sẵn bản nào để bỏ.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Nhãn \"Bạn đã chọn giữ bản này\" chỉ hiện khi người dùng thật sự chọn.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Từ một màn Trùng lặp: chọn bản giữ, xem kế hoạch, áp dụng có xác nhận, hoàn tác được trong Lịch sử.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-2-1",
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/service",
+    "crates/core/src/similar.rs",
+    "ui/src/App.tsx",
+    "ui/src/screens"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "chk-1",
+      "description": "Test core: gom nhóm, bỏ qua và khôi phục, cảnh báo tên khác phần",
+      "command": "cargo test -p bo_core --test similar --test dedupe --test keep --test service",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-2",
+      "description": "Test UI màn Trùng lặp",
+      "command": "npm --prefix ui run test -- tests/similar.test.tsx tests/screens.test.tsx tests/flow.test.tsx",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-3",
+      "description": "Chạy app thật: phân trang, bỏ qua rồi khôi phục, áp dụng rồi hoàn tác",
+      "command": "node tools/e2e/ui_duplicates.mjs",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2",
+        "ac-3",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-suite",
+      "description": "Toàn bộ test Rust",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Toàn bộ test UI và kiểm tra kiểu",
+      "command": "bash -c \"npm --prefix ui run test && npm --prefix ui run build\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy và định dạng",
+      "command": "bash -c \"cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-chk-1-1",
+      "checkId": "chk-1",
+      "recordedAt": "2026-12-22T22:33:03.967+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test similar --test dedupe --test keep --test service — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "72128daca3ebe12b60ca2ad006bcfcb818bfaf86b268fd4c80d6b86c792958bf",
+      "durationMs": 19873
+    },
+    {
+      "id": "ev-chk-2-1",
+      "checkId": "chk-2",
+      "recordedAt": "2026-12-22T22:33:22.371+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm --prefix ui run test -- tests/similar.test.tsx tests/screens.test.tsx tests/flow.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "07a7d736034da834d75513a8d8eef4924d821079f68f8e86d6019a5837639e3f",
+      "durationMs": 14321
+    },
+    {
+      "id": "ev-chk-3-1",
+      "checkId": "chk-3",
+      "recordedAt": "2026-12-22T22:34:00.672+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node tools/e2e/ui_duplicates.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "59e1c0c23eeaa155a4de52709124b7862a01af9c2ba958e329c90b6f02398a65",
+      "durationMs": 34209
+    },
+    {
+      "id": "ev-chk-suite-1",
+      "checkId": "chk-suite",
+      "recordedAt": "2026-12-22T22:35:25.554+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "1583a52d013c809f59bdbfeb7b3f198c7581ea9bdb7dbc4b4ab7b37169536bf8",
+      "durationMs": 81128
+    },
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-22T22:35:45.216+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c npm --prefix ui run test && npm --prefix ui run build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "34530e10a4bab66e732e0b89b4318936529a72e9f5e4625831458cabf6c3b985",
+      "durationMs": 16996
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-22T22:35:57.280+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "22bd305704ef5d301523f7c464fe1cc578c0c711ddef6f91fa6340b928c7534f",
+      "durationMs": 9081
+    }
+  ],
+  "createdAt": "2026-12-22T21:18:48.936+07:00",
+  "updatedAt": "2026-12-22T22:36:26.037+07:00",
+  "completedAt": "2026-12-22T22:36:26.037+07:00"
+}

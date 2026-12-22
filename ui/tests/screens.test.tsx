@@ -9,7 +9,7 @@ const mkGroup = (id: string, name: string, size: number, ids: number[]): GroupDt
   id,
   size,
   members: ids.map((i) => ({ id: i, path: `D:\\Sach\\${i}\\${name}`, size, mtimeSecs: 1_600_000_000, volumeId: "V", ext: "pdf" })),
-  keepIndex: 0,
+  keepIndex: 0, nameWarning: false,
   keepReason: "giữ bản có ngày sửa cũ nhất",
   keepDetails: ids.map((i, rank) => ({
     memberId: i,
@@ -78,8 +78,9 @@ function fakeApi(
     pickSaveFile: async () => "E:\\out.csv",
     exportCsv: async () => ({ rows: 0 }),
     markNewReviewed: async () => {},
+    restoreSimilar: async () => {},
     pickFolder: async () => "E:\\Kho sach",
-    similarGroups: async () => ({ groups: [], comparisons: 0, skippedBlocks: 0, skippedFiles: 0 }),
+    similarGroups: async () => ({ groups: [], dismissed: [], comparisons: 0, skippedBlocks: 0, skippedFiles: 0 }),
     dismissSimilar: async () => {},
     settings: async () => ({ preferredRoots: [], formatOrder: ["epub", "pdf", "mobi"], nameThreshold: 0.85, sizePct: 2, maxBlock: 300, thresholdHigh: 0.8, thresholdLow: 0.5, destRoot: "", watchMinutes: 0, scanExtensions: ["pdf"], uncategorizedFolders: [], preferScanNames: true, skipProjectFolders: true, projectFolders: [] }),
     saveSettings: async (s) => s,
@@ -125,7 +126,12 @@ async function finishScan(api: Fake) {
   api.handlers!.onFinished({ status: "completed", filesSeen: 10, errors: 0, reparse: 0, cloudOnly: 0, headTailHashed: 1, fullHashed: 1, metadataRead: 0, scanPdfs: 0, offlineRoots: [], skippedProjectDirs: 0 });
 }
 
-const goto = (user: ReturnType<typeof userEvent.setup>, name: string) => user.click(screen.getByRole("button", { name }));
+/** The duplicate views live behind one "Trùng lặp" entry. */
+const goto = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+  const view = ({ "Nhóm trùng": "Giống hệt", "Nghi trùng": "Nghi trùng", "Kế hoạch": "Kế hoạch" } as Record<string, string>)[name];
+  if (view) await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
+  await user.click(screen.getByRole("button", { name: view ?? name }));
+};
 
 describe("scan screen", () => {
   it("adds roots, starts a scan, shows progress and can cancel", async () => {
@@ -569,5 +575,17 @@ describe("robustness", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("cơ sở dữ liệu");
     await goto(user, "Nhóm trùng");
     expect(screen.getByText(/Hãy quét lại để cập nhật/)).toBeInTheDocument();
+  });
+});
+
+describe("Trùng lặp: tên khác số phần", () => {
+  it("warns, marks nothing and does not claim the user chose", async () => {
+    const warned = { ...GROUPS[0]!, nameWarning: true };
+    const user = userEvent.setup();
+    render(<App api={fakeApi({ groups: [warned] }, { lastScan: async () => ({ roots: ["D:\\Sach"], excludes: [] }) })} />);
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
+    expect(await screen.findByText(/tên ghi khác số tập hoặc phần/)).toBeInTheDocument();
+    for (const box of screen.getAllByRole("checkbox", { name: /Bỏ bản này/ })) expect(box).not.toBeChecked();
+    expect(screen.queryByText("Bạn đã chọn giữ bản này")).not.toBeInTheDocument();
   });
 });

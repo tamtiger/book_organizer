@@ -13,6 +13,9 @@ pub struct Normalized {
     pub tokens: Vec<String>,
     /// Sorted, de-duplicated version tokens such as `y2019`, `e3`, `v2`, `vol3`.
     pub version_tokens: Vec<String>,
+    /// Sorted numbers that tell one volume or part of a set from another: bare numbers up to
+    /// three digits and `tap`/`phan`/`vol`/`part`/`p` numbers. Years and editions are not these.
+    pub parts: Vec<u32>,
     /// Sorted unique base tokens joined by a space: equal keys mean the same name.
     pub key: String,
 }
@@ -99,6 +102,21 @@ fn ordinal(t: &str) -> Option<u32> {
     None
 }
 
+/// The volume or part number written as one token: `3`, `p2`, `tap4`.
+fn part_number(t: &str) -> Option<u32> {
+    let digits = ["tap", "phan", "vol", "part", "p", "t"]
+        .iter()
+        .find_map(|p| t.strip_prefix(p))
+        .unwrap_or(t);
+    let plain = !digits.is_empty() && digits.len() <= 3 && digits.bytes().all(|b| b.is_ascii_digit());
+    plain.then(|| digits.parse().ok()).flatten()
+}
+
+/// Two names belong to different volumes when both carry numbers and the numbers differ.
+pub fn parts_conflict(a: &[u32], b: &[u32]) -> bool {
+    !a.is_empty() && !b.is_empty() && a != b
+}
+
 pub fn normalize_name(file_name: &str) -> Normalized {
     let folded = fold(strip_extension(file_name));
     let cleaned = strip_copy_markers(&folded);
@@ -107,7 +125,7 @@ pub fn normalize_name(file_name: &str) -> Normalized {
         .map(|c| if c.is_alphanumeric() { c } else { ' ' })
         .collect();
     let raw: Vec<&str> = spaced.split_whitespace().collect();
-    let (mut tokens, mut versions) = (Vec::new(), Vec::new());
+    let (mut tokens, mut versions, mut parts) = (Vec::new(), Vec::new(), Vec::new());
     let mut i = 0;
     while i < raw.len() {
         let t = raw[i];
@@ -123,22 +141,26 @@ pub fn normalize_name(file_name: &str) -> Normalized {
             i += 1;
         } else if let (true, Some(n)) = (matches!(t, "vol" | "volume" | "tap" | "phan" | "part"), next_num) {
             versions.push(format!("vol{n}"));
+            parts.extend(n.parse::<u32>().ok());
             i += 1;
         } else if t.len() > 1 && t.starts_with('v') && t[1..].chars().all(|c| c.is_ascii_digit()) {
             versions.push(t.to_string());
         } else if !JUNK.contains(&t) {
+            parts.extend(part_number(t));
             tokens.push(t.to_string());
         }
         i += 1;
     }
     versions.sort();
     versions.dedup();
+    parts.sort_unstable();
     let mut keyed = tokens.clone();
     keyed.sort();
     keyed.dedup();
     Normalized {
         tokens,
         version_tokens: versions,
+        parts,
         key: keyed.join(" "),
     }
 }

@@ -16,6 +16,7 @@ fn to_value<T: serde::Serialize>(v: &T) -> serde_json::Value {
 #[test]
 fn group_dto_uses_camel_case_and_hex_id() {
     let g = GroupDto {
+        name_warning: false,
         id: "ab".repeat(32),
         size: 70000,
         members: vec![MemberDto {
@@ -44,7 +45,9 @@ fn group_dto_uses_camel_case_and_hex_id() {
             "size": 70000,
             "members": [{"id": 7, "path": "C:\\books\\a.pdf", "size": 70000, "mtimeSecs": 1600000000i64, "volumeId": "1A2B3C4D", "ext": "pdf"}],
             "keepIndex": 0,
+            "nameWarning": false,
             "keepReason": "giữ bản có ngày sửa cũ nhất",
+            "nameWarning": false,
             "keepDetails": [{"memberId": 7, "rank": 0, "factors": ["Tên file đầy đủ thông tin"], "summary": "Được đề xuất giữ"}],
             "reclaimableByVolume": {"1A2B3C4D": 140000},
             "reclaimableBytes": 140000
@@ -170,6 +173,7 @@ fn error_dto_is_code_and_message_without_absolute_paths() {
 fn similar_and_settings_dtos_have_stable_fields() {
     use bo_core::service::{SimilarGroupDto, SimilarReportDto};
     let r = SimilarReportDto {
+        dismissed: vec![],
         groups: vec![SimilarGroupDto {
             id: "s:abc".into(),
             kind: "format".into(),
@@ -199,7 +203,7 @@ fn similar_and_settings_dtos_have_stable_fields() {
                 "members": [{"id": 1, "path": "C:\\a.epub", "size": 5, "mtimeSecs": 9, "volumeId": null, "ext": "epub"}],
                 "keepIndex": 0, "keepReason": "giữ bản có định dạng ưu tiên (EPUB)", "keepAll": true
             }],
-            "comparisons": 12, "skippedBlocks": 1, "skippedFiles": 400
+            "comparisons": 12, "skippedBlocks": 1, "skippedFiles": 400, "dismissed": []
         })
     );
     let s = bo_core::settings::Settings::default();

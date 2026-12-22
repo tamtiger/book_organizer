@@ -488,7 +488,7 @@ describe("ac-6 lỗi UX nhỏ", () => {
   });
 
   it("U27: the export button sits next to the Nhóm trùng heading", () => {
-    const g: GroupDto = { id: "g1", size: 10, members: [{ id: 1, path: "D:\\a", size: 10, mtimeSecs: 1, volumeId: "V", ext: "pdf" }, { id: 2, path: "D:\\b", size: 10, mtimeSecs: 1, volumeId: "V", ext: "pdf" }], keepIndex: 0, keepReason: "x", keepDetails: [], reclaimableByVolume: {}, reclaimableBytes: 10 };
+    const g: GroupDto = { id: "g1", size: 10, members: [{ id: 1, path: "D:\\a", size: 10, mtimeSecs: 1, volumeId: "V", ext: "pdf" }, { id: 2, path: "D:\\b", size: 10, mtimeSecs: 1, volumeId: "V", ext: "pdf" }], keepIndex: 0, nameWarning: false, keepReason: "x", keepDetails: [], reclaimableByVolume: {}, reclaimableBytes: 10 };
     render(<GroupsScreen api={makeApi()} onError={vi.fn()} groups={[g]} selection={{ g1: [2] }} needsRescan={false} onToggle={vi.fn()} onKeep={vi.fn()} onGoScan={vi.fn()} onToPlan={vi.fn()} onPageApplied={vi.fn()} />);
     const heading = screen.getByRole("heading", { name: S.groups.title });
     expect(heading.parentElement).toContainElement(screen.getByRole("button", { name: S.exportCsv.duplicates }));

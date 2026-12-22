@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use crate::bookmeta::META_SCORE_SQL;
 use crate::dedupe::Member;
 use crate::keep::KeepRules;
-use crate::normalize::{Normalized, normalize_name};
+use crate::normalize::{Normalized, normalize_name, parts_conflict};
 use crate::store::{Result, Store};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -100,6 +100,19 @@ fn dice(a: &[&str], b: &[&str]) -> f64 {
     2.0 * common as f64 / (a.len() + b.len()) as f64
 }
 
+/// One word traded for another ("... Viết" against "... Đọc") names a different book, however long
+/// the rest is. Both sets are sorted and unique.
+fn swapped_word(a: &[&str], b: &[&str]) -> bool {
+    let only = |x: &[&str], y: &[&str]| -> Vec<bool> {
+        x.iter()
+            .filter(|t| y.binary_search(t).is_err())
+            // numbers are judged as volumes; a language tag marks a translation of the same book
+            .map(|t| t.bytes().all(|c| c.is_ascii_digit()) || matches!(*t, "eng" | "vie" | "en" | "vi"))
+            .collect()
+    };
+    only(a, b) == [false] && only(b, a) == [false]
+}
+
 /// Prefix filtering: two token sets with Dice >= `t` must share a token among the first
 /// `prefix_len` tokens of each (ordered rarest first), so blocking on those tokens finds every
 /// pair above the threshold while comparing only a few.
@@ -183,15 +196,31 @@ pub fn cluster(cands: &[Candidate], params: &Params) -> (Vec<RawCluster>, Stats)
                 }
                 stats.comparisons += 1;
                 let d = dice(&sets[i], &sets[j]);
-                if d >= params.name_threshold {
+                if d >= params.name_threshold && !swapped_word(&sets[i], &sets[j]) {
                     edges.push((i, j, d));
                 }
             }
         }
     }
-    for &(i, j, _) in &edges {
-        dsu.union(i, j);
-    }
+    // a joined set keeps the volume numbers of its members, so an unnumbered name cannot chain
+    // two volumes into one group
+    let mut parts: Vec<Vec<u32>> = cands.iter().map(|c| c.name.parts.clone()).collect();
+    edges.retain(|&(i, j, _)| {
+        let (a, b) = (dsu.find(i), dsu.find(j));
+        if parts_conflict(&parts[a], &parts[b]) {
+            return false;
+        }
+        if a != b {
+            dsu.union(a, b);
+            let numbers = if parts[a].is_empty() {
+                parts[b].clone()
+            } else {
+                parts[a].clone()
+            };
+            parts[a.min(b)] = numbers;
+        }
+        true
+    });
     for &(i, _, d) in &edges {
         let r = dsu.find(i);
         let e = min_edge.entry(r).or_insert(1.0);

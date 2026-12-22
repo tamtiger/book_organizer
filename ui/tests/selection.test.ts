@@ -18,7 +18,7 @@ const group = (id: string, ids: number[], keepIndex = 0, size = 100): GroupDto =
   id,
   size,
   members: ids.map((i) => member(i, size)),
-  keepIndex,
+  keepIndex, nameWarning: false,
   keepReason: "x",
   keepDetails: [],
   reclaimableByVolume: {},

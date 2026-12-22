@@ -4,6 +4,12 @@
 
 ## [Chưa phát hành]
 
+### Thay đổi (1.1.0-dev.7)
+- Nhóm trùng, Nghi trùng và Kế hoạch gộp thành một màn "Trùng lặp" với ba chế độ xem.
+- Nghi trùng không còn gộp các tập hoặc phần khác số, cũng như hai tên chỉ đổi một từ; 20 nhóm mỗi trang; xem lại và khôi phục được nhóm "Đã bỏ qua".
+- Nhóm giống hệt có tên khác số tập hoặc phần được cảnh báo và không chọn sẵn bản nào để bỏ (đây là file trùng từng byte, có thể một phần đã tải nhầm).
+- Sau khi áp dụng kế hoạch, không còn hiện "Bạn đã chọn giữ bản này" khi bạn chưa chọn.
+
 ### Thay đổi (1.1.0-dev.6)
 - Màn Phân loại dùng bố cục ba cột: cây chủ đề (ẩn hiện được), bảng sách 100 dòng mỗi trang, khung chi tiết với lý do gợi ý và thao tác trên từng cuốn.
 - Nút "Đúng" nhận gợi ý từng cuốn rồi chuyển sang cuốn kế; duyệt được bằng phím mũi tên, Tab và Enter.

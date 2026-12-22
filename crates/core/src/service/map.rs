@@ -1,5 +1,6 @@
 //! Error mapping and core-to-DTO conversion helpers.
 use super::*;
+use crate::normalize::{normalize_name, parts_conflict};
 
 pub(crate) fn store_err(e: StoreError) -> ErrorDto {
     match e {
@@ -78,7 +79,14 @@ pub(super) fn group_dto(g: &Group, rules: &crate::keep::KeepRules) -> GroupDto {
             summary: d.summary,
         })
         .collect();
+    let parts: Vec<Vec<u32>> = g
+        .members
+        .iter()
+        .map(|m| normalize_name(m.path.rsplit(['\\', '/']).next().unwrap_or(&m.path)).parts)
+        .collect();
+    let name_warning = parts.iter().any(|a| parts.iter().any(|b| parts_conflict(a, b)));
     GroupDto {
+        name_warning,
         id: to_hex(&g.hash),
         size: g.size,
         members: g.members.iter().map(member_dto).collect(),

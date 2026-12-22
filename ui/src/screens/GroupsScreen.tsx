@@ -213,7 +213,10 @@ export function GroupsScreen({ api, onError, groups, selection, needsRescan, onT
                       </header>
                       {!isCollapsed && (
                         <>
-                          <p className="note group-keep-reason">{isDefaultKeep(selection, g) ? g.keepReason : S.groups.keepChosen}</p>
+                          {g.nameWarning && <p className="warn">{S.groups.nameWarning}</p>}
+                          <p className="note group-keep-reason">
+                            {(selection[g.id] ?? []).length === 0 ? S.groups.keepAll : isDefaultKeep(selection, g) ? g.keepReason : S.groups.keepChosen}
+                          </p>
                           {hasLocked && <p className="note group-lock-note">{S.groups.cannotMark}</p>}
                           <ul>
                             {g.members.map((m) => {

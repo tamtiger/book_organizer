@@ -80,6 +80,7 @@ export interface GroupDto {
   keepDetails: KeepDetailDto[];
   reclaimableByVolume: Record<string, number>;
   reclaimableBytes: number;
+  nameWarning: boolean;
 }
 
 export interface SelectionDto {
@@ -149,6 +150,7 @@ export interface SimilarGroupDto {
 
 export interface SimilarReportDto {
   groups: SimilarGroupDto[];
+  dismissed: SimilarGroupDto[];
   comparisons: number;
   skippedBlocks: number;
   skippedFiles: number;

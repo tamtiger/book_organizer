@@ -66,6 +66,7 @@ export interface Api {
   markNewReviewed(): Promise<void>;
   similarGroups(): Promise<SimilarReportDto>;
   dismissSimilar(groupId: string): Promise<void>;
+  restoreSimilar(groupId: string): Promise<void>;
   settings(): Promise<SettingsDto>;
   saveSettings(s: SettingsDto): Promise<SettingsDto>;
   /** Opens Explorer with the file selected (only files known to the app). */
@@ -135,6 +136,7 @@ export async function createTauriApi(): Promise<Api> {
     undo: (batchId) => invoke("undo", { batchId }),
     similarGroups: () => invoke("similar_groups"),
     dismissSimilar: (groupId) => invoke("dismiss_similar", { groupId }),
+    restoreSimilar: (groupId) => invoke("restore_similar", { groupId }),
     settings: () => invoke("get_settings"),
     saveSettings: (settings) => invoke("save_settings", { settings }),
     reveal: (path) => invoke("reveal", { path }),

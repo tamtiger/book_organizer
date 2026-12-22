@@ -97,6 +97,8 @@ pub struct GroupDto {
     pub keep_details: Vec<KeepDetailDto>,
     pub reclaimable_by_volume: BTreeMap<String, u64>,
     pub reclaimable_bytes: u64,
+    /// The copies are named as different volumes or parts: one may be a wrong download.
+    pub name_warning: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -191,6 +193,8 @@ pub struct SimilarGroupDto {
 #[serde(rename_all = "camelCase")]
 pub struct SimilarReportDto {
     pub groups: Vec<SimilarGroupDto>,
+    /// Groups the user marked "not a duplicate"; they can be restored.
+    pub dismissed: Vec<SimilarGroupDto>,
     pub comparisons: u64,
     pub skipped_blocks: u64,
     pub skipped_files: u64,

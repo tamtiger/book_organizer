@@ -98,11 +98,13 @@ export async function withApp(name, run) {
       return page;
     };
     await launch();
-    const restart = async () => {
+    /** `between(dataDir)` runs while the app is closed. */
+    const restart = async (between) => {
       await browser.close();
       const gone = new Promise((done) => app.once("exit", done));
       killTree(app);
       await gone;
+      await between?.(data);
       return launch();
     };
     const nav = (label) => page.getByRole("navigation").getByRole("button", { name: label, exact: true }).click();
@@ -129,7 +131,11 @@ export async function withApp(name, run) {
     await browser?.close().catch(() => {});
     killTree(app);
     killTree(vite);
-    rmSync(tmp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+    try {
+      rmSync(tmp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+    } catch {
+      console.log("không xóa được thư mục tạm của lần chạy này");
+    }
   }
   if (consoleErrors.length) console.log(`CONSOLE ERRORS (${consoleErrors.length}):`, consoleErrors.slice(0, 5));
   console.log(failures.length ? `FAILED: ${failures.length}` : "OK");

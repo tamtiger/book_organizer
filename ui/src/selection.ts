@@ -7,7 +7,8 @@ export type Selection = Record<string, number[]>;
 export function defaultSelection(groups: GroupDto[]): Selection {
   const sel: Selection = {};
   for (const g of groups) {
-    sel[g.id] = g.members.filter((_, i) => i !== g.keepIndex).map((m) => m.id);
+    // copies named as different parts are not marked: one of them may be a wrong download
+    sel[g.id] = g.nameWarning ? [] : g.members.filter((_, i) => i !== g.keepIndex).map((m) => m.id);
   }
   return sel;
 }

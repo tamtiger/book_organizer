@@ -278,11 +278,14 @@ impl Service {
         let store = self.store()?;
         let settings = Settings::load(&store).map_err(store_err)?;
         let dismissed = self.dismissed(&store)?;
-        let r = similar_groups(&store, &settings.params(), &settings.keep_rules(), &dismissed).map_err(store_err)?;
-        let mut groups: Vec<SimilarGroupDto> = r.groups.iter().map(similar_dto).collect();
-        groups.sort_by(|a, b| b.members.len().cmp(&a.members.len()).then_with(|| a.id.cmp(&b.id)));
+        let r = similar_groups(&store, &settings.params(), &settings.keep_rules(), &Default::default())
+            .map_err(store_err)?;
+        let mut all: Vec<SimilarGroupDto> = r.groups.iter().map(similar_dto).collect();
+        all.sort_by(|a, b| b.members.len().cmp(&a.members.len()).then_with(|| a.id.cmp(&b.id)));
+        let (hidden, groups) = all.into_iter().partition(|g| dismissed.contains(&g.id));
         Ok(SimilarReportDto {
             groups,
+            dismissed: hidden,
             comparisons: r.stats.comparisons,
             skipped_blocks: r.stats.skipped_blocks,
             skipped_files: r.stats.skipped_files,
@@ -311,6 +314,15 @@ impl Service {
         store
             .conn()
             .execute("INSERT OR IGNORE INTO dismissals (key) VALUES (?1)", [group_id])
+            .map_err(sqlite_err)?;
+        Ok(())
+    }
+
+    /// Takes back "not a duplicate": the group is listed again.
+    pub fn restore_similar(&self, group_id: &str) -> Result<(), ErrorDto> {
+        self.store()?
+            .conn()
+            .execute("DELETE FROM dismissals WHERE key = ?1", [group_id])
             .map_err(sqlite_err)?;
         Ok(())
     }

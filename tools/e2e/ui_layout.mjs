@@ -44,13 +44,12 @@ await withApp("layout", async ({ page, nav, invoke, check, scan, reload, until, 
       await page.getByRole("button", { name: "Xem trước di chuyển" }).click();
       await page.getByRole("checkbox", { name: /^Di chuyển / }).first().waitFor();
     },
-    "Nhóm trùng": async () => page.getByText("ban sao.pdf").locator("visible=true").first().waitFor(),
-    "Kế hoạch": async () => page.getByText("ban sao.pdf").locator("visible=true").first().waitFor(),
+    "Trùng lặp": async () => page.getByText("ban sao.pdf").locator("visible=true").first().waitFor(),
   };
-  for (const screen of ["Thư mục và quét", "Đổi tên", "Phân loại", "Nhóm trùng", "Kế hoạch", "Lịch sử", "Cài đặt"]) {
+  for (const screen of ["Thư mục và quét", "Đổi tên", "Phân loại", "Trùng lặp", "Lịch sử", "Cài đặt"]) {
     await nav(screen);
     await preview[screen]?.();
-    if (screen === "Phân loại" || screen === "Nhóm trùng") continue; // their layouts are later tasks
+    if (screen === "Phân loại" || screen === "Trùng lặp") continue; // their layouts are later tasks
     for (const width of [900, 1180]) {
       await page.setViewportSize({ width, height: 800 });
       for (const theme of ["dark", "light"]) {

@@ -28,7 +28,7 @@ const mkGroup = (id: string, name: string, ids: number[]): GroupDto => ({
   id,
   size: 100,
   members: ids.map((i) => ({ id: i, path: `D:\\Sach\\${i}\\${name}`, size: 100, mtimeSecs: 1_600_000_000, volumeId: "V", ext: "pdf" })),
-  keepIndex: 0,
+  keepIndex: 0, nameWarning: false,
   keepReason: "giữ bản cũ nhất",
   keepDetails: ids.map((i, rank) => ({
     memberId: i,
@@ -147,7 +147,8 @@ describe("B2: quét xong không đặt lại lựa chọn của người dùng",
     render(<App api={api} />);
     await waitFor(() => expect(handlers).not.toBeNull());
     act(() => handlers!.onFinished(DONE_SCAN));
-    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
+    await user.click(screen.getByRole("button", { name: "Giống hệt" }));
     const box = (i: number) => screen.findByRole("checkbox", { name: `Bỏ bản này: D:\\Sach\\${i}\\a.pdf` });
     expect(await box(2)).toBeChecked();
     await user.click(await box(2)); // the user keeps copy 2
@@ -179,7 +180,8 @@ describe("F7: chỉ quét do watcher mới giữ dấu chọn", () => {
     render(<App api={api} />);
     await waitFor(() => expect(handlers).not.toBeNull());
     act(() => handlers!.onFinished(DONE_SCAN)); // first load: watcher-style
-    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
+    await user.click(screen.getByRole("button", { name: "Giống hệt" }));
     const box = (i: number) => screen.findByRole("checkbox", { name: boxName(i) });
     await user.click(await box(2)); // the user keeps copy 2
     expect(await box(2)).not.toBeChecked();
@@ -192,7 +194,8 @@ describe("F7: chỉ quét do watcher mới giữ dấu chọn", () => {
     await user.type(screen.getByPlaceholderText(/Dán đường dẫn/), "D:\\Sach{Enter}");
     await user.click(screen.getByRole("button", { name: "Bắt đầu quét" }));
     finish();
-    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
+    await user.click(screen.getByRole("button", { name: "Giống hệt" }));
     expect(await box(2)).toBeChecked();
   });
 
@@ -202,7 +205,8 @@ describe("F7: chỉ quét do watcher mới giữ dấu chọn", () => {
     await user.type(screen.getByPlaceholderText(/Dán đường dẫn/), "D:\\Sach{Enter}");
     await user.click(screen.getByRole("button", { name: "Bắt đầu quét" }));
     finish();
-    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
+    await user.click(screen.getByRole("button", { name: "Giống hệt" }));
     await user.click(await box(2));
     expect(await box(2)).not.toBeChecked();
     finish(); // the watcher
@@ -215,7 +219,8 @@ describe("F7: chỉ quét do watcher mới giữ dấu chọn", () => {
     await user.click(await screen.findByRole("button", { name: "Đưa xuống: epub" }));
     await user.click(screen.getByRole("button", { name: "Lưu" }));
     expect(await screen.findByText("Đã lưu")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
+    await user.click(screen.getByRole("button", { name: "Giống hệt" }));
     expect(await box(2)).toBeChecked();
     expect(api).toBeDefined();
   });
@@ -228,7 +233,8 @@ describe("F7: chỉ quét do watcher mới giữ dấu chọn", () => {
     await user.type(input, "30");
     await user.click(screen.getByRole("button", { name: "Lưu" }));
     expect(await screen.findByText("Đã lưu")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
+    await user.click(screen.getByRole("button", { name: "Giống hệt" }));
     expect(await box(2)).not.toBeChecked();
   });
 });
@@ -489,6 +495,7 @@ describe("Nút Hủy lô", () => {
     render(<App api={api} />);
     await waitFor(() => expect(handlers).not.toBeNull());
     act(() => handlers!.onFinished(DONE_SCAN));
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
     await user.click(screen.getByRole("button", { name: "Kế hoạch" }));
     await screen.findByText(/2 thao tác/);
     expect(cancelBtn()).not.toBeInTheDocument();
@@ -539,6 +546,7 @@ describe("Hộp thoại xác nhận: focus, Tab, Escape", () => {
     render(<App api={api} />);
     await waitFor(() => expect(handlers).not.toBeNull());
     act(() => handlers!.onFinished(DONE_SCAN));
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
     await user.click(screen.getByRole("button", { name: "Kế hoạch" }));
     await screen.findByText(/1 thao tác/);
     const opener = screen.getByRole("button", { name: "Áp dụng" });
@@ -598,7 +606,8 @@ describe("Tên accessible và trạng thái lỗi", () => {
     render(<App api={api} />);
     await waitFor(() => expect(handlers).not.toBeNull());
     act(() => handlers!.onFinished(DONE_SCAN));
-    await user.click(screen.getByRole("button", { name: "Nhóm trùng" }));
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
+    await user.click(screen.getByRole("button", { name: "Giống hệt" }));
     await screen.findByText("3 bản");
     const names = screen.getAllByRole("checkbox").map((c) => c.getAttribute("aria-label"));
     expect(new Set(names).size).toBe(3);
@@ -609,10 +618,11 @@ describe("Tên accessible và trạng thái lỗi", () => {
     const similarGroups = vi
       .fn()
       .mockRejectedValueOnce({ code: "store_error", message: "Lỗi cơ sở dữ liệu." })
-      .mockResolvedValueOnce({ groups: [], comparisons: 0, skippedBlocks: 0, skippedFiles: 0 });
+      .mockResolvedValueOnce({ groups: [], dismissed: [], comparisons: 0, skippedBlocks: 0, skippedFiles: 0 });
     const api = makeApi({ similarGroups });
     const user = userEvent.setup();
     render(<App api={api} />);
+    await user.click(screen.getByRole("button", { name: "Trùng lặp" }));
     await user.click(screen.getByRole("button", { name: "Nghi trùng" }));
     expect(await screen.findByText("Không tải được danh sách nghi trùng.")).toBeInTheDocument();
     expect(screen.queryByText("Đang tải…")).not.toBeInTheDocument();

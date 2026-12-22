@@ -3,6 +3,7 @@ import type { Api } from "../api";
 import { baseName, formatBytes, formatDate } from "../format";
 import { useReloadWhenStale } from "../useStale";
 import { S } from "../strings";
+import { Pager } from "../ui/Pager";
 import type { SimilarGroupDto, SimilarReportDto } from "../types";
 
 interface Props {
@@ -13,10 +14,13 @@ interface Props {
   version: number;
 }
 
+const PAGE = 20;
+
 // Review only: there is deliberately no delete or move action on this screen.
 export function SimilarScreen({ api, onError, active, version }: Props) {
   const [report, setReport] = useState<SimilarReportDto | null>(null);
   const [filter, setFilter] = useState<string>("all");
+  const [asked, setPage] = useState(0);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
@@ -34,19 +38,31 @@ export function SimilarScreen({ api, onError, active, version }: Props) {
   }, [load]);
   useReloadWhenStale(version, active, false, load);
 
-  const shown = useMemo(
-    () => {
-      const kindsLeft = new Set<string>((report?.groups ?? []).map((g) => g.kind));
-      const f = filter === "all" || kindsLeft.has(filter) ? filter : "all";
-      return (report?.groups ?? []).filter((g) => f === "all" || g.kind === f);
-    },
-    [report, filter],
-  );
+  const kinds = useMemo(() => Object.keys(S.similar.kind).filter((k) => report?.groups.some((g) => g.kind === k)), [report]);
+  const hidden = report?.dismissed.length ?? 0;
+  // a filter with nothing left behind it falls back to the whole list
+  const activeFilter = filter === "all" || (filter === "dismissed" && hidden > 0) || kinds.includes(filter) ? filter : "all";
+  const shown = (activeFilter === "dismissed" ? report?.dismissed : report?.groups.filter((g) => activeFilter === "all" || g.kind === activeFilter)) ?? [];
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE));
+  const page = Math.min(asked, pages - 1);
+  const pick = (f: string) => {
+    setFilter(f);
+    setPage(0);
+  };
 
   const dismiss = async (g: SimilarGroupDto) => {
     try {
       await api.dismissSimilar(g.id);
-      setReport((r) => (r ? { ...r, groups: r.groups.filter((x) => x.id !== g.id) } : r));
+      setReport((r) => (r ? { ...r, groups: r.groups.filter((x) => x.id !== g.id), dismissed: [...r.dismissed, g] } : r));
+    } catch (e) {
+      onError(e);
+    }
+  };
+
+  const restore = async (g: SimilarGroupDto) => {
+    try {
+      await api.restoreSimilar(g.id);
+      await load();
     } catch (e) {
       onError(e);
     }
@@ -74,26 +90,29 @@ export function SimilarScreen({ api, onError, active, version }: Props) {
       </section>
     );
   }
-  const kinds = Object.keys(S.similar.kind).filter((k) => report.groups.some((g) => g.kind === k));
-  const activeFilter = filter === "all" || kinds.includes(filter) ? filter : "all";
   return (
     <section aria-labelledby="similar-title">
       <h2 id="similar-title">{S.similar.title}</h2>
       <p className="note">{S.similar.intro}</p>
       {report.skippedBlocks > 0 && <p className="warn">{S.similar.skipped(report.skippedBlocks, report.skippedFiles)}</p>}
-      {report.groups.length === 0 ? (
+      {report.groups.length === 0 && hidden === 0 ? (
         <p className="positive">{S.similar.empty}</p>
       ) : (
         <>
           <div className="filters" role="group" aria-label={S.similar.filterBy}>
             {["all", ...kinds].map((k) => (
-              <button key={k} aria-pressed={activeFilter === k} onClick={() => setFilter(k)}>
+              <button key={k} aria-pressed={activeFilter === k} onClick={() => pick(k)}>
                 {k === "all" ? S.similar.filterAll : S.similar.kind[k]}
               </button>
             ))}
+            {hidden > 0 && (
+              <button aria-pressed={activeFilter === "dismissed"} onClick={() => pick("dismissed")}>
+                {S.similar.dismissed(hidden)}
+              </button>
+            )}
           </div>
           <ul className="groups">
-            {shown.map((g) => (
+            {shown.slice(page * PAGE, (page + 1) * PAGE).map((g) => (
               <li key={g.id} className="group">
                 <header>
                   <strong>{S.similar.kind[g.kind] ?? g.kind}</strong>
@@ -127,10 +146,15 @@ export function SimilarScreen({ api, onError, active, version }: Props) {
                     </li>
                   ))}
                 </ul>
-                <button onClick={() => dismiss(g)}>{S.similar.dismiss}</button>
+                {activeFilter === "dismissed" ? (
+                  <button onClick={() => restore(g)}>{S.similar.restore}</button>
+                ) : (
+                  <button onClick={() => dismiss(g)}>{S.similar.dismiss}</button>
+                )}
               </li>
             ))}
           </ul>
+          <Pager page={page} pages={pages} total={shown.length} onPage={setPage} />
         </>
       )}
     </section>

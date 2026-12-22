@@ -22,7 +22,7 @@ const mkGroup = (id: string, ids: number[]): GroupDto => ({
   id,
   size: 100,
   members: ids.map((i) => ({ id: i, path: `D:\\Sach\\${i}\\a.pdf`, size: 100, mtimeSecs: 1_600_000_000, volumeId: "V", ext: "pdf" })),
-  keepIndex: 0,
+  keepIndex: 0, nameWarning: false,
   keepReason: "giữ bản cũ nhất",
   keepDetails: ids.map((i, rank) => ({
     memberId: i,
@@ -63,7 +63,8 @@ async function boot(over: Partial<Api> = {}) {
 }
 
 async function applyFromPlan(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(nav("Nhóm trùng"));
+  await user.click(nav("Trùng lặp"));
+  await user.click(nav("Giống hệt"));
   await user.click(await screen.findByRole("button", { name: "Xem kế hoạch" }));
   const apply = await screen.findByRole("button", { name: "Áp dụng" });
   await waitFor(() => expect(apply).toBeEnabled());
@@ -92,7 +93,8 @@ describe("R4: lỗi áp dụng bị từ chối trước khi chạy", () => {
     });
     await applyFromPlan(user);
     expect(await screen.findByRole("alert")).toHaveTextContent("bị từ chối");
-    await user.click(nav("Nhóm trùng"));
+    await user.click(nav("Trùng lặp"));
+    await user.click(nav("Giống hệt"));
     expect(screen.getByRole("checkbox", { name: boxName(2) })).toBeEnabled();
     expect(screen.getByRole("checkbox", { name: boxName(2) })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: boxName(1) })).not.toBeChecked();
@@ -108,7 +110,8 @@ describe("R4: lỗi áp dụng bị từ chối trước khi chạy", () => {
     });
     await applyFromPlan(user);
     await screen.findByRole("alert");
-    await user.click(nav("Nhóm trùng"));
+    await user.click(nav("Trùng lặp"));
+    await user.click(nav("Giống hệt"));
     expect(screen.getByRole("checkbox", { name: boxName(2) })).toBeDisabled();
     expect(screen.getByText(/Hãy quét lại để cập nhật/)).toBeInTheDocument();
   });
@@ -121,7 +124,8 @@ describe("R4: lỗi áp dụng bị từ chối trước khi chạy", () => {
     });
     await applyFromPlan(user);
     await screen.findByRole("alert");
-    await user.click(nav("Nhóm trùng"));
+    await user.click(nav("Trùng lặp"));
+    await user.click(nav("Giống hệt"));
     expect(screen.getByRole("checkbox", { name: boxName(2) })).toBeDisabled();
   });
 });
@@ -240,7 +244,7 @@ describe("R5: dữ liệu cũ không làm mất trạng thái màn đang chạy"
   });
 
   it("never loads Nghi trùng for a screen that was not opened", async () => {
-    const similarGroups = vi.fn(async () => ({ groups: SIMILAR, comparisons: 5, skippedBlocks: 0, skippedFiles: 0 }));
+    const similarGroups = vi.fn(async () => ({ groups: SIMILAR, dismissed: [], comparisons: 5, skippedBlocks: 0, skippedFiles: 0 }));
     const { user, handlers } = await boot({ apply: async () => result(), similarGroups });
     await saveSettings(user);
     await applyFromPlan(user);
@@ -252,17 +256,20 @@ describe("R5: dữ liệu cũ không làm mất trạng thái màn đang chạy"
   });
 
   it("reloads a hidden Nghi trùng only when it is opened again", async () => {
-    const similarGroups = vi.fn(async () => ({ groups: SIMILAR, comparisons: 5, skippedBlocks: 0, skippedFiles: 0 }));
+    const similarGroups = vi.fn(async () => ({ groups: SIMILAR, dismissed: [], comparisons: 5, skippedBlocks: 0, skippedFiles: 0 }));
     const { user } = await boot({ similarGroups });
+    await user.click(nav("Trùng lặp"));
     await user.click(nav("Nghi trùng"));
     await screen.findByText("Dune.epub");
     expect(similarGroups).toHaveBeenCalledTimes(1);
     await saveSettings(user);
     expect(similarGroups).toHaveBeenCalledTimes(1);
+    await user.click(nav("Trùng lặp"));
     await user.click(nav("Nghi trùng"));
     await waitFor(() => expect(similarGroups).toHaveBeenCalledTimes(2));
     // opening it again without a new change does not reload
     await user.click(nav("Cài đặt"));
+    await user.click(nav("Trùng lặp"));
     await user.click(nav("Nghi trùng"));
     expect(similarGroups).toHaveBeenCalledTimes(2);
   });

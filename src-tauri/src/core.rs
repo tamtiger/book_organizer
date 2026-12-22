@@ -288,6 +288,10 @@ impl Core {
         self.service.similar_groups()
     }
 
+    pub fn restore_similar(&self, group_id: &str) -> Result<(), ErrorDto> {
+        self.service.restore_similar(group_id)
+    }
+
     pub fn dismiss_similar(&self, group_id: &str) -> Result<(), ErrorDto> {
         self.service.dismiss_similar(group_id)
     }
