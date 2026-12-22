@@ -1,0 +1,248 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261222-211905-classify-screen",
+  "epicId": "20261222-211848-ui-test-roadmap",
+  "title": "Màn Phân loại mới theo hướng A",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Màn Phân loại ba cột (cây chủ đề, bảng sách, chi tiết) với nút \"Đúng\" để nhận gợi ý từng cuốn; tách component lớn (F7, F14).",
+  "nonGoals": [
+    "Không đổi thuật toán phân loại.",
+    "Không làm chế độ duyệt dạng thẻ (hướng B)."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Ở 1180 px thấy đồng thời cây chủ đề thu gọn được, bảng ít nhất 8 sách và khung chi tiết; ở 900 px bảng sách vẫn thấy ngay khi mở màn, cây chủ đề mở bằng nút.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Sách có gợi ý hiện lý do và nút \"Đúng\"; bấm thì sách được gán tay với chủ đề đó và chuyển sang dòng kế.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Bảng phân trang 100 dòng: ở bất kỳ trang nào số dòng trong DOM không quá 100; lựa chọn giữ qua trang.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Mọi thao tác hiện có (gán, ghi nhớ, gán cả thư mục, thẻ, gỡ gán, loại trừ, khôi phục, nhóm tự động, sách mới, CSV, di chuyển) vẫn làm được.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Duyệt được danh sách, chọn và nhận gợi ý chỉ bằng bàn phím, có vòng focus nhìn thấy được.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "ui/src/screens/OrganizeScreen.tsx",
+    "ui/src/screens/organize",
+    "ui/src/ui"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "chk-1",
+      "description": "Test UI màn Phân loại",
+      "command": "npm --prefix ui run test -- tests/organize.test.tsx tests/newbooks.test.tsx tests/clusters.test.tsx tests/review-ui.test.tsx tests/polish.test.tsx",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-2",
+      "description": "Chạy app thật: bố cục, nhận gợi ý, phân trang, bàn phím",
+      "command": "node tools/e2e/ui_organize.mjs",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-suite",
+      "description": "Toàn bộ test Rust",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Toàn bộ test UI và kiểm tra kiểu",
+      "command": "bash -c \"npm --prefix ui run test && npm --prefix ui run build\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy và định dạng",
+      "command": "bash -c \"cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-chk-1-1",
+      "checkId": "chk-1",
+      "recordedAt": "2026-12-22T22:19:06.439+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm --prefix ui run test -- tests/organize.test.tsx tests/newbooks.test.tsx tests/clusters.test.tsx tests/review-ui.test.tsx tests/polish.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "58d0b5616c6831e418ae86b5aba5086804f5191cb4878bf56b76e6edf206b7ef",
+      "durationMs": 10663
+    },
+    {
+      "id": "ev-chk-2-1",
+      "checkId": "chk-2",
+      "recordedAt": "2026-12-22T22:19:33.115+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node tools/e2e/ui_organize.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "4bb1a4bf16904cac4bcb9c69e04b3c22fa5b223f03cdd94f492e246f348b95c4",
+      "durationMs": 23083
+    },
+    {
+      "id": "ev-chk-suite-1",
+      "checkId": "chk-suite",
+      "recordedAt": "2026-12-22T22:20:43.336+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d84008fed987522d237b8c84377f4b63e75a158a4197e30d1b0299f2b4137164",
+      "durationMs": 66783
+    },
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-22T22:21:04.939+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c npm --prefix ui run test && npm --prefix ui run build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e76a2656be2225b832ffb8f6b75492b65eb1c9fa3a55af4b4be24859947c1b30",
+      "durationMs": 18055
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-22T22:21:19.960+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "e48be8aa8ddc7aa3403dce62d32d2080c0ec0e4ae5e6558a50a691c02cd91b7d",
+      "durationMs": 10492
+    }
+  ],
+  "createdAt": "2026-12-22T21:18:48.936+07:00",
+  "updatedAt": "2026-12-22T22:21:57.290+07:00",
+  "completedAt": "2026-12-22T22:21:57.290+07:00"
+}

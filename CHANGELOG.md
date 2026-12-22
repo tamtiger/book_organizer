@@ -4,6 +4,10 @@
 
 ## [Chưa phát hành]
 
+### Thay đổi (1.1.0-dev.6)
+- Màn Phân loại dùng bố cục ba cột: cây chủ đề (ẩn hiện được), bảng sách 100 dòng mỗi trang, khung chi tiết với lý do gợi ý và thao tác trên từng cuốn.
+- Nút "Đúng" nhận gợi ý từng cuốn rồi chuyển sang cuốn kế; duyệt được bằng phím mũi tên, Tab và Enter.
+
 ### Thay đổi (1.1.0-dev.5)
 - Điều hướng chia nhóm Chuẩn bị, Dọn dẹp, Hệ thống.
 - Bảng xem trước di chuyển: cột tên, thư mục đang ở, thư mục đích đọc được; bỏ chọn từng dòng; lọc dòng bị chặn.

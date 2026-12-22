@@ -58,7 +58,6 @@ describe("ac-1 bố cục hẹp và focus", () => {
     expect(bodies(css, ".filters")).toMatch(/flex-wrap:\s*wrap/);
   });
   it("does not stretch chips and buttons inside cards", () => {
-    expect(bodies(css, ".suggestions .card")).toMatch(/align-items:\s*flex-start/);
     expect(bodies(css, ".compare .card")).toMatch(/align-items:\s*flex-start/);
   });
   it("gives select and checkbox a focus ring", () => {

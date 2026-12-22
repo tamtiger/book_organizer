@@ -10,7 +10,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 ## Next task
 
-- `20261222-211905-classify-screen` — Màn Phân loại mới theo hướng A (`planning`)
+- `20261222-211906-duplicates-screen` — Gộp màn Trùng lặp và giảm báo sai (`planning`)
 
 ## Members (9 tasks)
 
@@ -21,7 +21,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 | 3 | `20261222-211902-trustworthy-rename` | Đổi tên không chọn sẵn tên đáng ngờ | `full` | `completed` |
 | 4 | `20261222-211903-restore-session` | Mở lại app vẫn còn thư mục và nhóm trùng | `full` | `completed` |
 | 5 | `20261222-211904-ui-foundation` | Nền UI mới và bảng xem trước di chuyển | `full` | `completed` |
-| 6 | `20261222-211905-classify-screen` | Màn Phân loại mới theo hướng A | `full` | `planning` |
+| 6 | `20261222-211905-classify-screen` | Màn Phân loại mới theo hướng A | `full` | `completed` |
 | 7 | `20261222-211906-duplicates-screen` | Gộp màn Trùng lặp và giảm báo sai | `full` | `planning` |
 | 8 | `20261222-211907-history-scan-settings` | Lịch sử, tiến độ quét và Cài đặt dễ hiểu | `full` | `planning` |
 | 9 | `20261222-211908-core-refactor` | Tách module core và bớt lặp ở lớp lệnh | `full` | `planning` |
@@ -60,7 +60,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 ### 6. `20261222-211905-classify-screen` — Màn Phân loại mới theo hướng A
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Màn Phân loại ba cột (cây chủ đề, bảng sách, chi tiết) với nút "Đúng" để nhận gợi ý từng cuốn; tách component lớn (F7, F14).
 - **Tiêu chí nghiệm thu:** 5 tiêu chí
 

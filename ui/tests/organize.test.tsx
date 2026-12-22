@@ -39,7 +39,7 @@ async function open(over: Partial<Api> = {}, firstTitle = "Clean Code") {
   const user = userEvent.setup();
   render(<App api={api} />);
   await user.click(screen.getByRole("button", { name: "Phân loại" }));
-  await screen.findByText(firstTitle);
+  await screen.findAllByText(firstTitle);
   return { api, user };
 }
 
@@ -117,18 +117,57 @@ describe("Phân loại", () => {
     await waitFor(() => expect(suggestions).toHaveBeenLastCalledWith(expect.objectContaining({ onlyScans: true })));
   });
 
-  it("loads more pages on demand", async () => {
-    const suggestions = vi.fn(async (f: { offset?: number }) => (f.offset ? page([sug(9, "Trang hai")], 2) : page([sug(1, "Clean Code")], 2)));
-    const { user } = await open({ suggestions });
-    await user.click(await screen.findByRole("button", { name: "Tải thêm" }));
-    expect(await screen.findByText("Trang hai")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Tải thêm" })).not.toBeInTheDocument();
+  it("shows 100 books a page and keeps the ticks of other pages", async () => {
+    const all = Array.from({ length: 150 }, (_, i) => sug(i + 1, `Sach ${i + 1}`));
+    const suggestions = vi.fn(async (f: { offset?: number }) => ({ ...page(all.slice(f.offset ?? 0, (f.offset ?? 0) + 100), 150) }));
+    const assign = vi.fn(async () => ({ assigned: 2, rulesAdded: 0 }));
+    const { user } = await open({ suggestions, assign }, "Sach 1");
+    await user.click(screen.getByRole("checkbox", { name: "Chọn Sach 1.pdf" }));
+    await user.click(screen.getByRole("button", { name: "Trang sau" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Chọn Sach 101.pdf" }));
+    expect(screen.getAllByRole("row")).toHaveLength(51);
+    expect(suggestions).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 100, limit: 100 }));
+    await user.selectOptions(screen.getByLabelText("Gán vào chủ đề"), "1");
+    await user.click(screen.getByRole("button", { name: "Gán" }));
+    expect(assign).toHaveBeenCalledWith({ fileIds: [1, 101], topicId: 1, remember: null });
+  });
+
+  it("takes a suggestion with Đúng and moves on to the next book", async () => {
+    const assign = vi.fn(async () => ({ assigned: 1, rulesAdded: 0 }));
+    const { user } = await open({ assign });
+    await user.click(screen.getByRole("button", { name: "Đúng: Clean Code.pdf" }));
+    expect(assign).toHaveBeenCalledWith({ fileIds: [1], topicId: 1, remember: null });
+    const detail = screen.getByRole("region", { name: "Chi tiết sách" });
+    await waitFor(() => expect(within(detail).getByRole("heading", { name: "Mắt biếc" })).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Đúng: scan_01.pdf" })).not.toBeInTheDocument();
+  });
+
+  it("walks the list with the arrow keys and accepts from the keyboard", async () => {
+    const assign = vi.fn(async () => ({ assigned: 1, rulesAdded: 0 }));
+    const { user } = await open({ assign });
+    screen.getByRole("button", { name: "Clean Code" }).focus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("button", { name: "Mắt biếc" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Đúng: Mắt biếc.pdf" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(assign).toHaveBeenCalledWith({ fileIds: [2], topicId: 2, remember: null });
+  });
+
+  it("can hide and show the topic tree", async () => {
+    const { user } = await open();
+    const toggle = screen.getByRole("button", { name: "Chủ đề" });
+    await user.click(toggle);
+    expect(screen.queryByRole("button", { name: "Lập trình (1)" })).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(screen.getByRole("button", { name: "Lập trình (1)" })).toBeInTheDocument();
   });
 
   it("loads a cover only when asked", async () => {
     const thumbnail = vi.fn(async () => "data:image/png;base64,AA==");
     const { user } = await open({ thumbnail });
     expect(thumbnail).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "scan_01" }));
     await user.click(screen.getByRole("button", { name: "Xem bìa" }));
     expect(await screen.findByAltText("Bìa scan_01.pdf")).toBeInTheDocument();
     expect(thumbnail).toHaveBeenCalledWith(3);
@@ -202,7 +241,7 @@ describe("Phân loại", () => {
     const user = userEvent.setup();
     render(<App api={api} />);
     await user.click(screen.getByRole("button", { name: "Phân loại" }));
-    await screen.findByText("Clean Code");
+    await screen.findAllByText("Clean Code");
     expect(await screen.findByRole("button", { name: "Cha (1)" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Con (1)" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Đổi tên Cha" })).toBeInTheDocument();
@@ -225,7 +264,7 @@ describe("Phân loại", () => {
     const user = userEvent.setup();
     render(<App api={api} />);
     await user.click(screen.getByRole("button", { name: "Phân loại" }));
-    await screen.findByText("Truyện");
+    await screen.findAllByText("Truyện");
     expect(screen.getByText("Thể loại truyện")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Thể loại truyện \(/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tiên hiệp (1)" })).toBeInTheDocument();

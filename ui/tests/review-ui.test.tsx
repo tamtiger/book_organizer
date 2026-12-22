@@ -168,7 +168,7 @@ describe("R5: dữ liệu cũ không làm mất trạng thái màn đang chạy"
     const user = userEvent.setup();
     render(<App api={api} />);
     await user.click(nav("Phân loại"));
-    await screen.findByText("Clean Code.pdf");
+    await screen.findAllByText("Clean Code.pdf");
     await user.click(screen.getByRole("checkbox", { name: "Chọn Clean Code.pdf" }));
     await user.click(screen.getByRole("button", { name: "Xem trước di chuyển" }));
     await user.click(await screen.findByRole("button", { name: "Áp dụng di chuyển" }));
@@ -304,7 +304,7 @@ describe("R7: không có gì để hoàn tác", () => {
     const user = userEvent.setup();
     render(<App api={api} />);
     await user.click(nav("Phân loại"));
-    await screen.findByText("Clean Code.pdf");
+    await screen.findAllByText("Clean Code.pdf");
     await user.click(screen.getByRole("checkbox", { name: "Chọn Clean Code.pdf" }));
     await user.click(screen.getByRole("button", { name: "Xem trước di chuyển" }));
     await user.click(await screen.findByRole("button", { name: "Áp dụng di chuyển" }));

@@ -73,7 +73,7 @@ async function openOrganize(over: Partial<Api> = {}, first = "Clean Code") {
   const user = userEvent.setup();
   render(<App api={api} />);
   await user.click(screen.getByRole("button", { name: "Phân loại" }));
-  await screen.findByText(first);
+  await screen.findAllByText(first);
   return { api, user };
 }
 
@@ -374,10 +374,10 @@ describe("m8: thứ tự phản hồi", () => {
     await user.click(screen.getByRole("button", { name: /^Cao/ }));
     await waitFor(() => expect(pending).toHaveLength(2));
     await act(async () => pending[1]!.d.resolve(page([sug(1, "Moi")])));
-    await screen.findByText("Moi");
+    await screen.findAllByText("Moi");
     await act(async () => pending[0]!.d.resolve(page([sug(2, "Cu")])));
     expect(screen.queryByText("Cu")).not.toBeInTheDocument();
-    expect(screen.getByText("Moi")).toBeInTheDocument();
+    expect(screen.getAllByText("Moi").length).toBeGreaterThan(0);
   });
 });
 
