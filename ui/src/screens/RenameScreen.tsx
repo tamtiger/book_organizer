@@ -7,7 +7,7 @@ import { CancelBatch } from "./CancelBatch";
 import { RuleFields } from "./RuleFields";
 import { useFocusWhen } from "../useFocus";
 import { useReloadWhenStale } from "../useStale";
-import type { ApplyResultDto, RenamePlanDto, RenameRule, RulesetDto, SuggestionDto } from "../types";
+import type { ApplyResultDto, RenamePlanDto, RenameRowDto as RenameRow, RenameRule, RulesetDto, SuggestionDto } from "../types";
 import { ConfirmDialog } from "../ConfirmDialog";
 
 const PAGE = 100;
@@ -39,6 +39,9 @@ export function RenameScreen({ api, onError, active, version }: Props) {
   const [ruleError, setRuleError] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [excluded, setExcluded] = useState<Set<number>>(new Set());
+  // doubtful rows are off until ticked; the tick is for that very name and lapses when it changes
+  const [approved, setApproved] = useState<Set<string>>(new Set());
+  const [onlyDoubt, setOnlyDoubt] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<ApplyResultDto | null>(null);
   const [undoNote, setUndoNote] = useState<string | null>(null);
@@ -171,14 +174,31 @@ export function RenameScreen({ api, onError, active, version }: Props) {
     });
 
   const stale = previewing || ruleError !== null; // the table on screen is not the one for the rules as they are now
-  const toApply = (plan?.rows ?? []).filter((r) => r.status === "changed" && !excluded.has(r.fileId));
+  const approval = (r: RenameRow) => `${r.fileId}:${r.newName}`;
+  const used = (r: RenameRow) => r.status === "changed" && (r.doubt ? approved.has(approval(r)) : !excluded.has(r.fileId));
+  const toApply = (plan?.rows ?? []).filter(used);
+  const doubtful = (plan?.rows ?? []).filter((r) => r.doubt);
+  const listed = onlyDoubt && doubtful.length > 0 ? doubtful : (plan?.rows ?? []);
+  const toggleRow = (r: RenameRow) => {
+    const flip = <T,>(cur: Set<T>, key: T) => {
+      const n = new Set(cur);
+      if (!n.delete(key)) n.add(key);
+      return n;
+    };
+    if (r.doubt) setApproved((cur) => flip(cur, approval(r)));
+    else setExcluded((cur) => flip(cur, r.fileId));
+  };
 
   const apply = async () => {
     setConfirming(false);
     setBusy(true);
     try {
       // all previewed ids + the unticked ones: the numbering then matches what was previewed
-      const r = await api.applyRename({ fileIds: (plan?.rows ?? []).map((x) => x.fileId), rules: activeRules, excludeIds: [...excluded] });
+      const r = await api.applyRename({
+        fileIds: (plan?.rows ?? []).map((x) => x.fileId),
+        rules: activeRules,
+        excludeIds: (plan?.rows ?? []).filter((x) => excluded.has(x.fileId) || (x.doubt && !approved.has(approval(x)))).map((x) => x.fileId),
+      });
       setResult(r);
       setUndoNote(null);
       setUndone(false);
@@ -313,6 +333,14 @@ export function RenameScreen({ api, onError, active, version }: Props) {
       {plan && (
         <div aria-busy={stale} className={stale ? "dim" : undefined}>
           <p className="summary">{S.rename.summary(plan.changedCount, plan.unchangedCount, plan.missingCount, plan.blockedCount, plan.suffixedCount)}</p>
+          {doubtful.length > 0 && (
+            <p className="warn">
+              {S.rename.doubtSummary(doubtful.length)}{" "}
+              <label>
+                <input type="checkbox" checked={onlyDoubt} onChange={(e) => setOnlyDoubt(e.target.checked)} /> {S.rename.onlyDoubt}
+              </label>
+            </p>
+          )}
           <table>
             <thead>
               <tr>
@@ -323,23 +351,10 @@ export function RenameScreen({ api, onError, active, version }: Props) {
               </tr>
             </thead>
             <tbody>
-              {plan.rows.slice(0, rows).map((r) => (
+              {listed.slice(0, rows).map((r) => (
                 <tr key={r.fileId}>
                   <td>
-                    <input
-                      type="checkbox"
-                      aria-label={S.rename.useRow(r.oldName)}
-                      disabled={r.status !== "changed"}
-                      checked={r.status === "changed" && !excluded.has(r.fileId)}
-                      onChange={() =>
-                        setExcluded((cur) => {
-                          const n = new Set(cur);
-                          if (n.has(r.fileId)) n.delete(r.fileId);
-                          else n.add(r.fileId);
-                          return n;
-                        })
-                      }
-                    />
+                    <input type="checkbox" aria-label={S.rename.useRow(r.oldName)} disabled={r.status !== "changed"} checked={used(r)} onChange={() => toggleRow(r)} />
                   </td>
                   <td>{r.oldName}</td>
                   <td>{r.status === "changed" ? r.newName : "—"}</td>
@@ -348,14 +363,15 @@ export function RenameScreen({ api, onError, active, version }: Props) {
                     {r.status === "missing_data" && r.reason ? ` (${S.rename.missing(r.reason)})` : ""}
                     {r.status === "blocked" && r.reason ? ` (${S.organize.reason[r.reason] ?? r.reason})` : ""}
                     {r.suffixed ? ` (${S.rename.suffixed})` : ""}
+                    {r.doubt ? ` (${S.rename.doubt[r.doubt] ?? r.doubt})` : ""}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {plan.rows.length > rows && (
+          {listed.length > rows && (
             <p className="note">
-              {S.rename.rowsShown(rows, plan.rows.length)} <button onClick={() => setRows((n) => n + ROWS)}>{S.rename.moreRows}</button>
+              {S.rename.rowsShown(rows, listed.length)} <button onClick={() => setRows((n) => n + ROWS)}>{S.rename.moreRows}</button>
             </p>
           )}
           <button className="primary" disabled={toApply.length === 0 || busy || stale} onClick={() => setConfirming(true)}>

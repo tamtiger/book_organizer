@@ -1,0 +1,301 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261222-211902-trustworthy-rename",
+  "epicId": "20261222-211848-ui-test-roadmap",
+  "title": "Đổi tên không chọn sẵn tên đáng ngờ",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Tên mới lấy từ metadata rác được đánh dấu và không chọn sẵn; thông báo đếm file đúng (F4, F19).",
+  "nonGoals": [
+    "Không tra cứu ISBN hay nguồn ngoài.",
+    "Không đổi cú pháp mẫu."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Trong xem trước, dòng có tiêu đề mặc định của phần mềm (ví dụ \"New Microsoft Excel Worksheet\", \"Microsoft Word - x.docx\"), tiêu đề là tên tệp nháp, hoặc không chung từ nào đáng kể với tên cũ hiện lý do và không được chọn sẵn.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-2",
+        "ev-chk-3-2",
+        "ev-chk-lint-1",
+        "ev-chk-suite-2",
+        "ev-chk-ui-2"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Người dùng vẫn tự chọn được dòng đáng ngờ; \"Chọn tất cả\" trong xem trước không tự bật lại các dòng đó; thanh tổng kết nêu số dòng cần xem và lọc được riêng chúng.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-2-2",
+        "ev-chk-3-2",
+        "ev-chk-lint-1",
+        "ev-chk-suite-2",
+        "ev-chk-ui-2"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Hoàn tác một lô hoán đổi 2 file báo 2 file; \"Gỡ gán\" báo số file đã gỡ, không báo đã gán.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-2",
+        "ev-chk-2-2",
+        "ev-chk-lint-1",
+        "ev-chk-suite-2",
+        "ev-chk-ui-2"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/rename.rs",
+    "crates/core/src/service_rename.rs",
+    "ui/src/screens/OrganizeScreen.tsx",
+    "ui/src/screens/RenameScreen.tsx"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "chk-1",
+      "description": "Test core: chấm độ tin cậy tên mới và đếm khi hoàn tác",
+      "command": "cargo test -p bo_core --test rename --test rename_service --test rename_apply",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-2",
+      "description": "Test UI: chọn sẵn, lọc dòng cần xem, thông báo",
+      "command": "npm --prefix ui run test -- tests/rename.test.tsx tests/organize.test.tsx tests/contract.test.ts",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-3",
+      "description": "Chạy app thật: xem trước mẫu chuẩn trên tên rác",
+      "command": "node tools/e2e/ui_rename.mjs",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-suite",
+      "description": "Toàn bộ test Rust",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Toàn bộ test UI và kiểm tra kiểu",
+      "command": "bash -c \"npm --prefix ui run test && npm --prefix ui run build\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy và định dạng",
+      "command": "bash -c \"cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-chk-1-1",
+      "checkId": "chk-1",
+      "recordedAt": "2026-12-22T21:56:43.530+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test rename --test rename_service --test rename_apply — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "c2a7109efc286166eb946e87e432dcf8c5602b2abed1ecba8c2f24fad2d04f40",
+      "durationMs": 11154
+    },
+    {
+      "id": "ev-chk-2-1",
+      "checkId": "chk-2",
+      "recordedAt": "2026-12-22T21:56:53.225+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm --prefix ui run test -- tests/rename.test.tsx tests/organize.test.tsx tests/contract.test.ts — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "37f09683a9a221d49ceffe965a85a809f28c4e1e45fccc60c36116f4c328083d",
+      "durationMs": 7356
+    },
+    {
+      "id": "ev-chk-3-1",
+      "checkId": "chk-3",
+      "recordedAt": "2026-12-22T21:57:16.851+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node tools/e2e/ui_rename.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "713e37c67c48af791f7f00f8790ed7f856f367854ba30d07232ee13254bac42f",
+      "durationMs": 20972
+    },
+    {
+      "id": "ev-chk-suite-1",
+      "checkId": "chk-suite",
+      "recordedAt": "2026-12-22T21:58:21.454+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "ecf2429530a9e6f6c2fdefe3d0e3666774801d09c1d44977ee09d7e66dc800bb",
+      "durationMs": 61833
+    },
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-22T21:58:40.515+07:00",
+      "result": "fail",
+      "exitCode": 1,
+      "summary": "bash -c npm --prefix ui run test && npm --prefix ui run build — exit 1",
+      "artifactPaths": [],
+      "inputDigest": "e6e3d2cb885c92661b131656b22b8966efb33814b6049a60a790047a3e34ccc9",
+      "durationMs": 16571
+    },
+    {
+      "id": "ev-chk-2-2",
+      "checkId": "chk-2",
+      "recordedAt": "2026-12-22T21:59:04.456+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm --prefix ui run test -- tests/rename.test.tsx tests/organize.test.tsx tests/contract.test.ts — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "f708aa5d54f3f3c91d74b051921b580ec01d7c9e565128e21ec6241193e9050c",
+      "durationMs": 7364
+    },
+    {
+      "id": "ev-chk-1-2",
+      "checkId": "chk-1",
+      "recordedAt": "2026-12-22T21:59:08.126+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test rename --test rename_service --test rename_apply — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "4662c0f4c9e72e6df7a926d4f943b7392e15b39b4de60904e51d37de8f9415f1",
+      "durationMs": 1072
+    },
+    {
+      "id": "ev-chk-3-2",
+      "checkId": "chk-3",
+      "recordedAt": "2026-12-22T21:59:15.500+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node tools/e2e/ui_rename.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "89a02a5eb19638c9c04e5c2a1cd73c84f79d5a3280ea3d2155dc1c1dccbd2a45",
+      "durationMs": 4679
+    },
+    {
+      "id": "ev-chk-suite-2",
+      "checkId": "chk-suite",
+      "recordedAt": "2026-12-22T21:59:37.421+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "017672f6a9685505b11fe13542eb98160aa9dd0b07a557a1140594f589db9798",
+      "durationMs": 18976
+    },
+    {
+      "id": "ev-chk-ui-2",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-22T21:59:56.991+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c npm --prefix ui run test && npm --prefix ui run build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "7d3505033f1fde30c44ca960ed0ae35d4023733a7340db63c931cddb3382c56f",
+      "durationMs": 17031
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-22T22:00:07.919+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d605369dcfb805a753d2b9efe55ae2d47f811353e894d2db372be2d4713f82c5",
+      "durationMs": 8368
+    }
+  ],
+  "createdAt": "2026-12-22T21:18:48.936+07:00",
+  "updatedAt": "2026-12-22T22:00:22.150+07:00",
+  "completedAt": "2026-12-22T22:00:22.150+07:00"
+}

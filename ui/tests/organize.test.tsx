@@ -152,6 +152,7 @@ describe("Phân loại", () => {
     await user.click(screen.getByRole("checkbox", { name: "Chọn Clean Code.pdf" }));
     await user.click(screen.getByRole("button", { name: "Gỡ gán" }));
     expect(assign).toHaveBeenCalledWith({ fileIds: [1], topicId: null, remember: null });
+    expect(await screen.findByText("Đã gỡ gán 1 file.")).toBeInTheDocument();
   });
 
   it("accepts suggestions in bulk only after confirmation, and can take that back", async () => {

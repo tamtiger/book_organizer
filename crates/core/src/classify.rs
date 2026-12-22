@@ -193,30 +193,40 @@ fn folded_tokens_of(preserved: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// Whether a title is a placeholder or what an office program left behind.
+pub fn is_junk_title(title: &str) -> bool {
+    let lower: String = title.trim().nfc().collect::<String>().to_lowercase();
+    matches!(
+        lower.as_str(),
+        "tài liệu không có tiêu đề"
+            | "tài liệu chưa có tiêu đề"
+            | "không có tiêu đề"
+            | "không tiêu đề"
+            | "untitled"
+            | "untitled document"
+            | "no title"
+            | "document"
+            | "powerpoint presentation"
+            | "presentation1"
+            | "slide 1"
+    ) || [
+        "microsoft word -",
+        "microsoft powerpoint -",
+        "new microsoft ",
+        "bản sao của ",
+        "copy of ",
+    ]
+    .iter()
+    .any(|start| lower.starts_with(start))
+        || [".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".indd", ".pmd"]
+            .iter()
+            .any(|ext| lower.ends_with(ext))
+}
+
 /// A placeholder title must not hide the real name in the file name.
 pub fn effective_title(title: Option<&str>, path: &str) -> Option<String> {
     let title = title.map(str::trim).filter(|t| !t.is_empty());
-    let placeholder = title.is_some_and(|t| {
-        let lower: String = t.nfc().collect::<String>().to_lowercase();
-        matches!(
-            lower.as_str(),
-            "tài liệu không có tiêu đề"
-                | "tài liệu chưa có tiêu đề"
-                | "không có tiêu đề"
-                | "không tiêu đề"
-                | "untitled"
-                | "untitled document"
-                | "no title"
-                | "document"
-                | "powerpoint presentation"
-                | "presentation1"
-                | "slide 1"
-        ) || lower.starts_with("microsoft word -")
-            || lower.starts_with("microsoft powerpoint -")
-            || [".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".indd", ".pmd"]
-                .iter()
-                .any(|ext| lower.ends_with(ext))
-    });
+    let placeholder = title.is_some_and(is_junk_title);
     if let Some(t) = title.filter(|_| !placeholder) {
         return Some(t.to_string());
     }

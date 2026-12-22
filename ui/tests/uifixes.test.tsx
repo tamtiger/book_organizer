@@ -86,6 +86,7 @@ const row = (id: number, name: string, over: Partial<RenameRowDto> = {}): Rename
   reason: null,
   suffixed: false,
   truncated: false,
+  doubt: null,
   ...over,
 });
 const renamePlan = (rows: RenameRowDto[]): RenamePlanDto => ({

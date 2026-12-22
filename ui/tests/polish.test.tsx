@@ -114,7 +114,7 @@ const FILES = [file(1, "a_b.pdf"), file(2, "c_d.pdf")];
 const filesApi = (over: Partial<Api> = {}) =>
   makeApi({ suggestions: async () => ({ total: 2, counts: { high: 0, medium: 0, low: 2, assigned: 0 }, topicCounts: {}, newCount: 0, items: FILES }), ...over });
 
-const rrow = (id: number, o: string, n: string) => ({ fileId: id, path: `D:\\Sach\\${o}`, oldName: o, newName: n, status: "changed" as const, reason: null, suffixed: false, truncated: false });
+const rrow = (id: number, o: string, n: string) => ({ fileId: id, path: `D:\\Sach\\${o}`, oldName: o, newName: n, status: "changed" as const, reason: null, suffixed: false, truncated: false, doubt: null });
 const RPLAN = { rows: [rrow(1, "a_b.pdf", "a b.pdf"), rrow(2, "c_d.pdf", "c d.pdf")], changedCount: 2, unchangedCount: 0, missingCount: 0, blockedCount: 0, suffixedCount: 0 };
 
 async function openRename(over: Partial<Api> = {}) {

@@ -10,7 +10,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 ## Next task
 
-- `20261222-211902-trustworthy-rename` — Đổi tên không chọn sẵn tên đáng ngờ (`planning`)
+- `20261222-211903-restore-session` — Mở lại app vẫn còn thư mục và nhóm trùng (`planning`)
 
 ## Members (9 tasks)
 
@@ -18,7 +18,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 |---|---------|-------|------|--------|
 | 1 | `20261222-211900-confirm-destructive-actions` | Hỏi xác nhận trước mọi thao tác xóa | `full` | `completed` |
 | 2 | `20261222-211901-honest-classification` | Phân loại trung thực: gợi ý thay vì tự gán | `full` | `completed` |
-| 3 | `20261222-211902-trustworthy-rename` | Đổi tên không chọn sẵn tên đáng ngờ | `full` | `planning` |
+| 3 | `20261222-211902-trustworthy-rename` | Đổi tên không chọn sẵn tên đáng ngờ | `full` | `completed` |
 | 4 | `20261222-211903-restore-session` | Mở lại app vẫn còn thư mục và nhóm trùng | `full` | `planning` |
 | 5 | `20261222-211904-ui-foundation` | Nền UI mới và bảng xem trước di chuyển | `full` | `planning` |
 | 6 | `20261222-211905-classify-screen` | Màn Phân loại mới theo hướng A | `full` | `planning` |
@@ -42,7 +42,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 ### 3. `20261222-211902-trustworthy-rename` — Đổi tên không chọn sẵn tên đáng ngờ
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Tên mới lấy từ metadata rác được đánh dấu và không chọn sẵn; thông báo đếm file đúng (F4, F19).
 - **Tiêu chí nghiệm thu:** 3 tiêu chí
 

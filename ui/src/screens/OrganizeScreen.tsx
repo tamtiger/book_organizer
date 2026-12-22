@@ -185,7 +185,7 @@ export function OrganizeScreen({ api, onError, active, version }: Props) {
         topicId: clear ? null : (target as number),
         remember: clear || remember === "" ? null : remember,
       });
-      await done(r.assigned, r.rulesAdded);
+      await done(r.assigned, r.rulesAdded, clear ? S.organize.unassignedNote(r.assigned) : undefined);
     });
 
   const assignFolder = () =>

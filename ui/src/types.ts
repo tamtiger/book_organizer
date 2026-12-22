@@ -362,6 +362,8 @@ export interface RenameRowDto {
   suffixed: boolean;
   /** The new name was cut short to fit the path length limit. */
   truncated: boolean;
+  /** `junk_title` or `unrelated` when the new name should be checked before it is used. */
+  doubt: string | null;
 }
 
 export interface RenamePlanDto {

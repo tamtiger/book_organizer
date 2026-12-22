@@ -323,6 +323,7 @@ fn rename_dtos_have_stable_json() {
         reason: None,
         suffixed: true,
         truncated: false,
+        doubt: None,
     };
     let plan = RenamePlanDto {
         rows: vec![row],
@@ -334,7 +335,7 @@ fn rename_dtos_have_stable_json() {
     };
     assert_eq!(
         serde_json::to_value(&plan).unwrap(),
-        serde_json::json!({"rows": [{"fileId": 1, "path": "C:\\a.pdf", "oldName": "a.pdf", "newName": "b.pdf", "status": "changed", "reason": null, "suffixed": true, "truncated": false}],
+        serde_json::json!({"rows": [{"fileId": 1, "path": "C:\\a.pdf", "oldName": "a.pdf", "newName": "b.pdf", "status": "changed", "reason": null, "suffixed": true, "truncated": false, "doubt": null}],
             "changedCount": 1, "unchangedCount": 0, "missingCount": 0, "blockedCount": 0, "suffixedCount": 1})
     );
     let rs = RulesetDto {
@@ -349,4 +350,81 @@ fn rename_dtos_have_stable_json() {
     let r: RenameRequestDto =
         serde_json::from_str(r#"{"fileIds":[1],"rules":[{"type":"template","pattern":"{title}"}]}"#).unwrap();
     assert_eq!(r.file_ids, [1]);
+}
+
+#[test]
+fn names_taken_from_junk_or_unrelated_titles_are_marked_doubtful() {
+    let e = env();
+    let cases: [(&str, &str, Option<&str>); 7] = [
+        (
+            "ds ao SM 2025.epub",
+            "New Microsoft Excel Worksheet.xlsx",
+            Some("junk_title"),
+        ),
+        ("bao cao quy.epub", "Microsoft Word - ban nhap.doc", Some("junk_title")),
+        ("Khat Khao Hoc May.epub", "book_vn.md - Grip", Some("unrelated")),
+        (
+            "Luat kinh doanh bat dong san nha o sua doi.epub",
+            "Bản sao của Chúc mừng Tân Luật sư!",
+            Some("junk_title"),
+        ),
+        // what the file is called already, with its accents and author
+        ("clean code.epub", "Clean Code", None),
+        // a name that says nothing has nothing to lose
+        ("img-180708103737.epub", "Đắc Nhân Tâm", None),
+        // one squashed word that the new name spells out
+        ("DKTheMedicine.epub", "The Medicine Book", None),
+    ];
+    for (i, (file, title, _)) in cases.iter().enumerate() {
+        put(&e, file, &epub_full(title, "Au", &format!("id{i}"), "", ""));
+    }
+    scan(&e);
+    let names: Vec<&str> = cases.iter().map(|c| c.0).collect();
+    let plan = e.svc.rename_preview(&req(&e, &names, tpl())).unwrap();
+    for (file, title, doubt) in cases {
+        let row = plan.rows.iter().find(|r| r.old_name == file).unwrap();
+        assert_eq!(row.doubt.as_deref(), doubt, "{file} <- {title}");
+    }
+}
+
+#[test]
+fn a_rule_the_user_typed_is_never_doubted() {
+    let e = env();
+    put(&e, "Khat Khao Hoc May.bin", b"x");
+    scan(&e);
+    let rules = vec![Rule::FindReplace {
+        find: "Khat Khao Hoc May".into(),
+        replace: "Zzz".into(),
+        regex: false,
+        case_sensitive: false,
+    }];
+    let plan = e
+        .svc
+        .rename_preview(&req(&e, &["Khat Khao Hoc May.bin"], rules))
+        .unwrap();
+    assert_eq!(plan.rows[0].doubt, None);
+}
+
+#[test]
+fn undoing_a_swap_reports_files_not_temporary_steps() {
+    let e = env();
+    put(&e, "A.epub", &epub_full("B", "", "1", "", ""));
+    put(&e, "B.epub", &epub_full("A", "", "2", "", ""));
+    scan(&e);
+    let r = e
+        .svc
+        .apply_rename(
+            &req(
+                &e,
+                &["A.epub", "B.epub"],
+                vec![Rule::Template {
+                    pattern: "{title}".into(),
+                }],
+            ),
+            &ScanControl::new(),
+        )
+        .unwrap();
+    assert_eq!(r.done, 2);
+    let u = e.svc.undo(r.batch_id).unwrap();
+    assert_eq!(u.restored, 2);
 }

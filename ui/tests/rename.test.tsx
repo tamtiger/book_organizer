@@ -34,6 +34,7 @@ const row = (id: number, o: string, n: string, over: Partial<RenameRow> = {}): R
   reason: null,
   suffixed: false,
   truncated: false,
+  doubt: null,
   ...over,
 });
 
@@ -211,6 +212,34 @@ describe("Đổi tên hàng loạt", () => {
     await user.click(screen.getByRole("button", { name: "Hoàn tác lô này" }));
     expect(undo).toHaveBeenCalledWith(9);
     expect(await screen.findByText("Đã trả tên cũ cho 1 file, bỏ qua 0.")).toBeInTheDocument();
+  });
+
+  it("leaves doubtful names unticked, shows why, and can list only those", async () => {
+    const applyRename = vi.fn(async () => ({ batchId: 9, done: 1, skipped: 0, failed: 0, blocked: 0, cancelled: false }));
+    const renamePreview = async () =>
+      plan([
+        row(1, "a_b.pdf", "A B.pdf"),
+        row(2, "c_d.pdf", "New Microsoft Excel Worksheet.pdf", { doubt: "junk_title" }),
+        row(3, "e.pdf", "Khác hẳn.pdf", { doubt: "unrelated" }),
+      ]);
+    const { user } = await open({ renamePreview, applyRename });
+    await user.click(screen.getByRole("button", { name: "Chọn tất cả 3 file" }));
+    fake();
+    fireEvent.click(screen.getByRole("button", { name: "+ Hoa/thường" }));
+    await debounce();
+    expect(await screen.findByRole("checkbox", { name: "Dùng a_b.pdf" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Dùng c_d.pdf" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Dùng e.pdf" })).not.toBeChecked();
+    expect(screen.getByText(/2 dòng cần xem lại/)).toBeInTheDocument();
+    expect(screen.getByText(/tiêu đề do phần mềm để lại/)).toBeInTheDocument();
+    expect(screen.getByText(/khác xa tên đang có/)).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Chỉ hiện dòng cần xem lại" }));
+    expect(screen.queryByRole("checkbox", { name: "Dùng a_b.pdf" })).not.toBeInTheDocument();
+    // the user may still take one of them
+    await user.click(screen.getByRole("checkbox", { name: "Dùng e.pdf" }));
+    await user.click(screen.getByRole("button", { name: "Áp dụng đổi tên" }));
+    await user.click(screen.getByRole("button", { name: "Xác nhận đổi tên" }));
+    expect(applyRename).toHaveBeenCalledWith(expect.objectContaining({ excludeIds: [2] }));
   });
 
   it("re-previews after the backend says the plan changed, so the user can apply the new plan", async () => {

@@ -6,6 +6,9 @@
 //! empty, and `\` escapes the next character.
 
 use regex::RegexBuilder;
+
+use crate::classify::is_junk_title;
+use crate::normalize::fold_tokens;
 use serde::{Deserialize, Serialize};
 
 use crate::mover::MAX_PATH_CHARS;
@@ -260,6 +263,32 @@ fn render_template(groups: &[Group], facts: &Facts, missing: &mut Vec<String>) -
         }
     }
     out
+}
+
+// ------------------------------------------------------------------ doubtful names
+
+/// Words of a file name that say nothing about the book.
+const FILLER_WORDS: &[&str] = &["img", "scan", "dsc", "file", "document", "doc", "ebook", "book", "pdf"];
+
+/// Why a name built from the embedded title deserves a second look, or `None`.
+/// `junk_title`: the title is what a program left behind. `unrelated`: the new name keeps fewer
+/// than a third of the words the file is known by.
+pub fn doubt_reason(old_stem: &str, new_stem: &str, title: Option<&str>) -> Option<&'static str> {
+    let title = title.map(str::trim).filter(|t| !t.is_empty())?;
+    if is_junk_title(title) {
+        return Some("junk_title");
+    }
+    let old: Vec<String> = fold_tokens(old_stem)
+        .into_iter()
+        .filter(|w| w.chars().count() >= 3 && w.chars().all(char::is_alphabetic) && !FILLER_WORDS.contains(&w.as_str()))
+        .collect();
+    let new = fold_tokens(new_stem);
+    let joined = new.concat();
+    let kept = old
+        .iter()
+        .filter(|w| joined.contains(w.as_str()) || new.iter().any(|n| n.len() >= 5 && w.contains(n.as_str())))
+        .count();
+    (kept * 3 < old.len()).then_some("unrelated")
 }
 
 // ------------------------------------------------------------------ other rules

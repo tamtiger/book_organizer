@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::control::ScanControl;
 use crate::mover::{MoveOptions, MoveRequest, MoveStatus, apply_moves, plan_moves};
-use crate::rename::{DEFAULT_MAX_PATH, Facts, Rule, apply_rules, fit_stem, validate_all};
+use crate::rename::{DEFAULT_MAX_PATH, Facts, Rule, apply_rules, doubt_reason, fit_stem, validate_all};
 use crate::service::{ApplyResultDto, ErrorDto, Service, apply_result_dto, sqlite_err, store_err};
 use crate::settings::{kv_get, kv_set};
 use crate::store::Store;
@@ -39,6 +39,8 @@ pub struct RenameRowDto {
     pub suffixed: bool,
     /// The new name was cut short to fit the path length limit.
     pub truncated: bool,
+    /// `junk_title` or `unrelated` when the name comes from a title that should be checked first.
+    pub doubt: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,8 +71,8 @@ pub(crate) struct RenameItem {
 }
 
 pub(crate) enum Outcome {
-    /// New name, and whether it was cut short to fit the path limit.
-    Changed(String, bool),
+    /// New name, whether it was cut short to fit the path limit, and why it is doubtful.
+    Changed(String, bool, Option<&'static str>),
     Unchanged,
     Missing(String),
 }
@@ -146,6 +148,10 @@ pub(crate) fn rename_items(store: &Store, ids: &[i64], rules: &[Rule]) -> Result
             .unwrap_or_default();
         let folder = p.parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
         let o = apply_rules(rules, &facts).map_err(bad_rule)?;
+        // only names built from the embedded title can be wrong in a way the user did not type
+        let uses_title = rules
+            .iter()
+            .any(|r| matches!(r, Rule::Template { pattern } if pattern.contains("{title}")));
         let outcome = if !o.missing.is_empty() {
             Outcome::Missing(o.missing.join(", "))
         } else {
@@ -155,7 +161,10 @@ pub(crate) fn rename_items(store: &Store, ids: &[i64], rules: &[Rule]) -> Result
             if new_name == old_name {
                 Outcome::Unchanged
             } else {
-                Outcome::Changed(new_name, cut)
+                let doubt = uses_title
+                    .then(|| doubt_reason(&facts.stem, &new_name, facts.title.as_deref()))
+                    .flatten();
+                Outcome::Changed(new_name, cut, doubt)
             }
         };
         out.push(RenameItem {
@@ -172,7 +181,7 @@ pub(crate) fn move_requests(items: &[RenameItem]) -> Vec<MoveRequest> {
     items
         .iter()
         .filter_map(|i| match &i.outcome {
-            Outcome::Changed(n, _) => Some(MoveRequest {
+            Outcome::Changed(n, ..) => Some(MoveRequest {
                 file_id: i.file_id,
                 to: Path::new(&i.path).with_file_name(n).to_string_lossy().into_owned(),
             }),
@@ -200,6 +209,7 @@ fn build_plan(store: &Store, req: &RenameRequestDto) -> Result<(Vec<RenameItem>,
             reason: None,
             suffixed: false,
             truncated: false,
+            doubt: None,
         };
         match &it.outcome {
             Outcome::Unchanged => {}
@@ -207,7 +217,7 @@ fn build_plan(store: &Store, req: &RenameRequestDto) -> Result<(Vec<RenameItem>,
                 row.status = "missing_data".into();
                 row.reason = Some(f.clone());
             }
-            Outcome::Changed(_, cut) => {
+            Outcome::Changed(_, cut, doubt) => {
                 // a swapped file has two ops (park, finish); the last one carries the final name
                 let op = plan.ops.iter().rev().find(|o| o.file_id == it.file_id);
                 match op.map(|o| &o.status) {
@@ -220,6 +230,7 @@ fn build_plan(store: &Store, req: &RenameRequestDto) -> Result<(Vec<RenameItem>,
                             .unwrap_or_default();
                         row.suffixed = o.renamed;
                         row.truncated = *cut;
+                        row.doubt = doubt.map(str::to_string);
                     }
                     Some(MoveStatus::Blocked(b)) => {
                         row.status = "blocked".into();

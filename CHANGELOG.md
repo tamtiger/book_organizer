@@ -4,6 +4,10 @@
 
 ## [Chưa phát hành]
 
+### Sửa (1.1.0-dev.3)
+- Đổi tên: dòng lấy tên từ tiêu đề rác ("New Microsoft Excel Worksheet", "Microsoft Word - x.doc") hoặc khác xa tên đang có **không còn được chọn sẵn**, có ghi lý do, đếm riêng và lọc được.
+- Hoàn tác một lô hoán đổi tên báo đúng số file; "Gỡ gán" báo "Đã gỡ gán", không còn báo "Đã gán".
+
 ### Thay đổi (1.1.0-dev.2)
 - **Bộ chủ đề mẫu không còn tự gán sách.** Gợi ý chỉ được gán khi bạn bấm **Gán gợi ý cho N sách** và xác nhận; hoàn tác được. Sách ghi rõ **Tự gán** hay **Bạn gán**; gán cũ do bộ mẫu tạo được giữ và hiện là **Tự gán**.
 - Độ chính xác và gợi ý "tương tự" chỉ học từ sách bạn tự gán.

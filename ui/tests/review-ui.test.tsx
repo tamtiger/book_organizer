@@ -186,7 +186,7 @@ describe("R5: dữ liệu cũ không làm mất trạng thái màn đang chạy"
     const api = makeApi({
       suggestions: async () => page(),
       renamePreview: async () => ({
-        rows: [{ fileId: 1, path: "D:\\Sach\\Clean Code.pdf", oldName: "Clean Code.pdf", newName: "X.pdf", status: "changed", reason: null, suffixed: false, truncated: false }],
+        rows: [{ fileId: 1, path: "D:\\Sach\\Clean Code.pdf", oldName: "Clean Code.pdf", newName: "X.pdf", status: "changed", reason: null, suffixed: false, truncated: false, doubt: null }],
         changedCount: 1,
         unchangedCount: 0,
         missingCount: 0,
@@ -325,7 +325,7 @@ describe("R7: không có gì để hoàn tác", () => {
     const api = makeApi({
       suggestions: async () => page(),
       renamePreview: async () => ({
-        rows: [{ fileId: 1, path: "D:\\Sach\\Clean Code.pdf", oldName: "Clean Code.pdf", newName: "X.pdf", status: "changed", reason: null, suffixed: false, truncated: false }],
+        rows: [{ fileId: 1, path: "D:\\Sach\\Clean Code.pdf", oldName: "Clean Code.pdf", newName: "X.pdf", status: "changed", reason: null, suffixed: false, truncated: false, doubt: null }],
         changedCount: 1,
         unchangedCount: 0,
         missingCount: 0,

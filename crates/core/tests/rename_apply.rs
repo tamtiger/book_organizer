@@ -102,7 +102,7 @@ fn two_files_can_swap_names_through_a_temporary_name() {
     assert_eq!(p, s(&e.root.join("a.txt")));
     // undo swaps them back
     let u = undo(&mut e.store, sum.batch_id, &e.rec).unwrap();
-    assert_eq!((u.restored, u.skipped), (3, 0));
+    assert_eq!((u.restored, u.skipped), (2, 0));
     assert_eq!((read(&e, "a.txt").as_str(), read(&e, "b.txt").as_str()), ("AAA", "BBB"));
     assert_eq!(names(&e), ["a.txt", "b.txt"]);
 }

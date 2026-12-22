@@ -271,7 +271,7 @@ export function createMockApi(): Api {
           stem = r.position === "prefix" ? `${n}${r.separator}${stem}` : `${stem}${r.separator}${n}`;
         }
       }
-      const row: RenameRowDto = { fileId: f.fileId, path: f.path, oldName: old, newName: old, status: "unchanged", reason: null, suffixed: false, truncated: false };
+      const row: RenameRowDto = { fileId: f.fileId, path: f.path, oldName: old, newName: old, status: "unchanged", reason: null, suffixed: false, truncated: false, doubt: null };
       if (missing.length > 0) return { ...row, status: "missing_data", reason: [...new Set(missing)].join(", ") };
       let name = ext ? `${stem}.${ext}` : stem;
       if (name === old) return row;

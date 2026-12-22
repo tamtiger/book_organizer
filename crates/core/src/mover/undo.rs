@@ -92,16 +92,18 @@ pub fn undo_moves_ctl(
             sum.skipped += 1;
             continue;
         }
+        // parking a file under a temporary name during a swap is bookkeeping, not an extra file
+        let parked = u64::from(!to.contains(".bo-swap-"));
         match move_file(&to, &op.path, opts.force_copy, rec, &format!("u{}", op.id)) {
             Ok(()) => {
                 finish_op(store, op.id, "undone", None, &to, &op.path, None)?;
-                sum.restored += 1;
+                sum.restored += parked;
             }
             Err("source_not_removed") => {
                 // The verified copy is back at the original path; the moved copy could not be
                 // recycled and stays beside it (a duplicate the user can resolve).
                 finish_op(store, op.id, "undone", Some("copy_left"), &to, &op.path, None)?;
-                sum.restored += 1;
+                sum.restored += parked;
             }
             Err(_) => {
                 skip("restore_failed")?;
