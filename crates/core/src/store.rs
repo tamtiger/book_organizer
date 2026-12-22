@@ -6,7 +6,7 @@ use std::path::Path;
 use rusqlite::Connection;
 
 /// Schema version this build understands.
-pub const SCHEMA_VERSION: u32 = 14;
+pub const SCHEMA_VERSION: u32 = 15;
 
 #[derive(Debug)]
 pub enum StoreError {
@@ -277,6 +277,12 @@ impl Store {
             tx.execute_batch("PRAGMA user_version = 14;")?;
             tx.commit()?;
         }
+        if found < 15 {
+            let tx = conn.unchecked_transaction()?;
+            add_batch_columns(&tx)?;
+            tx.execute_batch("PRAGMA user_version = 15;")?;
+            tx.commit()?;
+        }
         Ok(Store { conn })
     }
 
@@ -295,6 +301,22 @@ impl Store {
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap_or(0)
     }
+}
+
+/// Schema v15: which bulk acceptance of suggestions wrote a row, so that one can be taken back.
+/// Only missing columns are added, so running it again changes nothing.
+fn add_batch_columns(conn: &Connection) -> Result<()> {
+    for table in ["assignments", "file_tags"] {
+        let present: i64 = conn.query_row(
+            &format!("SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = 'batch'"),
+            [],
+            |r| r.get(0),
+        )?;
+        if present == 0 {
+            conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN batch INTEGER;"))?;
+        }
+    }
+    Ok(())
 }
 
 /// Rows per commit when a long job writes one row at a time (hashing, metadata).

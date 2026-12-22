@@ -57,7 +57,7 @@ const sug = (id: number, title: string, over: Partial<SuggestionDto> = {}): Sugg
   tagIds: [],
   confidence: 0.9,
   level: "high",
-  assigned: false,
+  assigned: false, source: null,
   reasons: [],
   ...over,
 });
@@ -382,33 +382,23 @@ describe("m8: thứ tự phản hồi", () => {
   });
 });
 
-describe("m8: Chấp nhận mức cao", () => {
+describe("m8: Gán gợi ý", () => {
   it("respects the topic filter", async () => {
-    const assign = vi.fn(async (r: { fileIds: number[] }) => ({ assigned: r.fileIds.length, rulesAdded: 0 }));
-    const suggestions = vi.fn(async (f: { topicId?: number | null; level?: string | null }) => {
-      const all = f.topicId == null ? ITEMS : ITEMS.filter((i) => i.topicId === f.topicId);
-      return page(f.level === "high" ? all.filter((i) => i.level === "high") : all);
-    });
-    const { user } = await openOrganize({ assign, suggestions });
+    const applySuggestions = vi.fn(async () => ({ batchId: 1, assigned: 1, tagged: 0 }));
+    const { user } = await openOrganize({ applySuggestions, suggestions: async () => page() });
     await user.click(screen.getByRole("button", { name: /^Lập trình/ }));
-    await user.click(screen.getByRole("button", { name: "Chấp nhận mọi đề xuất mức cao trong bộ lọc" }));
-    await waitFor(() => expect(assign).toHaveBeenCalled());
-    expect(assign).toHaveBeenCalledTimes(1);
-    expect(assign).toHaveBeenCalledWith({ fileIds: [1], topicId: 1 });
+    await user.click(screen.getByRole("button", { name: /^Gán gợi ý cho/ }));
+    await user.click(screen.getByRole("button", { name: "Gán gợi ý" }));
+    await waitFor(() => expect(applySuggestions).toHaveBeenCalledWith(expect.objectContaining({ topicId: 1 })));
   });
 
-  it("reloads and reports when it fails half way", async () => {
-    const assign = vi
-      .fn()
-      .mockResolvedValueOnce({ assigned: 1, rulesAdded: 0 })
-      .mockRejectedValueOnce({ code: "store_error", message: "Không ghi được cơ sở dữ liệu." });
-    const suggestions = vi.fn(async () => page());
-    const { user } = await openOrganize({ assign, suggestions });
-    const before = suggestions.mock.calls.length;
-    await user.click(screen.getByRole("button", { name: "Chấp nhận mọi đề xuất mức cao trong bộ lọc" }));
+  it("reports a failure and keeps no undo button", async () => {
+    const applySuggestions = vi.fn().mockRejectedValue({ code: "store_error", message: "Không ghi được cơ sở dữ liệu." });
+    const { user } = await openOrganize({ applySuggestions, suggestions: async () => page() });
+    await user.click(screen.getByRole("button", { name: /^Gán gợi ý cho/ }));
+    await user.click(screen.getByRole("button", { name: "Gán gợi ý" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("cơ sở dữ liệu");
-    expect(await screen.findByText("Chỉ gán được 1 file trước khi gặp lỗi; danh sách đã được tải lại.")).toBeInTheDocument();
-    expect(suggestions.mock.calls.length).toBeGreaterThan(before + 1); // fetchAll + the reload
+    expect(screen.queryByRole("button", { name: "Hoàn tác lần gán này" })).not.toBeInTheDocument();
   });
 });
 

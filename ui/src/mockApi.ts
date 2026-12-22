@@ -161,8 +161,16 @@ export function createMockApi(): Api {
     confidence: level === "high" ? 0.9 : level === "medium" ? 0.65 : 0,
     level: level as SuggestionDto["level"],
     assigned: false,
+    source: null,
     reasons: level === "low" ? [] : [{ signal: "title", text: `tiêu đề chứa “${topic}”` }],
   }));
+  let templateDefs: { id: number; keywords: string[] }[] = [];
+  let suggestionBatch = 0;
+  const bulk = new Map<number, { batchId: number; level: SuggestionDto["level"]; confidence: number }>();
+  const matching = (f: SuggestionDto) => {
+    const text = (f.title ?? baseOf(f.path)).toLowerCase();
+    return templateDefs.filter((d) => d.keywords.some((k) => text.includes(k.toLowerCase())));
+  };
   const handlers = new Set<ScanHandlers>();
   let timer: number | undefined;
   let batchRunning = false;
@@ -472,28 +480,44 @@ export function createMockApi(): Api {
           createdTopics++;
         }
       }
-      const defs = [
+      templateDefs = [
         ...general.map(([name, kws]) => ({ id: topics.find((t) => t.parentId === null && t.name === name)?.id ?? -1, keywords: kws })),
         ...genres.map((name) => ({ id: topics.find((t) => t.parentId === parent.id && t.name === name)?.id ?? -1, keywords: [name.toLowerCase()] })),
       ].filter((d) => d.id >= 0 && d.keywords.length > 0);
+      // like the backend: the books now have suggestions, none is assigned yet
+      for (const f of files) {
+        if (f.topicId !== null) continue;
+        const primary = matching(f)[0]?.id;
+        if (primary !== undefined) Object.assign(f, { topicId: primary, level: "high", confidence: 0.9 });
+      }
+      return { topics, createdTopics };
+    },
+    async applySuggestions(filter) {
+      const batchId = ++suggestionBatch;
       let assigned = 0;
       let tagged = 0;
-      for (const f of files) {
-        if (isExcluded(f) || f.topicId !== null) continue;
-        const text = (f.title ?? baseOf(f.path)).toLowerCase();
-        const matched = defs.filter((d) => d.keywords.some((k) => text.includes(k.toLowerCase())));
-        const primary = matched[0]?.id;
-        if (primary === undefined) continue;
-        Object.assign(f, { topicId: primary, assigned: true, level: "assigned", confidence: 1 });
+      for (const f of page({ ...filter, level: null, offset: 0, limit: files.length }, files.length).items) {
+        const wanted = filter.level ? f.level === filter.level && f.level !== "low" : f.level === "high" || f.level === "medium";
+        if (f.assigned || !wanted || f.topicId === null) continue;
+        bulk.set(f.fileId, { batchId, level: f.level, confidence: f.confidence });
+        const extra = matching(f).map((d) => d.id).filter((id) => id !== f.topicId && !f.tagIds.includes(id));
+        f.tagIds = [...f.tagIds, ...extra];
+        tagged += extra.length;
+        Object.assign(f, { assigned: true, source: "auto", level: "assigned", confidence: 1 });
         assigned++;
-        for (const m of matched.slice(1)) {
-          if (m.id !== primary && !f.tagIds.includes(m.id)) {
-            f.tagIds = [...f.tagIds, m.id];
-            tagged++;
-          }
-        }
       }
-      return { topics, createdTopics, assigned, tagged };
+      return { batchId, assigned, tagged };
+    },
+    async undoSuggestions(batchId) {
+      let removed = 0;
+      for (const f of files) {
+        const before = bulk.get(f.fileId);
+        if (before?.batchId !== batchId || f.source !== "auto") continue;
+        bulk.delete(f.fileId);
+        Object.assign(f, { assigned: false, source: null, level: before.level, confidence: before.confidence, tagIds: [] });
+        removed++;
+      }
+      return removed;
     },
     async addTopic(name, parentId) {
       const n = cleanName(name);
@@ -523,7 +547,7 @@ export function createMockApi(): Api {
       for (const f of files) {
         if (f.topicId !== null && gone.has(f.topicId)) {
           f.tagIds = [];
-          Object.assign(f, { topicId: null, assigned: false, level: "low", confidence: 0 });
+          Object.assign(f, { topicId: null, assigned: false, source: null, level: "low", confidence: 0 });
         } else {
           f.tagIds = f.tagIds.filter((t) => !gone.has(t));
         }
@@ -536,10 +560,10 @@ export function createMockApi(): Api {
         if (!r.fileIds.includes(f.fileId)) continue;
         if (r.topicId === null) {
           f.tagIds = [];
-          Object.assign(f, { topicId: null, assigned: false, level: "low", confidence: 0 });
+          Object.assign(f, { topicId: null, assigned: false, source: null, level: "low", confidence: 0 });
         } else {
           f.tagIds = f.tagIds.filter((t) => t !== r.topicId);
-          Object.assign(f, { topicId: r.topicId, assigned: true, level: "assigned", confidence: 1 });
+          Object.assign(f, { topicId: r.topicId, assigned: true, source: "manual", level: "assigned", confidence: 1 });
         }
       }
       return { assigned: r.fileIds.length, rulesAdded: 0 };

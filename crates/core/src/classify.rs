@@ -16,6 +16,9 @@ pub const W_SUBJECT: f64 = 0.85;
 pub const W_SUBJECT_PARENT: f64 = 0.55;
 pub const W_TITLE: f64 = 0.65;
 pub const W_FOLDER: f64 = 0.55;
+/// A title or subject that only hits one very broad phrase: listed for review, never bulk-assigned.
+pub const W_GENERIC: f64 = 0.45;
+const GENERIC_KEYWORDS: &[&str] = &["science", "khoa học", "war", "environment"];
 /// Template author keywords (for example a genre author such as R. L. Stine).
 pub const W_AUTHOR: f64 = 0.8;
 /// Semantic similarity is a supporting signal: on its own it can reach `Medium` at most.
@@ -165,7 +168,8 @@ fn accent_key(token: &str) -> (String, Vec<u32>) {
         if ('\u{0300}'..='\u{036f}').contains(&c) {
             marks.push(c as u32);
         } else {
-            base.push(if c == 'đ' { 'd' } else { c });
+            // `đ` stays itself: it is another letter than `d`, not a `d` with a mark
+            base.push(c);
         }
     }
     marks.sort_unstable();
@@ -174,6 +178,11 @@ fn accent_key(token: &str) -> (String, Vec<u32>) {
 
 fn same_accent(a: &str, b: &str) -> bool {
     a == b || accent_key(a) == accent_key(b)
+}
+
+/// Whether a folded token is a syllable rather than an abbreviation such as "bds".
+fn has_vowel(token: &str) -> bool {
+    token.contains(['a', 'e', 'i', 'o', 'u', 'y'])
 }
 
 /// Folded tokens aligned one-to-one with [`preserving_tokens`] (same length and positions).
@@ -199,7 +208,14 @@ pub fn effective_title(title: Option<&str>, path: &str) -> Option<String> {
                 | "untitled document"
                 | "no title"
                 | "document"
-        )
+                | "powerpoint presentation"
+                | "presentation1"
+                | "slide 1"
+        ) || lower.starts_with("microsoft word -")
+            || lower.starts_with("microsoft powerpoint -")
+            || [".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".indd", ".pmd"]
+                .iter()
+                .any(|ext| lower.ends_with(ext))
     });
     if let Some(t) = title.filter(|_| !placeholder) {
         return Some(t.to_string());
@@ -323,7 +339,12 @@ impl<'a> PreparedTopics<'a> {
                     // If both sides carry diacritics they must agree up to tone placement; an
                     // unaccented source (common in file names) is still accepted through the
                     // folded form.
-                    !(keyword_accented && text_accented && !same_accent(&preserved[i + j], &entry.preserved[j]))
+                    if keyword_accented && text_accented {
+                        return same_accent(&preserved[i + j], &entry.preserved[j]);
+                    }
+                    // A lone accented syllable says too little when the source has no marks:
+                    // "Tra Loi" is not "trà" and "Do Dang" is not "đảng".
+                    !(len == 1 && keyword_accented && has_vowel(&entry.folded[j]))
                 });
                 if ok {
                     best_len[entry.topic_idx] = len;
@@ -502,11 +523,20 @@ pub fn suggest_matches_prepared(
         }
         if let Some((k, n)) = subject_hits[idx] {
             // A broad parent keyword inside metadata is weaker than a child title match.
-            let w = if has_children { W_SUBJECT_PARENT } else { W_SUBJECT };
+            let w = match () {
+                _ if GENERIC_KEYWORDS.contains(&k) => W_GENERIC,
+                _ if has_children => W_SUBJECT_PARENT,
+                _ => W_SUBJECT,
+            };
             add(tp.id, w, "subject", format!("chủ đề nhúng trong sách khớp “{k}”"), n);
         }
         if let Some((k, n)) = title_hits[idx] {
-            add(tp.id, W_TITLE, "title", format!("tiêu đề chứa “{k}”"), n);
+            let w = if GENERIC_KEYWORDS.contains(&k) {
+                W_GENERIC
+            } else {
+                W_TITLE
+            };
+            add(tp.id, w, "title", format!("tiêu đề chứa “{k}”"), n);
         }
         if let Some((k, n)) = author_hits[idx] {
             add(tp.id, W_AUTHOR, "author", format!("tác giả khớp “{k}”"), n);

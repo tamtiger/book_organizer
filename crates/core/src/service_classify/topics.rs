@@ -2,15 +2,6 @@
 use super::*;
 use unicode_normalization::UnicodeNormalization;
 
-type PendingFile = (
-    i64,
-    String,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-);
-
 /// (file id, topic id, path, title, author, subject, folder hint) of one assignment.
 type AssignedRow = (
     i64,
@@ -28,9 +19,8 @@ impl Service {
         topics_of(&store)
     }
 
-    /// Creates the missing starter topics (general categories + story genres under their parent)
-    /// and assigns still-unclassified matching files: one primary topic and secondary tags for
-    /// direct title/subject matches. Only the database changes; files on disk are untouched.
+    /// Creates the missing starter topics (general categories + story genres under their parent).
+    /// No book is assigned: that is the user's call (`apply_suggestions`).
     pub fn apply_template(&self) -> Result<TemplateApplyDto, ErrorDto> {
         let store = self.store()?;
         let fold = |s: &str| s.nfc().collect::<String>().to_lowercase();
@@ -116,101 +106,9 @@ impl Service {
             refresh_template_keywords(&tx).map_err(sqlite_err)?;
             tx.commit().map_err(sqlite_err)?;
         }
-        let topics = topics_of(&store)?;
-        let defs: Vec<TopicDef> = topics
-            .iter()
-            .map(|t| TopicDef {
-                id: t.id,
-                name: t.name.clone(),
-                parent_id: t.parent_id,
-                keywords: t.keywords.clone(),
-            })
-            .collect();
-        let prepared = PreparedTopics::new(&defs);
-        let parent_of: HashMap<i64, i64> = defs.iter().filter_map(|d| d.parent_id.map(|p| (d.id, p))).collect();
-        let parent_ids: std::collections::HashSet<i64> = parent_of.values().copied().collect();
-        let exclusions = load_exclusion_rules(&store)?;
-        let files: Vec<PendingFile> = {
-            let mut st = store
-                .conn()
-                .prepare(
-                    "SELECT f.id, f.path, b.title, b.author, b.subject, b.folder_hint
-                     FROM files f LEFT JOIN book_meta b ON b.file_id = f.id
-                     LEFT JOIN assignments a ON a.file_id = f.id
-                     WHERE f.status = 'ok' AND f.size > 0 AND a.topic_id IS NULL
-                     ORDER BY f.path",
-                )
-                .map_err(sqlite_err)?;
-            let rows = st
-                .query_map([], |r| {
-                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
-                })
-                .map_err(sqlite_err)?;
-            rows.collect::<Result<Vec<_>, _>>().map_err(sqlite_err)?
-        };
-        let tx = store.conn().unchecked_transaction().map_err(sqlite_err)?;
-        let mut assigned = 0u64;
-        let mut tagged = 0u64;
-        for (file_id, path, title, author, subject, folder) in files {
-            if is_excluded_path(&path, &exclusions) {
-                continue;
-            }
-            let facts = Facts {
-                title: effective_title(title.as_deref(), &path),
-                author,
-                subject,
-                folder,
-                is_scan: false,
-                semantic: Vec::new(),
-            };
-            let thresholds = Thresholds::default();
-            let matches = suggest_matches_prepared(&facts, &prepared, &[], &thresholds);
-            let Some(primary) = matches
-                .iter()
-                .find(|m| m.confidence >= thresholds.low)
-                .and_then(|m| m.topic_id)
-            else {
-                continue;
-            };
-            let inserted = tx
-                .execute(
-                    "INSERT OR IGNORE INTO assignments (file_id, topic_id, created_at, source)
-                     VALUES (?1, ?2, strftime('%s','now'), 'template')",
-                    params![file_id, primary],
-                )
-                .map_err(sqlite_err)?;
-            if inserted > 0 {
-                assigned += 1;
-            }
-            for m in &matches {
-                let Some(topic_id) = m.topic_id else { continue };
-                if topic_id == primary {
-                    continue;
-                }
-                if parent_ids.contains(&topic_id) || is_descendant(&parent_of, topic_id, primary) {
-                    continue;
-                }
-                if !m.reasons.iter().any(|r| r.signal == "title") {
-                    continue;
-                }
-                let n = tx
-                    .execute(
-                        "INSERT OR IGNORE INTO file_tags (file_id, topic_id, created_at)
-                         VALUES (?1, ?2, strftime('%s','now'))",
-                        params![file_id, topic_id],
-                    )
-                    .map_err(sqlite_err)?;
-                if n > 0 {
-                    tagged += 1;
-                }
-            }
-        }
-        tx.commit().map_err(sqlite_err)?;
         Ok(TemplateApplyDto {
-            topics,
+            topics: topics_of(&store)?,
             created_topics,
-            assigned,
-            tagged,
         })
     }
 
@@ -329,7 +227,7 @@ impl Service {
                 Some(t) => {
                     tx.execute(
                         "INSERT INTO assignments (file_id, topic_id, created_at, source) VALUES (?1, ?2, strftime('%s','now'), 'manual')
-                         ON CONFLICT(file_id) DO UPDATE SET topic_id = excluded.topic_id, source = 'manual'",
+                         ON CONFLICT(file_id) DO UPDATE SET topic_id = excluded.topic_id, source = 'manual', batch = NULL",
                         params![fid, t],
                     )
                     .map_err(sqlite_err)?;
@@ -872,7 +770,7 @@ pub(crate) fn migrate_v14(conn: &rusqlite::Connection) -> Result<(), rusqlite::E
     Ok(())
 }
 
-fn is_descendant(parent_of: &HashMap<i64, i64>, ancestor: i64, topic: i64) -> bool {
+pub(super) fn is_descendant(parent_of: &HashMap<i64, i64>, ancestor: i64, topic: i64) -> bool {
     let mut cur = topic;
     for _ in 0..64 {
         let Some(&p) = parent_of.get(&cur) else {

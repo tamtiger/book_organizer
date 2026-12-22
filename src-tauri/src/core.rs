@@ -13,8 +13,8 @@ use bo_core::service::{
     ApplyResultDto, AssignDto, AssignResultDto, ClassificationExclusionDto, ClassificationReportDto, ClustersDto,
     ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto,
     ProgressDto, RecoverResultDto, RenamePlanDto, RenameRequestDto, RootDto, RulesetDto, ScanErrorDto, ScanResultDto,
-    SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto,
-    TemplateApplyDto, TopicDto, UndoResultDto,
+    SelectionDto, Service, SettingsDto, SimilarReportDto, SuggestionApplyDto, SuggestionFilterDto, SuggestionPageDto,
+    TagDto, TagResultDto, TemplateApplyDto, TopicDto, UndoResultDto,
 };
 
 #[derive(Debug, Clone)]
@@ -327,6 +327,14 @@ impl Core {
 
     pub fn apply_template(&self) -> Result<TemplateApplyDto, ErrorDto> {
         self.service.apply_template()
+    }
+
+    pub fn apply_suggestions(&self, f: &SuggestionFilterDto) -> Result<SuggestionApplyDto, ErrorDto> {
+        self.service.apply_suggestions(f)
+    }
+
+    pub fn undo_suggestions(&self, batch_id: i64) -> Result<u64, ErrorDto> {
+        self.service.undo_suggestions(batch_id)
     }
 
     pub fn tag_files(&self, t: &TagDto) -> Result<TagResultDto, ErrorDto> {

@@ -511,3 +511,67 @@ fn semantic_candidate_needs_a_clear_margin_and_is_never_high_alone() {
     assert!((full.confidence - W_SEMANTIC_MAX).abs() < 1e-9);
     assert_eq!(full.level, Level::Medium);
 }
+
+/// The topic the engine would act on: its best guess at level high or medium, else none.
+fn confident(title: &str, subject: &str, folder: &str, author: &str) -> Option<String> {
+    let topics = all_topics();
+    let s = suggest(
+        &facts(title, subject, folder, author),
+        &topics,
+        &[],
+        &Thresholds::default(),
+    );
+    (s.level != Level::Low)
+        .then(|| s.topic_id.and_then(|id| topics.iter().find(|t| t.id == id)))
+        .flatten()
+        .map(|t| t.name.clone())
+}
+
+#[test]
+fn d_and_d_with_stroke_are_different_letters() {
+    assert_ne!(
+        confident("Diện tướng và ẩn tướng", "", "", "").as_deref(),
+        Some("Điện - Điện tử - Tự động hóa")
+    );
+}
+
+#[test]
+fn one_accented_word_does_not_match_an_unaccented_name() {
+    // "Do Dang Khoa" is a person, not "đảng"; "Tra Loi" is "trả lời", not "trà"
+    assert_ne!(
+        confident("Cam Nang Mua Ban Nha", "", "", "Do Dang Khoa").as_deref(),
+        Some("Chính trị - Tư tưởng")
+    );
+    assert_ne!(
+        confident("Tap 1", "", "Hay Tra Loi Em Tai Sao", "").as_deref(),
+        Some("Đồ uống - Pha chế")
+    );
+}
+
+#[test]
+fn one_broad_word_alone_is_only_a_weak_hint() {
+    for title in [
+        "Setup environment to support migration",
+        "Chip War",
+        "horrible science con trung gom ghiec",
+    ] {
+        assert_eq!(confident(title, "", "", ""), None, "{title}");
+    }
+    assert_eq!(confident("Chong SPAM voi Postfix", "Khoa học", "", ""), None);
+}
+
+#[test]
+fn a_placeholder_title_left_by_an_office_program_gives_way_to_the_file_name() {
+    for junk in [
+        "PowerPoint Presentation",
+        "Microsoft Word - ban nhap.doc",
+        "de_tre_em.doc",
+        "Presentation1",
+    ] {
+        assert_eq!(
+            effective_title(Some(junk), r"D:\lib\28 ngay long biet on.pdf").as_deref(),
+            Some("28 ngay long biet on"),
+            "{junk}"
+        );
+    }
+}

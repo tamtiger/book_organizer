@@ -10,8 +10,8 @@ use bo_core::service::{
     ApplyResultDto, AssignDto, AssignResultDto, ClassificationExclusionDto, ClassificationReportDto, ClustersDto,
     ErrorDto, ExclusionChangeDto, ExportResultDto, GroupDto, HistoryDto, MoveItemDto, MovePlanDto, PlanDto,
     RenamePlanDto, RenameRequestDto, RootDto, RulesetDto, ScanErrorDto, SelectionDto, Service, SettingsDto,
-    SimilarReportDto, SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto, TemplateApplyDto, TopicDto,
-    UndoResultDto,
+    SimilarReportDto, SuggestionApplyDto, SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto,
+    TemplateApplyDto, TopicDto, UndoResultDto,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -153,6 +153,16 @@ async fn get_topics(core: Shared<'_>) -> Result<Vec<TopicDto>, ErrorDto> {
 #[tauri::command]
 async fn apply_template(core: Shared<'_>) -> Result<TemplateApplyDto, ErrorDto> {
     blocking(&core, |c| c.apply_template()).await
+}
+
+#[tauri::command]
+async fn apply_suggestions(core: Shared<'_>, filter: SuggestionFilterDto) -> Result<SuggestionApplyDto, ErrorDto> {
+    blocking(&core, move |c| c.apply_suggestions(&filter)).await
+}
+
+#[tauri::command]
+async fn undo_suggestions(core: Shared<'_>, batch_id: i64) -> Result<u64, ErrorDto> {
+    blocking(&core, move |c| c.undo_suggestions(batch_id)).await
 }
 
 #[tauri::command]
@@ -335,6 +345,8 @@ pub fn run() {
             open_file,
             get_topics,
             apply_template,
+            apply_suggestions,
+            undo_suggestions,
             tag_files,
             classification_exclusions,
             exclude_file,

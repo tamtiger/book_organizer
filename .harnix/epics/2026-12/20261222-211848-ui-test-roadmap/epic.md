@@ -10,14 +10,14 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 ## Next task
 
-- `20261222-211901-honest-classification` — Phân loại trung thực: gợi ý thay vì tự gán (`planning`)
+- `20261222-211902-trustworthy-rename` — Đổi tên không chọn sẵn tên đáng ngờ (`planning`)
 
 ## Members (9 tasks)
 
 | # | Task ID | Title | Mode | Status |
 |---|---------|-------|------|--------|
 | 1 | `20261222-211900-confirm-destructive-actions` | Hỏi xác nhận trước mọi thao tác xóa | `full` | `completed` |
-| 2 | `20261222-211901-honest-classification` | Phân loại trung thực: gợi ý thay vì tự gán | `full` | `planning` |
+| 2 | `20261222-211901-honest-classification` | Phân loại trung thực: gợi ý thay vì tự gán | `full` | `completed` |
 | 3 | `20261222-211902-trustworthy-rename` | Đổi tên không chọn sẵn tên đáng ngờ | `full` | `planning` |
 | 4 | `20261222-211903-restore-session` | Mở lại app vẫn còn thư mục và nhóm trùng | `full` | `planning` |
 | 5 | `20261222-211904-ui-foundation` | Nền UI mới và bảng xem trước di chuyển | `full` | `planning` |
@@ -36,7 +36,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 ### 2. `20261222-211901-honest-classification` — Phân loại trung thực: gợi ý thay vì tự gán
 
-- **Trạng thái:** `planning`
+- **Trạng thái:** `completed`
 - **Mục tiêu:** Bộ chủ đề mẫu không còn tự coi gợi ý là lựa chọn của người dùng; độ tin cậy và độ chính xác phản ánh đúng nguồn gán (F2, F3, F9).
 - **Tiêu chí nghiệm thu:** 6 tiêu chí
 

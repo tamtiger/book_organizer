@@ -545,3 +545,39 @@ fn v8_database_with_ops_gains_the_bin_window_columns_and_keeps_its_rows() {
         ("C:\\x.pdf", "done", None, None)
     );
 }
+
+#[test]
+fn v14_database_keeps_every_assignment_and_its_source() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("bo.db");
+    drop(Store::open(&db).unwrap());
+    {
+        let c = rusqlite::Connection::open(&db).unwrap();
+        c.execute_batch(
+            "ALTER TABLE assignments DROP COLUMN batch;
+             ALTER TABLE file_tags DROP COLUMN batch;
+             INSERT INTO roots (id, path) VALUES (1, 'D:\\Lib');
+             INSERT INTO topics (id, name, parent_id, keywords, position) VALUES (1, 'Khác', NULL, '', 0);
+             INSERT INTO files (id, root_id, path, name_nfc, size, mtime, ext, status) VALUES
+               (1, 1, 'D:\\Lib\\a.epub', 'a.epub', 1, 1, 'epub', 'ok'),
+               (2, 1, 'D:\\Lib\\b.epub', 'b.epub', 1, 1, 'epub', 'ok');
+             INSERT INTO assignments (file_id, topic_id, created_at, source) VALUES
+               (1, 1, '100', 'template'), (2, 1, '100', 'manual');
+             PRAGMA user_version = 14;",
+        )
+        .unwrap();
+    }
+    let s = Store::open(&db).unwrap();
+    assert_eq!(s.schema_version(), SCHEMA_VERSION);
+    let rows: Vec<(i64, String, Option<i64>)> = {
+        let mut st = s
+            .conn()
+            .prepare("SELECT file_id, source, batch FROM assignments ORDER BY file_id")
+            .unwrap();
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    assert_eq!(rows, vec![(1, "template".into(), None), (2, "manual".into(), None)]);
+}

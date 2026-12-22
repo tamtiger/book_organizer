@@ -49,9 +49,11 @@ pub struct SuggestionDto {
     /// Secondary topic tags (never includes `topic_id`).
     pub tag_ids: Vec<i64>,
     pub confidence: f64,
-    /// `assigned` (the user chose it), `high`, `medium` or `low`.
+    /// `assigned`, `high`, `medium` or `low`.
     pub level: String,
     pub assigned: bool,
+    /// Who assigned an assigned book: `manual` (the user) or `auto` (accepted in bulk).
+    pub source: Option<String>,
     pub reasons: Vec<ReasonDto>,
 }
 
@@ -127,6 +129,13 @@ pub struct TagResultDto {
 pub struct TemplateApplyDto {
     pub topics: Vec<TopicDto>,
     pub created_topics: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SuggestionApplyDto {
+    /// Pass it back to `undo_suggestions` to take exactly this acceptance back.
+    pub batch_id: i64,
     pub assigned: u64,
     pub tagged: u64,
 }

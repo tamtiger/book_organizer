@@ -19,7 +19,7 @@ const file = (id: number, name: string): SuggestionDto => ({
   tagIds: [],
   confidence: 0,
   level: "low",
-  assigned: false,
+  assigned: false, source: null,
   reasons: [],
 });
 

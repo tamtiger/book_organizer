@@ -59,7 +59,6 @@ fn template_is_created_once_with_keywords_and_fiction_genres() {
     let r = e.svc.apply_template().unwrap();
     let total = 52 + template_child_count() as u64;
     assert_eq!(r.created_topics, total);
-    assert_eq!((r.assigned, r.tagged), (0, 0));
     let names: Vec<&str> = r.topics.iter().map(|x| x.name.as_str()).collect();
     assert_eq!(r.topics.len() as u64, total);
     assert!(names.contains(&"Văn học"));
@@ -80,7 +79,7 @@ fn template_is_created_once_with_keywords_and_fiction_genres() {
     let van = r.topics.iter().find(|t| t.name == "Văn học").unwrap();
     assert!(van.keywords.iter().any(|k| k == "văn học"));
     let again = e.svc.apply_template().unwrap();
-    assert_eq!((again.created_topics, again.assigned, again.tagged), (0, 0, 0));
+    assert_eq!(again.created_topics, 0);
     assert_eq!(again.topics.len() as u64, total, "áp dụng lần hai không nhân đôi");
 }
 
@@ -93,7 +92,7 @@ fn apply_template_adds_new_keywords_and_keeps_custom_ones() {
         .set_topic_keywords(van, &["từ khóa riêng".into(), "văn học".into()])
         .unwrap();
     let r = e.svc.apply_template().unwrap();
-    assert_eq!((r.created_topics, r.assigned, r.tagged), (0, 0, 0));
+    assert_eq!(r.created_topics, 0);
     let t = e.svc.topics().unwrap().into_iter().find(|t| t.id == van).unwrap();
     assert!(t.keywords.iter().any(|k| k == "từ khóa riêng"), "{:?}", t.keywords);
     assert!(t.keywords.iter().any(|k| k == "truyện"), "{:?}", t.keywords);
@@ -157,6 +156,11 @@ fn add_rename_delete_with_validation() {
         .find(|t| t.name == "Y học - Sức khỏe")
         .unwrap();
     assert_eq!(y.keywords, ["a b"]);
+}
+
+/// Takes every high and medium suggestion, as the "Gán gợi ý" button does.
+fn accept(e: &Env) -> bo_core::service::SuggestionApplyDto {
+    e.svc.apply_suggestions(&Default::default()).unwrap()
 }
 
 fn library(e: &Env) {
@@ -401,7 +405,8 @@ fn apply_template_assigns_primary_and_tags_without_touching_disk() {
     put(&e.root, none, &epub_full("Zzz Qqq", "Au", "4", "", ""));
     let before = fs::read(e.root.join(story)).unwrap();
     scan(&e);
-    let r = e.svc.apply_template().unwrap();
+    e.svc.apply_template().unwrap();
+    let r = accept(&e);
     assert_eq!((r.assigned, r.tagged), (3, 1));
     let it = all(&e);
     let s = find(&it, "Hành trình.epub");
@@ -418,8 +423,9 @@ fn apply_template_assigns_primary_and_tags_without_touching_disk() {
     );
     assert!(!find(&it, "Zzz Qqq.epub").assigned);
     assert_eq!(fs::read(e.root.join(story)).unwrap(), before, "file trên đĩa không đổi");
-    let again = e.svc.apply_template().unwrap();
-    assert_eq!((again.created_topics, again.assigned, again.tagged), (0, 0, 0));
+    assert_eq!(e.svc.apply_template().unwrap().created_topics, 0);
+    let again = accept(&e);
+    assert_eq!((again.assigned, again.tagged), (0, 0));
 }
 
 #[test]
@@ -431,7 +437,8 @@ fn apply_template_tags_only_from_title() {
         &epub_full("Vết Tay Trên Trần", "Phạm Cao Củng", "1", "", "Tập truyện ngắn"),
     );
     scan(&e);
-    let r = e.svc.apply_template().unwrap();
+    e.svc.apply_template().unwrap();
+    let r = accept(&e);
     assert_eq!(r.assigned, 1);
     let it = all(&e);
     let item = find(&it, "vet.epub");
@@ -452,7 +459,8 @@ fn placeholder_title_uses_file_name_for_auto_assignment_and_suggestions() {
         &epub_full("Tài liệu không có tiêu đề", "Au", "1", "", ""),
     );
     scan(&e);
-    let r = e.svc.apply_template().unwrap();
+    e.svc.apply_template().unwrap();
+    let r = accept(&e);
     assert_eq!(r.assigned, 1);
     let it = all(&e);
     let item = find(&it, "chatGPT.epub");
@@ -466,7 +474,8 @@ fn apply_template_uses_user_topics_and_custom_keywords() {
     put(&e.root, "a.epub", &epub_full("Sách đặc biệt", "Au", "1", "", ""));
     scan(&e);
     let mine = e.svc.add_topic("Của tôi", None, &["đặc biệt".into()]).unwrap();
-    let r = e.svc.apply_template().unwrap();
+    e.svc.apply_template().unwrap();
+    let r = accept(&e);
     assert_eq!(r.assigned, 1);
     assert_eq!(find(&all(&e), "a.epub").topic_id, Some(mine.id));
 }
@@ -503,8 +512,9 @@ fn apply_template_keeps_existing_topics_assignments_and_tags() {
             add: true,
         })
         .unwrap();
-    let r = e.svc.apply_template().unwrap();
-    assert_eq!(r.created_topics, 52 + template_child_count() as u64);
+    let template = e.svc.apply_template().unwrap();
+    let r = accept(&e);
+    assert_eq!(template.created_topics, 52 + template_child_count() as u64);
     assert_eq!(r.assigned, 2, "chỉ gán file chưa có chủ đề");
     let it = all(&e);
     let b_item = find(&it, "b.epub");
@@ -514,7 +524,7 @@ fn apply_template_keeps_existing_topics_assignments_and_tags() {
     let folder_only = find(&it, "Zzz Qqq.epub");
     assert_eq!(folder_only.topic_id, Some(topic_id(&e, "Tiên hiệp")));
     assert!(folder_only.tag_ids.is_empty(), "khớp chỉ từ thư mục không sinh thẻ phụ");
-    assert!(r.topics.iter().any(|t| t.name == "Của tôi"));
+    assert!(template.topics.iter().any(|t| t.name == "Của tôi"));
 }
 
 #[test]
@@ -528,6 +538,7 @@ fn tags_add_remove_filter_counts_clear_and_cascade() {
     put(&e.root, "b.epub", &epub_full("Lập trình Python", "Au", "2", "", ""));
     scan(&e);
     e.svc.apply_template().unwrap();
+    accept(&e);
     let a = file_id(&e, "a.epub");
     let b = file_id(&e, "b.epub");
     let tien = topic_id(&e, "Tiên hiệp");
@@ -709,7 +720,8 @@ fn exclusions_hide_file_and_folder_from_classification_and_restore() {
     assert!(ids(&e).contains(&c) && ids(&e).contains(&d));
 
     // excluded files are not auto-assigned by the template
-    let applied = e.svc.apply_template().unwrap();
+    e.svc.apply_template().unwrap();
+    let applied = accept(&e);
     assert_eq!(applied.assigned, 2);
     assert!(!all(&e).iter().any(|i| i.file_id == a || i.file_id == b));
 

@@ -27,7 +27,7 @@ import type {
   SuggestionPageDto,
   TagDto,
   TagResultDto,
-  TemplateApplyDto,
+  SuggestionApplyDto, TemplateApplyDto,
   TopicDto,
   UndoResultDto,
 } from "./types";
@@ -72,6 +72,8 @@ export interface Api {
   openFile(path: string): Promise<void>;
   topics(): Promise<TopicDto[]>;
   applyTemplate(): Promise<TemplateApplyDto>;
+  applySuggestions(filter: SuggestionFilterDto): Promise<SuggestionApplyDto>;
+  undoSuggestions(batchId: number): Promise<number>;
   addTopic(name: string, parentId: number | null): Promise<TopicDto>;
   renameTopic(id: number, name: string): Promise<void>;
   deleteTopic(id: number): Promise<void>;
@@ -136,6 +138,8 @@ export async function createTauriApi(): Promise<Api> {
     openFile: (path) => invoke("open_file", { path }),
     topics: () => invoke("get_topics"),
     applyTemplate: () => invoke("apply_template"),
+    applySuggestions: (filter) => invoke("apply_suggestions", { filter }),
+    undoSuggestions: (batchId) => invoke("undo_suggestions", { batchId }),
     addTopic: (name, parentId) => invoke("add_topic", { name, parentId }),
     renameTopic: (id, name) => invoke("rename_topic", { id, name }),
     deleteTopic: (id) => invoke("delete_topic", { id }),

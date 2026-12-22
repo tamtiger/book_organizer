@@ -199,6 +199,8 @@ export interface SuggestionDto {
   confidence: number;
   level: SuggestionLevel;
   assigned: boolean;
+  /** Who assigned an assigned book: the user, or a bulk acceptance of suggestions. */
+  source: "manual" | "auto" | null;
   reasons: ReasonDto[];
 }
 
@@ -215,6 +217,11 @@ export interface TagResultDto {
 export interface TemplateApplyDto {
   topics: TopicDto[];
   createdTopics: number;
+}
+
+export interface SuggestionApplyDto {
+  /** Pass it to `undoSuggestions` to take exactly this acceptance back. */
+  batchId: number;
   assigned: number;
   tagged: number;
 }

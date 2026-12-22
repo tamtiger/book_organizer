@@ -27,7 +27,8 @@ use crate::store::{Store, StoreError};
 
 pub use crate::service_classify::{
     AssignDto, AssignResultDto, ClassificationExclusionDto, ExclusionChangeDto, LevelCountsDto, ReasonDto,
-    SuggestionDto, SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto, TemplateApplyDto, TopicDto,
+    SuggestionApplyDto, SuggestionDto, SuggestionFilterDto, SuggestionPageDto, TagDto, TagResultDto, TemplateApplyDto,
+    TopicDto,
 };
 pub use crate::service_export::ExportResultDto;
 pub use crate::service_move::{MoveItemDto, MoveOpDto, MovePlanDto, MoveToDto};

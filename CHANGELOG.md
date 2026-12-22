@@ -4,6 +4,12 @@
 
 ## [Chưa phát hành]
 
+### Thay đổi (1.1.0-dev.2)
+- **Bộ chủ đề mẫu không còn tự gán sách.** Gợi ý chỉ được gán khi bạn bấm **Gán gợi ý cho N sách** và xác nhận; hoàn tác được. Sách ghi rõ **Tự gán** hay **Bạn gán**; gán cũ do bộ mẫu tạo được giữ và hiện là **Tự gán**.
+- Độ chính xác và gợi ý "tương tự" chỉ học từ sách bạn tự gán.
+- Gợi ý bớt sai: `đ` khác `d`, một từ có dấu không khớp tên không dấu ("Tra Loi" không còn là "trà"), tiêu đề rác của phần mềm văn phòng được thay bằng tên file, từ quá chung chỉ còn mức *cần xem*.
+- Cơ sở dữ liệu lên schema v15 (thêm cột `batch`); bản cũ không mở được sau khi đã nâng cấp.
+
 ### Sửa (1.1.0-dev.1)
 - **Xóa chủ đề, bỏ thư mục khỏi Phân loại và xóa bộ quy tắc đổi tên giờ mới thật sự hỏi trước.** Bản cũ bỏ qua câu hỏi và xóa ngay khi bấm. Hộp thoại nêu rõ đối tượng (và số sách mất liên kết khi xóa chủ đề), mặc định đứng ở **Hủy**; đổi tên chủ đề cũng dùng hộp thoại của ứng dụng.
 - Sửa 9 cảnh báo `cargo clippy` có sẵn (không đổi hành vi).

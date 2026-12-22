@@ -140,7 +140,7 @@ const file = (id: number, name: string): SuggestionDto => ({
   tagIds: [],
   confidence: 0.9,
   level: "high",
-  assigned: false,
+  assigned: false, source: null,
   reasons: [],
 });
 const FILES = [file(1, "Clean Code.pdf"), file(2, "Mat biec.pdf")];

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use bo_core::control::ScanControl;
-use bo_core::service::{Service, SuggestionFilterDto};
+use bo_core::service::{AssignDto, Service, SuggestionFilterDto};
 use bo_core::testing::DirRecycler;
 use common::*;
 
@@ -220,6 +220,7 @@ fn suggestion_and_topic_dtos_have_stable_json() {
             confidence: 0.9,
             level: "high".into(),
             assigned: false,
+            source: None,
             reasons: vec![ReasonDto {
                 signal: "subject".into(),
                 text: "x".into(),
@@ -231,7 +232,7 @@ fn suggestion_and_topic_dtos_have_stable_json() {
         serde_json::json!({
             "total": 1, "counts": {"high": 1, "medium": 0, "low": 0, "assigned": 0}, "topicCounts": {"3": 1}, "newCount": 1,
             "items": [{"fileId": 7, "path": "C:\\a.pdf", "title": "T", "author": null, "year": 2008, "isScan": true, "isNew": true,
-                       "topicId": 3, "tagIds": [5], "confidence": 0.9, "level": "high", "assigned": false,
+                       "topicId": 3, "tagIds": [5], "confidence": 0.9, "level": "high", "assigned": false, "source": null,
                        "reasons": [{"signal": "subject", "text": "x"}]}]
         })
     );
@@ -305,4 +306,81 @@ fn text_query_filters_by_path_and_updates_counts() {
             .total,
         0
     );
+}
+
+#[test]
+fn bulk_accepting_marks_the_books_as_automatic_and_can_be_undone() {
+    let e = env();
+    library(&e);
+    scan(&e);
+    let topics = e.svc.topics().unwrap();
+    let mine = topics.iter().find(|t| t.name == "Khác").unwrap().id;
+    let q1 = e
+        .svc
+        .suggestions(&filter(|f| f.limit = 500))
+        .unwrap()
+        .items
+        .into_iter()
+        .find(|i| i.path.ends_with("q1.bin"))
+        .unwrap()
+        .file_id;
+    e.svc
+        .assign(&AssignDto {
+            file_ids: vec![q1],
+            topic_id: Some(mine),
+            remember: None,
+        })
+        .unwrap();
+
+    let r = e.svc.apply_suggestions(&filter(|_| {})).unwrap();
+    assert_eq!(r.assigned, 5, "3 high + 2 medium; low is left alone");
+    let page = e.svc.suggestions(&filter(|f| f.limit = 500)).unwrap();
+    for i in page.items.iter().filter(|i| i.assigned) {
+        let (source, signal) = if i.file_id == q1 {
+            ("manual", "manual")
+        } else {
+            ("auto", "auto")
+        };
+        assert_eq!(i.source.as_deref(), Some(source), "{}", i.path);
+        assert_eq!(i.reasons[0].signal, signal);
+    }
+    assert!(page.items.iter().filter(|i| !i.assigned).all(|i| i.source.is_none()));
+    let report = e.svc.classification_report().unwrap();
+    assert_eq!(report.labelled, 1, "only what the user chose counts as truth");
+
+    // one of the automatic books is then chosen by hand: undo must leave it alone
+    let kept = page.items.iter().find(|i| i.source.as_deref() == Some("auto")).unwrap();
+    e.svc
+        .assign(&AssignDto {
+            file_ids: vec![kept.file_id],
+            topic_id: kept.topic_id,
+            remember: None,
+        })
+        .unwrap();
+    assert_eq!(e.svc.undo_suggestions(r.batch_id).unwrap(), 4);
+    let after = e.svc.suggestions(&filter(|f| f.limit = 500)).unwrap();
+    assert_eq!(after.counts.assigned, 2);
+    assert_eq!((after.counts.high + after.counts.medium), 4);
+    assert_eq!(
+        e.svc.undo_suggestions(r.batch_id).unwrap(),
+        0,
+        "a second undo changes nothing"
+    );
+}
+
+#[test]
+fn bulk_accepting_follows_the_level_tab() {
+    let e = env();
+    library(&e);
+    scan(&e);
+    let r = e
+        .svc
+        .apply_suggestions(&filter(|f| f.level = Some("high".into())))
+        .unwrap();
+    assert_eq!(r.assigned, 3);
+    let low = e
+        .svc
+        .apply_suggestions(&filter(|f| f.level = Some("low".into())))
+        .unwrap();
+    assert_eq!(low.assigned, 0, "weak guesses are never accepted in bulk");
 }

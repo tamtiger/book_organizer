@@ -18,7 +18,7 @@ const item = (id: number, name: string, isNew: boolean): SuggestionDto => ({
   tagIds: [],
   confidence: 0,
   level: "low",
-  assigned: false,
+  assigned: false, source: null,
   reasons: [],
 });
 

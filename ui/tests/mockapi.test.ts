@@ -138,12 +138,16 @@ describe("mockApi: template, tags and exclusions", () => {
     const api = createMockApi();
     const r = await api.applyTemplate();
     expect(r.createdTopics).toBe(52);
-    expect(r.assigned).toBe(3);
+    expect((await api.suggestions({ offset: 0, limit: 10 })).counts.assigned).toBe(0);
+    const accepted = await api.applySuggestions({ offset: 0, limit: 10 });
+    expect(accepted.assigned).toBeGreaterThanOrEqual(3);
     const cn = r.topics.find((t) => t.name === "Công nghệ thông tin - Lập trình")!;
     const van = r.topics.find((t) => t.name === "Văn học")!;
     const all = await api.suggestions({ offset: 0, limit: 10 });
     expect(all.items.find((i) => i.title === "Clean Code")?.topicId).toBe(cn.id);
-    expect((await api.applyTemplate()).assigned).toBe(0);
+    expect((await api.applySuggestions({ offset: 0, limit: 10 })).assigned).toBe(0);
+    expect(await api.undoSuggestions(accepted.batchId)).toBe(accepted.assigned);
+    expect((await api.applySuggestions({ offset: 0, limit: 10 })).assigned).toBe(accepted.assigned);
     expect((await api.applyTemplate()).createdTopics).toBe(0);
 
     expect((await api.tagFiles({ fileIds: [1], topicId: van.id, add: true })).updated).toBe(1);

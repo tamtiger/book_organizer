@@ -3,7 +3,7 @@ import type { Api } from "../api";
 import { isErrorDto } from "../api";
 import { baseName } from "../format";
 import { S } from "../strings";
-import type { ClassificationExclusionDto, SuggestionDto, SuggestionFilterDto, SuggestionLevel, TopicDto } from "../types";
+import type { ClassificationExclusionDto, SuggestionApplyDto, SuggestionDto, SuggestionFilterDto, SuggestionLevel, TopicDto } from "../types";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { ExportButton } from "./ExportButton";
 import { ClusterPanel } from "./ClusterPanel";
@@ -48,6 +48,8 @@ export function OrganizeScreen({ api, onError, active, version }: Props) {
   const [showClusters, setShowClusters] = useState(false);
   const [exclusions, setExclusions] = useState<ClassificationExclusionDto[]>([]);
   const [tagTarget, setTagTarget] = useState<number | "">("");
+  /** The last bulk acceptance, while it can still be taken back from here. */
+  const [accepted, setAccepted] = useState<SuggestionApplyDto | null>(null);
   /** The pending question; it keeps the object it was opened for. */
   const [ask, setAsk] = useState<Omit<ComponentProps<typeof ConfirmDialog>, "onClose"> | null>(null);
 
@@ -194,22 +196,29 @@ export function OrganizeScreen({ api, onError, active, version }: Props) {
       await done(r.assigned, 0);
     });
 
-  const acceptHigh = () =>
+  // high and medium suggestions can be taken in bulk; on a level tab only that level
+  const acceptable = level === "all" ? counts.high + counts.medium : level === "high" || level === "medium" ? counts[level] : 0;
+
+  const acceptSuggested = () => {
+    const wanted = filter(0, PAGE); // the list as it is now, whatever changes before the answer
+    setAsk({
+      title: S.organize.acceptTitle,
+      message: S.organize.acceptMessage(acceptable),
+      confirmLabel: S.organize.acceptAction,
+      onConfirm: () =>
+        void guard(async () => {
+          const r = await api.applySuggestions(wanted);
+          setAccepted(r.assigned > 0 ? r : null);
+          await done(0, 0, S.organize.acceptDone(r.assigned, r.tagged));
+        }),
+    });
+  };
+
+  const undoAccepted = (batchId: number) =>
     guard(async () => {
-      // the same filter as the list (topic, scans, new books), only the level is forced
-      const all = await fetchAll((o, l) => ({ ...filter(o, l), level: "high" }));
-      const byTopic = new Map<number, number[]>();
-      for (const s of all) if (s.topicId !== null) byTopic.set(s.topicId, [...(byTopic.get(s.topicId) ?? []), s.fileId]);
-      let n = 0;
-      try {
-        for (const [t, ids] of byTopic) n += (await api.assign({ fileIds: ids, topicId: t })).assigned;
-      } catch (e) {
-        // some topics are already assigned: show the real state and say how far it got
-        onError(e);
-        await done(n, 0, S.organize.acceptPartial(n));
-        return;
-      }
-      await done(n, 0);
+      setAccepted(null);
+      const removed = await api.undoSuggestions(batchId);
+      await done(0, 0, S.organize.acceptUndone(removed));
     });
 
   const showCover = (id: number) =>
@@ -274,7 +283,7 @@ export function OrganizeScreen({ api, onError, active, version }: Props) {
     guard(async () => {
       const r = await api.applyTemplate();
       setTopics(r.topics);
-      setNote(S.organize.templateDone(r.createdTopics, r.assigned, r.tagged));
+      setNote(S.organize.templateDone(r.createdTopics));
       setSelected(new Map());
       setClusterTick((n) => n + 1);
       await Promise.all([reload(), loadExclusions()]);
@@ -554,9 +563,12 @@ export function OrganizeScreen({ api, onError, active, version }: Props) {
               {S.newBooks.markSeen}
             </button>
             <ExportButton api={api} kind="books" filter={filter(0, 500)} onError={onError} />
-            <button onClick={acceptHigh} disabled={counts.high === 0}>
-              {S.organize.acceptHigh}
+            <button onClick={acceptSuggested} disabled={acceptable === 0}>
+              {S.organize.acceptSuggested(acceptable)}
             </button>
+            {accepted && (
+              <button onClick={() => undoAccepted(accepted.batchId)}>{S.organize.acceptUndo}</button>
+            )}
           </div>
           {note && <p className="positive">{note}</p>}
           {loading ? (
@@ -582,7 +594,7 @@ export function OrganizeScreen({ api, onError, active, version }: Props) {
                         {s.isNew && <span className="badge">{S.newBooks.badge}</span>}
                         {s.isScan && <span className="badge ext">{S.organize.scan}</span>}
                         <span className="badge">
-                          {topicName(s.topicId)} · {S.organize.confidence(Math.round(s.confidence * 100))}
+                          {topicName(s.topicId)} · {s.assigned ? (s.source === "auto" ? S.organize.sourceAuto : S.organize.sourceManual) : S.organize.confidence(Math.round(s.confidence * 100))}
                         </span>
                         {s.tagIds.map((tid) => (
                           <span key={tid} className="badge">

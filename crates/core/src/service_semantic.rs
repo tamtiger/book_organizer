@@ -129,7 +129,7 @@ impl Service {
             by_level: BTreeMap::new(),
         };
         for (f, vec) in &ctx.rows {
-            let Some(truth) = f.assigned else { continue };
+            let Some(truth) = f.taught() else { continue };
             r.labelled += 1;
             let facts = Facts {
                 title: f.title.clone(),

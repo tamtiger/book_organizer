@@ -30,6 +30,8 @@ pub(crate) struct FileRow {
     pub folder: Option<String>,
     pub is_scan: bool,
     pub assigned: Option<i64>,
+    /// The assignment was accepted from a suggestion in bulk, not chosen book by book.
+    pub auto: bool,
     /// Secondary topic tags, ordered by topic id.
     pub tags: Vec<i64>,
     /// First seen after the user last cleared the "new" list.
@@ -38,6 +40,13 @@ pub(crate) struct FileRow {
     pub semantic_doc: Option<u32>,
     /// Content word count of the embedded text (short titles need stronger semantic evidence).
     pub words: usize,
+}
+
+impl FileRow {
+    /// The topic the user chose for this book: the only thing suggestions learn and are measured from.
+    pub fn taught(&self) -> Option<i64> {
+        self.assigned.filter(|_| !self.auto)
+    }
 }
 
 pub(crate) struct SemanticTopic {
@@ -219,6 +228,7 @@ pub(crate) fn load_ctx(store: &crate::store::Store, cache: &EmbedCache) -> Resul
                 is_new: r.get::<_, Option<i64>>(9)?.is_some_and(|run| run > reviewed),
                 semantic_doc: None,
                 words: 0,
+                auto: r.get::<_, Option<String>>(10)?.as_deref() == Some("template"),
             })
         })
         .map_err(sqlite_err)?
@@ -311,7 +321,7 @@ pub(crate) fn load_ctx(store: &crate::store::Store, cache: &EmbedCache) -> Resul
     let defs_by_id: HashMap<i64, &TopicDef> = defs.iter().map(|d| (d.id, d)).collect();
     let mut trusted = vec![false; rows.len()];
     for (i, (f, _)) in rows.iter().enumerate() {
-        let Some(t) = f.assigned else { continue };
+        let Some(t) = f.taught() else { continue };
         let has_keywords = defs_by_id.get(&t).is_some_and(|d| !d.keywords.is_empty());
         trusted[i] = if !has_keywords {
             true
@@ -332,7 +342,7 @@ pub(crate) fn load_ctx(store: &crate::store::Store, cache: &EmbedCache) -> Resul
         if !trusted[i] {
             continue;
         }
-        if let Some(t) = f.assigned {
+        if let Some(t) = f.taught() {
             *counts.entry(t).or_default() += 1;
         }
     }
@@ -350,7 +360,7 @@ pub(crate) fn load_ctx(store: &crate::store::Store, cache: &EmbedCache) -> Resul
         if !trusted[i] {
             continue;
         }
-        let Some(t) = f.assigned else { continue };
+        let Some(t) = f.taught() else { continue };
         let Some(&ti) = topic_pos.get(&t) else { continue };
         let doc = doc_topic.len() as u32;
         f.semantic_doc = Some(doc);
@@ -389,6 +399,6 @@ pub(crate) fn semantic_for(
 }
 
 pub(super) const FACTS_SQL: &str = "SELECT f.id, f.path, b.title, b.author, b.year, b.subject, b.folder_hint,
-        COALESCE(b.is_scan, 0), a.topic_id, f.first_run
+        COALESCE(b.is_scan, 0), a.topic_id, f.first_run, a.source
     FROM files f LEFT JOIN book_meta b ON b.file_id = f.id LEFT JOIN assignments a ON a.file_id = f.id
     WHERE f.status = 'ok' AND f.size > 0 ORDER BY f.path";

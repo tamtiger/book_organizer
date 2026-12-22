@@ -23,7 +23,7 @@ const sug = (id: number, title: string, over: Partial<SuggestionDto> = {}): Sugg
   tagIds: [],
   confidence: 0.9,
   level: "high",
-  assigned: false,
+  assigned: false, source: null,
   reasons: [{ signal: "title", text: "tiêu đề chứa “lập trình”" }],
   ...over,
 });
@@ -56,7 +56,7 @@ describe("Phân loại", () => {
   });
 
   it("offers the starter template when there are no topics", async () => {
-    const applyTemplate = vi.fn(async () => ({ topics: TOPICS, createdTopics: 52, assigned: 3, tagged: 1 }));
+    const applyTemplate = vi.fn(async () => ({ topics: TOPICS, createdTopics: 52 }));
     const api = makeApi({ topics: async () => [], applyTemplate, suggestions: async () => page([]) });
     const user = userEvent.setup();
     render(<App api={api} />);
@@ -64,7 +64,7 @@ describe("Phân loại", () => {
     await user.click(await screen.findByRole("button", { name: "Dùng bộ chủ đề mẫu" }));
     expect(applyTemplate).toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: "Lập trình (1)" })).toBeInTheDocument();
-    expect(await screen.findByText("Đã tạo 52 chủ đề, gán 3 sách, gắn 1 thẻ thể loại.")).toBeInTheDocument();
+    expect(await screen.findByText("Đã tạo 52 chủ đề. Chưa sách nào được gán: hãy xem gợi ý rồi gán.")).toBeInTheDocument();
   });
 
   it("adds a topic and reports a duplicate in Vietnamese", async () => {
@@ -154,17 +154,35 @@ describe("Phân loại", () => {
     expect(assign).toHaveBeenCalledWith({ fileIds: [1], topicId: null, remember: null });
   });
 
-  it("accepts every high-confidence suggestion across all pages, grouped by topic", async () => {
-    const assign = vi.fn(async (r: { fileIds: number[] }) => ({ assigned: r.fileIds.length, rulesAdded: 0 }));
-    const highs = [sug(1, "A"), sug(2, "B", { topicId: 2 }), sug(3, "C")];
-    const suggestions = vi.fn(async (f: { level?: string | null; offset?: number }) =>
-      f.level === "high" ? { ...page(highs, 3), items: highs.slice(f.offset ?? 0) } : page(),
-    );
-    const { user } = await open({ assign, suggestions });
-    await user.click(screen.getByRole("button", { name: "Chấp nhận mọi đề xuất mức cao trong bộ lọc" }));
-    await waitFor(() => expect(assign).toHaveBeenCalledTimes(2));
-    expect(assign).toHaveBeenCalledWith({ fileIds: [1, 3], topicId: 1 });
-    expect(assign).toHaveBeenCalledWith({ fileIds: [2], topicId: 2 });
+  it("accepts suggestions in bulk only after confirmation, and can take that back", async () => {
+    const applySuggestions = vi.fn(async () => ({ batchId: 7, assigned: 2, tagged: 0 }));
+    const undoSuggestions = vi.fn(async () => 2);
+    const { user } = await open({ applySuggestions, undoSuggestions, suggestions: async () => page([sug(1, "Clean Code")]) });
+    const button = screen.getByRole("button", { name: /^Gán gợi ý cho \d+ sách$/ });
+    await user.click(button);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Hủy" }));
+    expect(applySuggestions).not.toHaveBeenCalled();
+    await user.click(button);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Gán gợi ý" }));
+    expect(applySuggestions).toHaveBeenCalledWith(expect.objectContaining({ level: null }));
+    expect(await screen.findByText("Đã tự gán 2 sách.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hoàn tác lần gán này" }));
+    expect(undoSuggestions).toHaveBeenCalledWith(7);
+    expect(await screen.findByText("Đã gỡ 2 sách khỏi lần tự gán.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hoàn tác lần gán này" })).not.toBeInTheDocument();
+  });
+
+  it("names who assigned a book instead of a percentage", async () => {
+    await open({
+      suggestions: async () =>
+        page([
+          sug(1, "May", { assigned: true, level: "assigned", source: "auto", confidence: 1 }),
+          sug(2, "Toi", { assigned: true, level: "assigned", source: "manual", confidence: 1 }),
+        ]),
+    }, "May");
+    expect(screen.getByText(/· Tự gán/)).toBeInTheDocument();
+    expect(screen.getByText(/· Bạn gán/)).toBeInTheDocument();
+    expect(screen.queryByText(/100%/)).not.toBeInTheDocument();
   });
 
   it("selects everything in the filter, including pages that are not loaded", async () => {

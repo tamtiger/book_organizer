@@ -1,0 +1,338 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261222-211901-honest-classification",
+  "epicId": "20261222-211848-ui-test-roadmap",
+  "title": "Phân loại trung thực: gợi ý thay vì tự gán",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Bộ chủ đề mẫu không còn tự coi gợi ý là lựa chọn của người dùng; độ tin cậy và độ chính xác phản ánh đúng nguồn gán (F2, F3, F9).",
+  "nonGoals": [
+    "Không thêm mô hình ngôn ngữ hay dịch vụ ngoài.",
+    "Không tự xóa gán đã có của người dùng."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Bấm \"Dùng bộ chủ đề mẫu\" chỉ tạo chủ đề; không sách nào được gán cho tới khi người dùng chọn \"Gán gợi ý\", xem số sách sẽ gán và xác nhận.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-3-1",
+        "ev-chk-4-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Lần gán gợi ý hàng loạt có nút hoàn tác, đưa đúng các sách đó về chưa gán và không đụng gán tay.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-3-1",
+        "ev-chk-4-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Mỗi sách đã gán hiện nguồn \"Tự gán\" hoặc \"Bạn gán\"; sách tự gán không hiện \"100%\" và không ghi \"bạn đã chọn chủ đề này\".",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-3-1",
+        "ev-chk-4-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Độ chính xác chỉ tính trên sách gán tay; chưa có sách gán tay thì màn hình nói chưa đủ dữ liệu.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-3-1",
+        "ev-chk-4-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Mở cơ sở dữ liệu cũ: các gán `template` được giữ và hiện là \"Tự gán\", gán `manual` không đổi.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Với bộ ca sai đã ghi ở phụ lục A của báo cáo (dựng lại bằng tiêu đề và tên thư mục giả), số ca bị gợi ý sai ở mức cao hoặc trung bình giảm ít nhất một nửa và các test phân loại hiện có vẫn đạt.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/classify.rs",
+    "crates/core/src/service_classify",
+    "crates/core/src/service_semantic.rs",
+    "crates/core/src/store.rs",
+    "docs/05-classification.md",
+    "docs/11-user-guide.md",
+    "ui/src"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "chk-1",
+      "description": "Test core: bộ mẫu không tự gán, hoàn tác, nguồn gán, độ chính xác, migration",
+      "command": "cargo test -p bo_core --test topics --test suggestions --test migration --test semantic",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-2",
+      "description": "Test core: ca gợi ý sai",
+      "command": "cargo test -p bo_core --test classify",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-3",
+      "description": "Test UI và hợp đồng DTO cho nguồn gán",
+      "command": "npm --prefix ui run test -- tests/organize.test.tsx tests/clusters.test.tsx tests/contract.test.ts",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-4",
+      "description": "Chạy app thật: bộ mẫu rồi gán gợi ý rồi hoàn tác",
+      "command": "node tools/e2e/ui_classify.mjs",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-suite",
+      "description": "Toàn bộ test Rust",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Toàn bộ test UI và kiểm tra kiểu",
+      "command": "bash -c \"npm --prefix ui run test && npm --prefix ui run build\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy và định dạng",
+      "command": "bash -c \"cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-chk-1-1",
+      "checkId": "chk-1",
+      "recordedAt": "2026-12-22T21:47:41.965+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test topics --test suggestions --test migration --test semantic — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "74777c371707560521daab9e69e5ba3a470f94b903a8111a12d439fd64be1f5a",
+      "durationMs": 12815
+    },
+    {
+      "id": "ev-chk-2-1",
+      "checkId": "chk-2",
+      "recordedAt": "2026-12-22T21:47:46.585+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test classify — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "677937471f21f2e22fa58c58706366b8e5bade22a294b4ce9b73fdcc0fcec4d4",
+      "durationMs": 1769
+    },
+    {
+      "id": "ev-chk-3-1",
+      "checkId": "chk-3",
+      "recordedAt": "2026-12-22T21:47:56.892+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm --prefix ui run test -- tests/organize.test.tsx tests/clusters.test.tsx tests/contract.test.ts — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "93f3b3dead7d5a99f225a566f005a04a4a735851f7253ce02f025844272a140d",
+      "durationMs": 7446
+    },
+    {
+      "id": "ev-chk-4-1",
+      "checkId": "chk-4",
+      "recordedAt": "2026-12-22T21:48:20.632+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node tools/e2e/ui_classify.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a1d8f2ad3bc5b3a53ee2c0c3f1ed0b272a5be60756d38a20af873f4448d5210d",
+      "durationMs": 20879
+    },
+    {
+      "id": "ev-chk-suite-1",
+      "checkId": "chk-suite",
+      "recordedAt": "2026-12-22T21:49:26.699+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "864902f660908a3890534fd833094070126eafe0afd29ff960f6eb2c55080fe7",
+      "durationMs": 63260
+    },
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-22T21:49:47.090+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c npm --prefix ui run test && npm --prefix ui run build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "fbc6edc0aa63197c6dc168fd6cf3102159632b3745e0692cc12c3eb2ca95fe1d",
+      "durationMs": 17490
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-22T21:49:58.585+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "4791b06fdbc8d59df1062680015a3c3e261f71b527f5b537f5ee4a5c9f192310",
+      "durationMs": 8432
+    }
+  ],
+  "createdAt": "2026-12-22T21:18:48.936+07:00",
+  "updatedAt": "2026-12-22T21:50:35.424+07:00",
+  "decisions": [
+    {
+      "id": "dec-bulk-is-auto",
+      "text": "Gán gợi ý hàng loạt (gồm nút nhận mức cao cũ) ghi là Tự gán, chỉ nhận mức cao và trung bình; chỉ sách tự chọn mới dạy chỉ mục tương tự và tính độ chính xác.",
+      "rationale": "Nhận hàng loạt không chứng tỏ người dùng đã xét từng cuốn; tính vào sẽ thổi phồng độ chính xác."
+    }
+  ],
+  "completedAt": "2026-12-22T21:50:35.424+07:00"
+}
