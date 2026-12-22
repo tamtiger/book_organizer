@@ -1,6 +1,6 @@
 # Harnix workflow
 
-Lean operational sheet; skills hold the procedures (`harnix skill harnix-<stage> --raw`, plus `--reference <topic>`). Section detail, only when a rule here is not enough: `harnix skill harnix-verify --reference <workflow-routing|task-state|gates|agent-transport|cookbook-notes|cookbook-commands>`.
+Lean operational sheet; skills hold the procedures (`harnix skill harnix-<stage> --raw`, plus `--reference <topic>`). Section detail: `harnix skill harnix-verify --reference <workflow-routing|task-state|gates|agent-transport|cookbook-notes|cookbook-commands>`.
 
 ## Route
 
@@ -13,10 +13,10 @@ Run `harnix workflow --preflight` for project-scoped Lite/Full work or an explic
 | `in_progress/implementing` | `implement` | `harnix-implement` |
 | `in_progress` or `verifying` at `debugging` | `debug` | `harnix-debug` |
 | `verifying/verifying`, `verifying/finishing`, a finished task whose pointer remains | `verify` | `harnix-verify` |
-| `blocked` | the owner of its `resumeStatus`; read the blocker first | as mapped |
+| `blocked` | the owner of its `resumeStatus`; resolve or report the blocker first | as mapped |
 | retry limit reached, or an invalid pointer | `stop`: report the persisted blocker | none |
 
-`harnix-review` and `harnix-research` own no task state (Bypass) and never read an active task. One active task moves `planning → ready → in_progress → verifying → completed`; `cancelled` is a separate terminal state. Debugging, replan, finishing and cancelling are checkpoints, not workflows. A task is blocked only by a concrete decision, authority, credential, external dependency or repository condition.
+`harnix-review` and `harnix-research` own no task state (Bypass). One active task moves `planning → ready → in_progress → verifying → completed`; `cancelled` is a separate terminal state. Debugging, replan, finishing and cancelling are checkpoints, not workflows. A task is blocked only by a concrete decision, authority, credential, external dependency or repository condition.
 
 - **Lite:** localized, low-risk, obvious contract, one focused check; a compact `task.json` only. **Full:** cross-layer, security-sensitive, migration-heavy or uncertain; also non-empty `prd.md` and `plan.md` with a `- [ ]` item.
 
@@ -44,7 +44,7 @@ Plan-only requests stop at `ready`. Full tasks and Epics stop at `ready`/`await`
 
 ## Agent transport
 
-Hidden `harnix workflow` is the only persistence transport and always prints one JSON document. `--preflight` is read-only (`baselineHint`: ask the user to authorize `--set-baseline`; `delegationHint`: delegate bulk collection to the cheapest-model subagent with `harnix skill harnix-plan --reference delegation`; `versionSkew`: the `harnix` on PATH is older than the project; rebuild only if the user allows). `--save` takes one envelope (`--schema` lists it) and is only for new tasks, task text and research; use the flags below for the rest; `--task <id>` edits another unfinished task without moving the pointer. `--finish --brief` also reports `learning` and, on a sign of a secret, `secretAdvisory`: tell the user, never print or commit it.
+Hidden `harnix workflow` is the only persistence transport and always prints one JSON document. `--preflight` is read-only (`baselineHint`: ask the user to authorize `--set-baseline`; `delegationHint`: see `harnix skill harnix-plan --reference delegation`; `versionSkew`: the `harnix` on PATH is older than the project; rebuild only if the user allows). `--save` takes one envelope (`--schema` lists it) and is only for new tasks, task text and research; use the flags below for the rest; `--task <id>` edits another unfinished task without moving the pointer. `--finish --brief` also reports `learning` and, on a sign of a secret, `secretAdvisory`: tell the user, never print or commit it.
 
 ## Command cookbook
 
@@ -52,7 +52,7 @@ Run from the repository root; read `harnix workflow --schema` once per session. 
 
 ```text
 harnix status --summary | --criteria | --checks | --explain [--task <id>]   # no positional argument; --task reads another task
-harnix workflow --preflight                  # clock.now and clock.idPrefix are the only time source
+harnix workflow --preflight
 harnix workflow --init --title "<title>" [--mode lite|full] [--goal "<g>"] [--text "<criterion>"]... [--with-check "id=<id>;command=<cmd>;criteria=<ac-1+ac-2>;input=<glob+glob>"] [--command "<cmd>"] [--input "src/**"] [--epic <id>] [--follow-up <id>] [--cwd <dir>] [--no-activate] [--with-lint] --brief
 harnix workflow --init-epic --title "<t>" --slug <s> --member "<title>|<slug>"... [--mode full] [--dry-run] --brief   # epic + every member, no JSON; Lite unless --mode full
 harnix workflow --set-mode full [--task <id>] --brief   # planning Lite task to Full (never back)
@@ -77,4 +77,4 @@ harnix workflow --finish --brief
 
 `--run-check` runs one executable with an argument array (for `a && b` use `-- bash -c "a && b"`); never pipe `harnix` into a nested `pwsh -Command`. Rarer forms (`--tick`, `--evidence`, `--set-title`, `--set-goal`, `--set-paths`, `--epic-order`, `--remove-risk`, `repo-map`) and every flag: `cookbook-commands`, `harnix workflow --schema --full`.
 
-Packaged tools: `harnix tool` lists them (`guard`, `precommit`, `redact`, `run-summary`, `peek`, ...); `harnix tool <name> --help`.
+Packaged tools: `harnix tool` lists them (`guard`, `precommit`, `redact`, `run-summary`, ...); UI checks: `with-server`, `e2e-all`, `browser`; `harnix tool <name> --help`.

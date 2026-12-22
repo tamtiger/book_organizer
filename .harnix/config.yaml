@@ -1,9 +1,31 @@
 generator: harnix
 schemaVersion: 2
 developer: trait
-languages: []
-technologies: []
-packages: []
+languages:
+  - rust
+  - typescript
+technologies:
+  - react-web
+packages:
+  - path: .
+    languages:
+      - rust
+      - typescript
+    technologies:
+      - react-web
+  - path: crates/core
+    languages:
+      - rust
+    technologies: []
+  - path: src-tauri
+    languages:
+      - rust
+    technologies: []
+  - path: ui
+    languages:
+      - typescript
+    technologies:
+      - react-web
 platforms: []
 timezone: Asia/Bangkok
 context:
