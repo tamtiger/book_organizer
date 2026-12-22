@@ -12,6 +12,7 @@ Gom các bản 1.1.0-dev.1 đến 1.1.0-dev.8 bên dưới.
 - Hoàn tác "gán gợi ý" không còn xóa thẻ bạn đã tự gắn lại sau đó.
 - Lịch sử đếm đúng số file của lô đổi tên có hoán đổi.
 - Tên file rất dài không còn làm bảng xem trước đẩy trang cuộn ngang.
+- Màn Kế hoạch chỉ đúng tên tab "Giống hệt" khi chưa chọn file nào.
 - Chữ gõ thêm ở ô thư mục trong lúc đang kiểm đường dẫn không bị xóa.
 
 ### Nội bộ

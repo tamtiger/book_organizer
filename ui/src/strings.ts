@@ -406,7 +406,7 @@ export const S = {
   },
   plan: {
     title: "Kế hoạch",
-    empty: "Chưa chọn file nào để bỏ. Hãy quay lại Nhóm trùng.",
+    empty: "Chưa chọn file nào để bỏ. Hãy quay lại tab Giống hệt.",
     summary: (n: number, size: string) => `${n} thao tác, thu hồi khoảng ${size}`,
     binNote: "“Xóa” nghĩa là chuyển vào Thùng rác Windows, không xóa vĩnh viễn. Bạn có thể hoàn tác khi Thùng rác chưa bị dọn.",
     blockedTitle: "Bị chặn (sẽ không được thực hiện)",

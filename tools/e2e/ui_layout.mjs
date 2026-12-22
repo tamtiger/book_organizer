@@ -55,6 +55,7 @@ await withApp("layout", async ({ page, nav, invoke, check, scan, reload, until, 
       await page.setViewportSize({ width, height: 800 });
       for (const theme of ["dark", "light"]) {
         await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+        await page.waitForTimeout(300); // colours fade between themes
         const over = await overflow();
         check(over <= 0, `${screen} ${width}px ${theme}: không cuộn ngang (${over})`);
         if (over > 0)
@@ -95,6 +96,21 @@ await withApp("layout", async ({ page, nav, invoke, check, scan, reload, until, 
   await panel.getByRole("button", { name: "Hoàn tác lô này" }).waitFor();
   check(existsSync(join(books, deep, "ban sao.pdf")), "file bỏ chọn ở nguyên chỗ");
   check(existsSync(join(dest, "Lập trình")), "file được chọn đã chuyển");
+  await nav("Lịch sử");
+  await page.getByRole("button", { name: /^Xem file của Lô/ }).first().click();
+  await page.locator(".batches table tbody tr").first().waitFor();
+  for (const width of [900, 1180]) {
+    await page.setViewportSize({ width, height: 800 });
+    check((await overflow()) <= 0, `file trong lô ${width}px: không cuộn ngang`);
+    await page.locator(".batches table").screenshot({ path: join(shots, `layout-batch-${width}.png`) });
+  }
+  await nav("Đổi tên");
+  await preview["Đổi tên"]();
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.locator(".rename table").screenshot({ path: join(shots, "layout-rename-table-900.png") });
+  await nav("Phân loại");
+  await page.setViewportSize({ width: 1180, height: 800 });
+  await page.getByRole("button", { name: "Xem trước di chuyển" }).waitFor();
   await panel.getByRole("button", { name: "Hoàn tác lô này" }).click();
   await until("hoàn tác xong", () => !existsSync(join(dest, "Lập trình")), 20_000).then(
     () => check(true, "hoàn tác dọn thư mục do lô tạo"),
