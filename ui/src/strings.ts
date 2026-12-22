@@ -2,7 +2,15 @@
 
 export const S = {
   appName: "Book Organizer",
+  pager: {
+    prev: "Trang trước",
+    next: "Trang sau",
+    at: (page: number, pages: number, total: number) => `Trang ${page}/${pages} (${total} dòng)`,
+  },
   nav: {
+    prepare: "Chuẩn bị",
+    cleanup: "Dọn dẹp",
+    system: "Hệ thống",
     scan: "Thư mục và quét",
     groups: "Nhóm trùng",
     organize: "Phân loại",
@@ -30,8 +38,6 @@ export const S = {
     doubtSummary: (n: number) => `${n} dòng cần xem lại (chưa được chọn sẵn).`,
     onlyDoubt: "Chỉ hiện dòng cần xem lại",
     useRow: (name: string) => `Dùng ${name}`,
-    rowsShown: (n: number, t: number) => `Hiển thị ${n} / ${t} dòng xem trước; các dòng chưa hiện vẫn được áp dụng nếu đang được chọn.`,
-    moreRows: "Hiện thêm dòng",
     applying: "Đang đổi tên…",
     clear: "Bỏ chọn",
     selected: (n: number) => `Đã chọn ${n} file`,
@@ -116,8 +122,6 @@ export const S = {
     levelFilter: "Lọc theo mức",
     coverAlt: (name: string) => `Bìa ${name}`,
     unassignedSkipped: (n: number) => `${n} file chưa có chủ đề sẽ không được di chuyển.`,
-    rowsShown: (n: number, t: number) => `Hiển thị ${n} / ${t} file trong xem trước; tất cả đều sẽ được di chuyển.`,
-    moreRows: "Hiện thêm dòng",
     intro: "Gán sách vào chủ đề, xem trước rồi mới di chuyển. Đề xuất chỉ là gợi ý: không file nào bị di chuyển cho tới khi bạn bấm Áp dụng.",
     topics: "Chủ đề",
     allTopics: "Tất cả chủ đề",
@@ -194,7 +198,9 @@ export const S = {
     summary: (planned: number, blocked: number, renamed: number, cross: number, bytes: string) =>
       `${planned} file sẽ được chuyển (${bytes}); ${blocked} bị chặn; ${renamed} đổi tên vì trùng; ${cross} chuyển sang ổ khác.`,
     crossNote: "Chuyển sang ổ khác sẽ sao chép, kiểm tra nội dung rồi mới đưa bản gốc vào Thùng rác.",
-    col: { from: "Từ", to: "Đến", note: "Ghi chú" },
+    col: { use: "Chuyển", name: "Tên", from: "Thư mục đang ở", to: "Thư mục đích", note: "Ghi chú" },
+    useRow: (name: string) => `Di chuyển ${name}`,
+    onlyBlocked: "Chỉ hiện dòng bị chặn",
     renamed: "đổi tên vì trùng",
     cross: "sang ổ khác",
     apply: "Áp dụng di chuyển",

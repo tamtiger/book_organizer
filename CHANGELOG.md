@@ -4,6 +4,13 @@
 
 ## [Chưa phát hành]
 
+### Thay đổi (1.1.0-dev.5)
+- Điều hướng chia nhóm Chuẩn bị, Dọn dẹp, Hệ thống.
+- Bảng xem trước di chuyển: cột tên, thư mục đang ở, thư mục đích đọc được; bỏ chọn từng dòng; lọc dòng bị chặn.
+- Xem trước Di chuyển, Đổi tên và Kế hoạch phân trang 100 dòng; lựa chọn được giữ khi chuyển trang.
+- Hoàn tác di chuyển xóa các thư mục rỗng do chính lô đó tạo.
+- Cơ sở dữ liệu lên schema v16: bản ứng dụng cũ không mở được dữ liệu đã nâng cấp.
+
 ### Sửa (1.1.0-dev.4)
 - Mở lại ứng dụng, màn Quét vẫn liệt kê thư mục và mục loại trừ của lần quét gần nhất (có nhãn khi không truy cập được), màn Nhóm trùng hiện lại các nhóm.
 

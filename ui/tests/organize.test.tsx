@@ -328,9 +328,42 @@ describe("Di chuyển", () => {
     expect(previewMove).toHaveBeenCalledWith("E:\\Kho", [{ fileId: 1, topicId: 1 }, { fileId: 2, topicId: 2 }]);
     expect(screen.getByText(/1 file sẽ được chuyển \(2 KB\); 1 bị chặn; 1 đổi tên vì trùng; 1 chuyển sang ổ khác/)).toBeInTheDocument();
     expect(screen.getByText(/sao chép, kiểm tra nội dung/)).toBeInTheDocument();
-    expect(screen.getByText("E:\\Kho\\Lập trình\\Clean Code.pdf")).toBeInTheDocument();
+    // the destination is shown below the chosen folder, the source as its folder only
+    const row = screen.getByTitle("E:\\Kho\\Lập trình\\Clean Code.pdf").closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("Clean Code.pdf");
+    expect(row).toHaveTextContent("D:\\Sach");
+    expect(row).toHaveTextContent("Lập trình");
     expect(screen.getByText(/Đường dẫn dài quá 259 ký tự/)).toBeInTheDocument();
     expect(applyMove).not.toHaveBeenCalled();
+  });
+
+  it("leaves an unticked row where it is", async () => {
+    const applyMove = vi.fn(async () => ({ batchId: 5, done: 0, skipped: 0, failed: 0, blocked: 1, cancelled: false }));
+    const { user } = await toPreview({ applyMove });
+    await user.click(screen.getByRole("checkbox", { name: "Di chuyển Clean Code.pdf" }));
+    expect(screen.getByRole("button", { name: "Áp dụng di chuyển" })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "Di chuyển Clean Code.pdf" }));
+    await user.click(screen.getByRole("button", { name: "Áp dụng di chuyển" }));
+    await user.click(screen.getByRole("button", { name: "Xác nhận di chuyển" }));
+    expect(applyMove).toHaveBeenCalledWith("E:\\Kho", [{ fileId: 1, topicId: 1 }, { fileId: 2, topicId: 2 }]);
+  });
+
+  it("sends only the ticked files", async () => {
+    const applyMove = vi.fn(async () => ({ batchId: 5, done: 1, skipped: 0, failed: 0, blocked: 0, cancelled: false }));
+    const two = { ...plan, ops: [plan.ops[0]!, { ...plan.ops[0]!, fileId: 2, from: "D:\\Sach\\Mắt biếc.pdf", to: "E:\\Kho\\Văn\\Mắt biếc.pdf" }], plannedCount: 2, blockedCount: 0 };
+    const { user } = await toPreview({ applyMove, previewMove: async () => two });
+    await user.click(screen.getByRole("checkbox", { name: "Di chuyển Clean Code.pdf" }));
+    await user.click(screen.getByRole("button", { name: "Áp dụng di chuyển" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Di chuyển thật 1 file?");
+    await user.click(screen.getByRole("button", { name: "Xác nhận di chuyển" }));
+    expect(applyMove).toHaveBeenCalledWith("E:\\Kho", [{ fileId: 2, topicId: 2 }]);
+  });
+
+  it("can show only the blocked rows", async () => {
+    const { user } = await toPreview();
+    await user.click(screen.getByRole("checkbox", { name: "Chỉ hiện dòng bị chặn" }));
+    expect(screen.queryByTitle("E:\\Kho\\Lập trình\\Clean Code.pdf")).not.toBeInTheDocument();
+    expect(screen.getByText(/Đường dẫn dài quá 259 ký tự/)).toBeInTheDocument();
   });
 
   it("moves only after the confirmation dialog, then reports and offers undo", async () => {

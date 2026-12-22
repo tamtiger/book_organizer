@@ -4,6 +4,7 @@ import { Modal } from "../Modal";
 import { formatBytes } from "../format";
 import { canApply, plannedBytes, toDtos, type Selection } from "../selection";
 import { S } from "../strings";
+import { DataTable } from "../ui/DataTable";
 import type { ApplyResultDto, PlanDto, UndoResultDto } from "../types";
 import { CancelBatch } from "./CancelBatch";
 import { useFocusWhen } from "../useFocus";
@@ -174,26 +175,15 @@ export function PlanScreen({ api, selection, onError, onApplied, onApplyFailed, 
       ) : (
         <>
           <p className="summary">{S.plan.summary(plan.plannedCount, formatBytes(plannedBytes(plan)))}</p>
-          <table>
-            <thead>
-              <tr>
-                <th>{S.plan.col.path}</th>
-                <th>{S.plan.col.size}</th>
-                <th>{S.plan.col.status}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {planned.map((o) => (
-                <tr key={o.id}>
-                  <td>
-                    <code>{o.path}</code>
-                  </td>
-                  <td>{formatBytes(o.size)}</td>
-                  <td>{S.plan.planned}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            rows={planned}
+            rowKey={(o) => o.id}
+            columns={[
+              { header: S.plan.col.path, cell: (o) => <code>{o.path}</code> },
+              { header: S.plan.col.size, cell: (o) => formatBytes(o.size) },
+              { header: S.plan.col.status, cell: () => S.plan.planned },
+            ]}
+          />
           {blocked.length > 0 && (
             <div className="blocked">
               <h3>{S.plan.blockedTitle}</h3>

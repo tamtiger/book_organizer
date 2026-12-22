@@ -253,30 +253,28 @@ describe("M6: kế hoạch di chuyển không bị cũ", () => {
     expect(screen.getByText("1 file chưa có chủ đề sẽ không được di chuyển.")).toBeInTheDocument();
   });
 
-  it("shows a note and a way to see rows beyond the first 200", async () => {
+  it("pages the preview and says how many rows there are", async () => {
     const { user } = await openOrganize({ settings: DEST, previewMove: async () => MOVE_PLAN(250) });
     await previewMove(user);
-    expect(screen.getAllByRole("row")).toHaveLength(201);
-    expect(screen.getByText(/Hiển thị 200 \/ 250/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Hiện thêm dòng" }));
-    expect(screen.getAllByRole("row")).toHaveLength(251);
-    expect(screen.queryByRole("button", { name: "Hiện thêm dòng" })).not.toBeInTheDocument();
+    expect(screen.getByText("Trang 1/3 (250 dòng)")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Trang sau" }));
+    expect(screen.getByText("Trang 2/3 (250 dòng)")).toBeInTheDocument();
   });
 });
 
-describe("M8: Đổi tên không áp dụng dòng bị ẩn", () => {
-  it("lets the user reveal every row and states how many exist", async () => {
-    const rows = Array.from({ length: 600 }, (_, i) => row(i + 1, `x${i}.pdf`));
+describe("M8: Đổi tên áp dụng cả dòng ở trang khác", () => {
+  it("states how many rows exist, applies them all, and keeps ticks across pages", async () => {
+    const rows = Array.from({ length: 150 }, (_, i) => row(i + 1, `x${i}.pdf`));
     const { user } = await openRename({ renamePreview: async () => renamePlan(rows) });
     await previewRename(user);
     await screen.findByText("X0.PDF");
-    expect(screen.getAllByRole("row")).toHaveLength(501);
-    expect(screen.getByText(/Hiển thị 500 \/ 600 dòng/)).toBeInTheDocument();
+    expect(screen.getByText("Trang 1/2 (150 dòng)")).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Dùng x0.pdf" }));
+    await user.click(screen.getByRole("button", { name: "Trang sau" }));
+    await user.click(screen.getByRole("button", { name: "Trang trước" }));
+    expect(screen.getByRole("checkbox", { name: "Dùng x0.pdf" })).not.toBeChecked();
     await user.click(screen.getByRole("button", { name: "Áp dụng đổi tên" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Đổi tên thật 600 file?");
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Hủy" }));
-    await user.click(screen.getByRole("button", { name: "Hiện thêm dòng" }));
-    expect(screen.getAllByRole("row")).toHaveLength(601);
+    expect(screen.getByRole("dialog")).toHaveTextContent("Đổi tên thật 149 file?");
   });
 });
 

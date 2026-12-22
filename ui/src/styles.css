@@ -178,6 +178,9 @@ nav button[aria-current="page"] {
 nav button[aria-current="page"]:hover:not(:disabled) { background: var(--primary-active); border-color: var(--primary-active); color: var(--primary-text); }
 .content { width: 100%; max-width: var(--content-max); min-width: 0; margin: 0 auto; padding: 26px 32px 60px; }
 
+.nav-group { display: flex; flex-direction: column; gap: var(--space-1); }
+.nav-title { padding: var(--space-3) 10px 0; color: var(--text-muted); font-size: var(--font-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+
 /* Buttons */
 button {
   display: inline-flex;
@@ -449,6 +452,9 @@ td { padding: var(--space-2) 10px; text-align: left; vertical-align: top; border
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: var(--surface-2); }
 td code { word-break: break-word; overflow-wrap: anywhere; }
+
+.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.pager { align-items: center; margin-bottom: var(--space-4); }
 
 /* Modal */
 .modal {
@@ -746,7 +752,9 @@ ul.blocked { padding-left: var(--space-8); }
   }
   .brand { padding: 0; border-bottom: 0; }
   .brand h1 { font-size: 1rem; }
-  nav { flex-direction: row; flex-wrap: wrap; flex: 1 1 auto; gap: var(--space-1); }
+  nav { flex-direction: row; flex-wrap: wrap; flex: 1 1 auto; gap: var(--space-1) var(--space-3); }
+  .nav-group { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .nav-title { padding: 0 var(--space-1) 0 0; }
   nav button { width: auto; min-height: 32px; padding: 6px 9px; font-size: var(--font-xs); }
   .nav-icon, .nav-icon svg { width: 16px; height: 16px; }
   .content { padding: 18px var(--space-4) 36px; }

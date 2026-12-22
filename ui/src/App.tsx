@@ -69,15 +69,10 @@ export function App({ api }: { api: Api }) {
       .catch(fail);
   }, [api, loadGroups, fail]);
 
-  const nav: [Screen, string][] = [
-    ["scan", S.nav.scan],
-    ["groups", S.nav.groups],
-    ["organize", S.nav.organize],
-    ["rename", S.nav.rename],
-    ["similar", S.nav.similar],
-    ["plan", S.nav.plan],
-    ["history", S.nav.history],
-    ["settings", S.nav.settings],
+  const nav: [string, [Screen, string][]][] = [
+    [S.nav.prepare, [["scan", S.nav.scan], ["organize", S.nav.organize], ["rename", S.nav.rename]]],
+    [S.nav.cleanup, [["groups", S.nav.groups], ["similar", S.nav.similar], ["plan", S.nav.plan]]],
+    [S.nav.system, [["history", S.nav.history], ["settings", S.nav.settings]]],
   ];
 
   return (
@@ -90,13 +85,20 @@ export function App({ api }: { api: Api }) {
           <h1>{S.appName}</h1>
         </div>
         <nav aria-label={S.nav.label}>
-          {nav.map(([id, label]) => (
-            <button key={id} aria-current={screen === id ? "page" : undefined} onClick={() => go(id)}>
-              <span className="nav-icon">
-                <NavIcon name={id} />
+          {nav.map(([group, items]) => (
+            <div key={group} role="group" aria-label={group} className="nav-group">
+              <span className="nav-title" aria-hidden="true">
+                {group}
               </span>
-              <span>{label}</span>
-            </button>
+              {items.map(([id, label]) => (
+                <button key={id} aria-current={screen === id ? "page" : undefined} onClick={() => go(id)}>
+                  <span className="nav-icon">
+                    <NavIcon name={id} />
+                  </span>
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
       </aside>

@@ -3,6 +3,7 @@ import type { Api } from "../api";
 import { isErrorDto } from "../api";
 import { Modal } from "../Modal";
 import { S } from "../strings";
+import { DataTable } from "../ui/DataTable";
 import { CancelBatch } from "./CancelBatch";
 import { RuleFields } from "./RuleFields";
 import { useFocusWhen } from "../useFocus";
@@ -11,7 +12,6 @@ import type { ApplyResultDto, RenamePlanDto, RenameRowDto as RenameRow, RenameRu
 import { ConfirmDialog } from "../ConfirmDialog";
 
 const PAGE = 100;
-const ROWS = 500;
 const STANDARD: RenameRule = { type: "template", pattern: "{title}[ - {author}][ ({year})]" };
 
 const NEW_RULE: Record<string, RenameRule> = {
@@ -53,7 +53,6 @@ export function RenameScreen({ api, onError, active, version }: Props) {
   const [busy, setBusy] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [undone, setUndone] = useState(false);
-  const [rows, setRows] = useState(ROWS);
   const seq = useRef(0);
   const filesSeq = useRef(0); // only the newest file-list request may update the list
 
@@ -101,7 +100,6 @@ export function RenameScreen({ api, onError, active, version }: Props) {
       setPreviewing(false);
       setPlan(null);
       setRuleError(null);
-      setRows(ROWS);
       return;
     }
     const mine = ++seq.current;
@@ -109,7 +107,6 @@ export function RenameScreen({ api, onError, active, version }: Props) {
     const t = setTimeout(async () => {
       try {
         const p = await api.renamePreview({ fileIds: ids, rules: activeRules });
-        if (mine === seq.current) setRows(ROWS);
         if (mine === seq.current) {
           setPlan(p);
           setRuleError(null);
@@ -341,39 +338,32 @@ export function RenameScreen({ api, onError, active, version }: Props) {
               </label>
             </p>
           )}
-          <table>
-            <thead>
-              <tr>
-                <th>{S.rename.col.use}</th>
-                <th>{S.rename.col.old}</th>
-                <th>{S.rename.col.new}</th>
-                <th>{S.rename.col.status}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {listed.slice(0, rows).map((r) => (
-                <tr key={r.fileId}>
-                  <td>
-                    <input type="checkbox" aria-label={S.rename.useRow(r.oldName)} disabled={r.status !== "changed"} checked={used(r)} onChange={() => toggleRow(r)} />
-                  </td>
-                  <td>{r.oldName}</td>
-                  <td>{r.status === "changed" ? r.newName : "—"}</td>
-                  <td>
-                    {S.rename.status[r.status]}
-                    {r.status === "missing_data" && r.reason ? ` (${S.rename.missing(r.reason)})` : ""}
-                    {r.status === "blocked" && r.reason ? ` (${S.organize.reason[r.reason] ?? r.reason})` : ""}
-                    {r.suffixed ? ` (${S.rename.suffixed})` : ""}
-                    {r.doubt ? ` (${S.rename.doubt[r.doubt] ?? r.doubt})` : ""}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {listed.length > rows && (
-            <p className="note">
-              {S.rename.rowsShown(rows, listed.length)} <button onClick={() => setRows((n) => n + ROWS)}>{S.rename.moreRows}</button>
-            </p>
-          )}
+          <DataTable
+            rows={listed}
+            rowKey={(x) => x.fileId}
+            columns={[
+              {
+                header: S.rename.col.use,
+                cell: (x) => (
+                  <input type="checkbox" aria-label={S.rename.useRow(x.oldName)} disabled={x.status !== "changed"} checked={used(x)} onChange={() => toggleRow(x)} />
+                ),
+              },
+              { header: S.rename.col.old, cell: (x) => x.oldName },
+              { header: S.rename.col.new, cell: (x) => (x.status === "changed" ? x.newName : "—") },
+              {
+                header: S.rename.col.status,
+                cell: (x) => (
+                  <>
+                    {S.rename.status[x.status]}
+                    {x.status === "missing_data" && x.reason ? ` (${S.rename.missing(x.reason)})` : ""}
+                    {x.status === "blocked" && x.reason ? ` (${S.organize.reason[x.reason] ?? x.reason})` : ""}
+                    {x.suffixed ? ` (${S.rename.suffixed})` : ""}
+                    {x.doubt ? ` (${S.rename.doubt[x.doubt] ?? x.doubt})` : ""}
+                  </>
+                ),
+              },
+            ]}
+          />
           <button className="primary" disabled={toApply.length === 0 || busy || stale} onClick={() => setConfirming(true)}>
             {S.rename.apply}
           </button>

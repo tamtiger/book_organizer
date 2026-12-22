@@ -1,0 +1,290 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261222-211904-ui-foundation",
+  "epicId": "20261222-211848-ui-test-roadmap",
+  "title": "Nền UI mới và bảng xem trước di chuyển",
+  "mode": "full",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "goal": "Token thiết kế, thành phần dùng chung và bảng phân trang theo hướng mockup; bảng di chuyển đọc được và bỏ chọn được (F7, F8, F17, F21).",
+  "nonGoals": [
+    "Không đổi bố cục riêng của màn Phân loại và Trùng lặp (task sau).",
+    "Không thêm thư viện UI."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Màu, khoảng cách, bo góc, cỡ chữ lấy từ biến trong `styles.css`; không còn mã màu viết cứng ngoài khối khai báo biến.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Ở cửa sổ 900 và 1180 px, cả giao diện tối và sáng, các màn Quét, Đổi tên, xem trước Di chuyển, Kế hoạch, Lịch sử và Cài đặt không cuộn ngang, và điều hướng nhóm thành Chuẩn bị, Dọn dẹp, Hệ thống (màn Phân loại và Trùng lặp thuộc hai task sau).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Bảng xem trước di chuyển: mỗi dòng hiện tên, thư mục đang ở và thư mục đích đọc được trên tối đa 3 dòng chữ; lọc được dòng bị chặn kèm lý do.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-3-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Bỏ chọn một dòng trong xem trước thì file đó không bị di chuyển.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-5",
+      "text": "Hoàn tác di chuyển xóa các thư mục rỗng do chính lô đó tạo và không xóa thư mục nào khác.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-2-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-6",
+      "text": "Đổi tên và Kế hoạch dùng cùng thành phần bảng; chọn dòng được giữ khi chuyển trang.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1",
+        "ev-chk-ui-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src/mover",
+    "ui/src/App.tsx",
+    "ui/src/screens/MovePanel.tsx",
+    "ui/src/styles.css",
+    "ui/src/ui"
+  ],
+  "relevantSpecs": [
+    ".harnix/spec/guides/common.md"
+  ],
+  "validationPlan": [
+    {
+      "id": "chk-1",
+      "description": "Test UI: bảng dùng chung, bỏ chọn, phân trang",
+      "command": "npm --prefix ui run test -- tests/uifixes.test.tsx tests/rename.test.tsx tests/screens.test.tsx tests/selection.test.ts tests/theme.test.tsx",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3",
+        "ac-4",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-2",
+      "description": "Test core: dọn thư mục rỗng khi hoàn tác",
+      "command": "cargo test -p bo_core --test mover --test move_service",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-4",
+        "ac-5"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-3",
+      "description": "Chạy app thật: đo cuộn ngang, chiều cao dòng, chụp ảnh tối và sáng",
+      "command": "node tools/e2e/ui_layout.mjs",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-suite",
+      "description": "Toàn bộ test Rust",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Toàn bộ test UI và kiểm tra kiểu",
+      "command": "bash -c \"npm --prefix ui run test && npm --prefix ui run build\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy và định dạng",
+      "command": "bash -c \"cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check\"",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4",
+        "ac-5",
+        "ac-6"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**",
+        "tools/e2e/**",
+        "ui/src/**",
+        "ui/tests/**"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-chk-1-1",
+      "checkId": "chk-1",
+      "recordedAt": "2026-12-22T22:11:48.074+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "npm --prefix ui run test -- tests/uifixes.test.tsx tests/rename.test.tsx tests/screens.test.tsx tests/selection.test.ts tests/theme.test.tsx — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "a367155f5b9dfe8b61ba5b7bbbf642861a0b53d8f4bc22e92d2a388eff5a6953",
+      "durationMs": 12922
+    },
+    {
+      "id": "ev-chk-2-1",
+      "checkId": "chk-2",
+      "recordedAt": "2026-12-22T22:12:01.135+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test mover --test move_service — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d7588229ebc85c54c35d916f5675bd61067457d51eb4b2c64f6a9bdd5a886415",
+      "durationMs": 10087
+    },
+    {
+      "id": "ev-chk-3-1",
+      "checkId": "chk-3",
+      "recordedAt": "2026-12-22T22:12:30.744+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node tools/e2e/ui_layout.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "6a19e7bbf5092a34a6e0acc15b4e7caebd0ecf60fde692144cb299709768ce90",
+      "durationMs": 26316
+    },
+    {
+      "id": "ev-chk-suite-1",
+      "checkId": "chk-suite",
+      "recordedAt": "2026-12-22T22:13:35.186+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "939e78a34ed5bc6e2cde4cb7286619712ccc21f1c7cf84dae78cea7f919413ce",
+      "durationMs": 61205
+    },
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-22T22:13:55.157+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c npm --prefix ui run test && npm --prefix ui run build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "d12ec81d21f3b25cba8be84886dc03cd87ea91cc71311be7dc51aa6c09b8eae9",
+      "durationMs": 16760
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-22T22:14:06.762+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "25ad404246f0a54f8c3f1aaec2943633550115c9831f8638c77e31a3c644590c",
+      "durationMs": 8364
+    }
+  ],
+  "createdAt": "2026-12-22T21:18:48.936+07:00",
+  "updatedAt": "2026-12-22T22:14:39.022+07:00",
+  "completedAt": "2026-12-22T22:14:39.022+07:00"
+}

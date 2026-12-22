@@ -9,7 +9,7 @@ import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const UI = join(ROOT, "ui");
 const env = { ...process.env, PATH: join(homedir(), ".cargo", "bin") + delimiter + process.env.PATH };
 

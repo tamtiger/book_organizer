@@ -52,6 +52,30 @@ pub(super) fn actual_name(path: &str) -> Option<String> {
 
 /// Moves a batch's files back. Skips (with a reason, retryable) anything whose destination was
 /// changed or removed, or whose original path is occupied again.
+/// Removes the folders the batch created that are empty now, deepest first. `remove_dir` refuses a
+/// folder with anything in it, and a link put in its place is left alone.
+fn remove_created_dirs(store: &Store, batch_id: i64) -> Result<()> {
+    let mut dirs: Vec<String> = {
+        let mut st = store
+            .conn()
+            .prepare("SELECT path FROM batch_dirs WHERE batch_id = ?1")?;
+        let rows = st.query_map([batch_id], |r| r.get(0))?;
+        rows.collect::<std::result::Result<_, _>>()?
+    };
+    dirs.sort_by_key(|d| std::cmp::Reverse(d.len()));
+    for dir in dirs {
+        let path = long_path(Path::new(&dir));
+        let real = fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink());
+        if real && fs::remove_dir(&path).is_ok() {
+            store.conn().execute(
+                "DELETE FROM batch_dirs WHERE batch_id = ?1 AND path = ?2",
+                rusqlite::params![batch_id, dir],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 pub fn undo_moves(store: &mut Store, batch_id: i64, rec: &dyn Recycler, opts: &MoveOptions) -> Result<UndoSummary> {
     undo_moves_ctl(store, batch_id, rec, opts, &ScanControl::new())
 }
@@ -118,6 +142,7 @@ pub fn undo_moves_ctl(
     if !cancelled {
         undo_orphan_copies(store, batch_id, rec, &mut sum)?;
     }
+    remove_created_dirs(store, batch_id)?;
     crate::executor::skip_unrun_ops(store, batch_id, before.as_deref())?;
     let count = |states: &str| -> Result<i64> {
         Ok(store.conn().query_row(

@@ -72,6 +72,7 @@ pub fn apply_moves(
             continue;
         }
         set_state(store, op.id, "in_progress", None)?;
+        record_new_dirs(store, batch_id, &to)?; // before the move creates them: a crash keeps the note
         match move_file(&op.path, &to, opts.force_copy, rec, &op.id.to_string()) {
             Ok(()) => {
                 finish_op(store, op.id, "done", None, &op.path, &to, opts.dest_root.as_deref())?;
@@ -90,6 +91,21 @@ pub fn apply_moves(
     }
     settle_batch_status(store, batch_id, sum.cancelled)?;
     Ok(sum)
+}
+
+/// Notes the parent folders of `to` that do not exist yet as made by this batch.
+fn record_new_dirs(store: &Store, batch_id: i64, to: &str) -> Result<()> {
+    let missing = Path::new(to)
+        .ancestors()
+        .skip(1)
+        .take_while(|d| !d.as_os_str().is_empty() && !long_path(d).exists());
+    for dir in missing {
+        store.conn().execute(
+            "INSERT OR IGNORE INTO batch_dirs (batch_id, path) VALUES (?1, ?2)",
+            rusqlite::params![batch_id, dir.to_string_lossy()],
+        )?;
+    }
+    Ok(())
 }
 
 /// True when the file at `path` still has the size and mtime recorded for the op.

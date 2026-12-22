@@ -6,7 +6,7 @@ use std::path::Path;
 use rusqlite::Connection;
 
 /// Schema version this build understands.
-pub const SCHEMA_VERSION: u32 = 15;
+pub const SCHEMA_VERSION: u32 = 16;
 
 #[derive(Debug)]
 pub enum StoreError {
@@ -38,6 +38,13 @@ impl From<rusqlite::Error> for StoreError {
 }
 
 pub type Result<T> = std::result::Result<T, StoreError>;
+
+/// Folders a move batch had to create, so undoing it can take away the ones left empty.
+const MIGRATION_V16: &str = "CREATE TABLE IF NOT EXISTS batch_dirs (
+    batch_id INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    PRIMARY KEY (batch_id, path)
+);";
 
 pub const MIGRATION_V1: &str = "
 CREATE TABLE roots (
@@ -281,6 +288,12 @@ impl Store {
             let tx = conn.unchecked_transaction()?;
             add_batch_columns(&tx)?;
             tx.execute_batch("PRAGMA user_version = 15;")?;
+            tx.commit()?;
+        }
+        if found < 16 {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(MIGRATION_V16)?;
+            tx.execute_batch("PRAGMA user_version = 16;")?;
             tx.commit()?;
         }
         Ok(Store { conn })

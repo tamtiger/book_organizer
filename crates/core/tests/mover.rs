@@ -867,3 +867,30 @@ fn plan_moves_reports_a_database_error_instead_of_calling_the_file_unknown() {
         .unwrap();
     assert!(plan_moves(&e.store, &[r], &MoveOptions::default()).is_err());
 }
+
+#[test]
+fn undo_removes_only_the_empty_folders_that_its_own_batch_created() {
+    let mut e = env(&[("a.txt", b"AAA"), ("b.txt", b"BBBB"), ("c.txt", b"CCCCC")]);
+    let old = e.root.join("old");
+    fs::create_dir_all(&old).unwrap();
+    let reqs = [
+        req(&e, &e.root.join("a.txt"), &e.root.join("new/deep/a.txt")),
+        req(&e, &e.root.join("b.txt"), &old.join("b.txt")),
+        req(&e, &e.root.join("c.txt"), &e.root.join("kept/c.txt")),
+    ];
+    let opts = MoveOptions::default();
+    let plan = plan_moves(&e.store, &reqs, &opts).unwrap();
+    let sum = apply_moves(&mut e.store, &plan, &e.rec, &ScanControl::new(), &opts).unwrap();
+    assert_eq!(sum.done, 3);
+    put(&e.root, "kept/mine.txt", b"added later");
+
+    let u = undo_moves(&mut e.store, sum.batch_id, &e.rec, &opts).unwrap();
+    assert_eq!((u.restored, u.skipped), (3, 0));
+    assert!(!e.root.join("new").exists(), "folders made by the batch go");
+    assert!(old.is_dir(), "an empty folder that was already there stays");
+    assert!(
+        e.root.join("kept/mine.txt").is_file(),
+        "a folder with other content stays"
+    );
+    assert!(e.root.is_dir());
+}
