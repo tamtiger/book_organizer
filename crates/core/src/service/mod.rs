@@ -494,8 +494,12 @@ impl Service {
             .map_err(sqlite_err)?;
         let mut batches = Vec::new();
         for (id, created_at_secs, status) in rows {
+            // parking a file under a temporary name during a swap is not one more file
             let mut cs = conn
-                .prepare("SELECT state, COUNT(*) FROM ops WHERE batch_id = ?1 GROUP BY state")
+                .prepare(
+                    "SELECT state, COUNT(*) FROM ops WHERE batch_id = ?1
+                     AND COALESCE(dest, '') NOT LIKE '%.bo-swap-%' GROUP BY state",
+                )
                 .map_err(sqlite_err)?;
             let counts: BTreeMap<String, u64> = cs
                 .query_map([id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as u64)))

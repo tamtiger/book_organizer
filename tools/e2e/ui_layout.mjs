@@ -13,8 +13,9 @@ await withApp("layout", async ({ page, nav, invoke, check, scan, reload, until, 
     [`${deep}/Clean Code A Handbook of Agile Software Craftsmanship (Robert C Martin) 2008.pdf`]: "a",
     [`${deep}/Designing Data Intensive Applications The Big Ideas Behind Reliable Systems.pdf`]: "bb",
     [`${deep}/ban sao.pdf`]: "bb",
+    [`Kho/${"Tai_lieu_huong_dan_thiet_lap_moi_truong_phat_trien_va_trien_khai_".repeat(3)}ban_moi.pdf`]: "ccc",
   });
-  await scan(3);
+  await scan(4);
   const dest = join(books, "..", "dich");
   mkdirSync(dest, { recursive: true });
   const topic = await invoke("add_topic", { name: "Lập trình", parentId: null });
@@ -56,6 +57,16 @@ await withApp("layout", async ({ page, nav, invoke, check, scan, reload, until, 
         await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
         const over = await overflow();
         check(over <= 0, `${screen} ${width}px ${theme}: không cuộn ngang (${over})`);
+        if (over > 0)
+          console.log(
+            await page.evaluate(() => {
+              const edge = document.querySelector(".content").getBoundingClientRect().right;
+              return [...document.querySelectorAll(".content *")]
+                .filter((e) => e.getBoundingClientRect().right > edge && !e.closest(".table-wrap, .file-list"))
+                .slice(0, 6)
+                .map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().width)}`);
+            }),
+          );
         await page.screenshot({ path: join(shots, `layout-${screen}-${width}-${theme}.png`) });
       }
     }

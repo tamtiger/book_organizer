@@ -466,6 +466,8 @@ fn history_tells_renames_from_moves_and_lists_the_files_of_a_batch() {
     add(2, 0, "e.bin", "sub\\e.bin");
 
     let h = e.svc.history().unwrap().batches;
+    // two files swapped names: the parking step is not a third file
+    assert_eq!((h[1].total, h[1].counts.get("done")), (2, Some(&2)));
     assert_eq!(
         h.iter().map(|b| (b.id, b.kind.as_str())).collect::<Vec<_>>(),
         [(2, "move"), (1, "rename")]

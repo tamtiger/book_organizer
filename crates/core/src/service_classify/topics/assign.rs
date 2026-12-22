@@ -109,6 +109,13 @@ impl Service {
                     .map_err(sqlite_err)?;
                 if n > 0 {
                     updated += 1;
+                } else {
+                    // the user now chose this tag too: it no longer goes with the bulk step that added it
+                    tx.execute(
+                        "UPDATE file_tags SET batch = NULL WHERE file_id = ?1 AND topic_id = ?2",
+                        params![fid, t.topic_id],
+                    )
+                    .map_err(sqlite_err)?;
                 }
             } else {
                 let n = tx

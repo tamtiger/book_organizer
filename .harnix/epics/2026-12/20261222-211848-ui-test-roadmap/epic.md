@@ -12,7 +12,7 @@ Xử lý các phát hiện F1-F21 (trừ F11 đã loại) và phương án trong
 
 Không còn task nào chưa hoàn tất.
 
-## Members (9 tasks)
+## Members (10 tasks)
 
 | # | Task ID | Title | Mode | Status |
 |---|---------|-------|------|--------|
@@ -25,6 +25,7 @@ Không còn task nào chưa hoàn tất.
 | 7 | `20261222-211906-duplicates-screen` | Gộp màn Trùng lặp và giảm báo sai | `full` | `completed` |
 | 8 | `20261222-211907-history-scan-settings` | Lịch sử, tiến độ quét và Cài đặt dễ hiểu | `full` | `completed` |
 | 9 | `20261222-211908-core-refactor` | Tách module core và bớt lặp ở lớp lệnh | `full` | `completed` |
+| 10 | `20261222-230013-review-fixes` | Sửa lỗi phát hiện khi review epic | `lite` | `completed` |
 
 ## Task Overview & Scope
 
@@ -81,3 +82,9 @@ Không còn task nào chưa hoàn tất.
 - **Trạng thái:** `completed`
 - **Mục tiêu:** Tách `topics.rs` theo trách nhiệm và giảm chỗ `mockApi.ts` lệch app thật, không đổi hành vi; chạy lại toàn bộ bảng phủ.
 - **Tiêu chí nghiệm thu:** 3 tiêu chí
+
+### 10. `20261222-230013-review-fixes` — Sửa lỗi phát hiện khi review epic
+
+- **Trạng thái:** `completed`
+- **Mục tiêu:** Sửa các lỗi review toàn epic tìm ra, mỗi lỗi có test hồi quy.
+- **Tiêu chí nghiệm thu:** 4 tiêu chí

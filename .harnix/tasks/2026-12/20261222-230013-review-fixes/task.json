@@ -1,0 +1,216 @@
+{
+  "generator": "harnix",
+  "schemaVersion": 3,
+  "id": "20261222-230013-review-fixes",
+  "title": "Sửa lỗi phát hiện khi review epic",
+  "mode": "lite",
+  "status": "completed",
+  "checkpoint": "finishing",
+  "epicId": "20261222-211848-ui-test-roadmap",
+  "goal": "Sửa các lỗi review toàn epic tìm ra, mỗi lỗi có test hồi quy.",
+  "nonGoals": [
+    "Không đổi hành vi giữ lựa chọn khi đổi bộ lọc."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-1",
+      "text": "Hoàn tác \"gán gợi ý\" không xóa thẻ mà người dùng đã tự gắn lại sau đó.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-e2e-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1"
+      ]
+    },
+    {
+      "id": "ac-2",
+      "text": "Lịch sử và hộp thoại hoàn tác đếm đúng số file của lô đổi tên có hoán đổi (không tính tên tạm).",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-1-1",
+        "ev-chk-e2e-1",
+        "ev-chk-lint-1",
+        "ev-chk-suite-1"
+      ]
+    },
+    {
+      "id": "ac-3",
+      "text": "Chữ gõ thêm ở ô thư mục trong lúc đang kiểm đường dẫn không bị xóa.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-e2e-1",
+        "ev-chk-lint-1",
+        "ev-chk-ui-1"
+      ]
+    },
+    {
+      "id": "ac-4",
+      "text": "Tên file rất dài không làm màn Đổi tên cuộn ngang ở 900 và 1180 px.",
+      "status": "met",
+      "evidenceIds": [
+        "ev-chk-e2e-1"
+      ]
+    }
+  ],
+  "relevantPaths": [
+    "crates/core/src",
+    "crates/core/tests",
+    "ui/src",
+    "ui/tests"
+  ],
+  "relevantSpecs": [],
+  "evidence": [
+    {
+      "id": "ev-chk-1-1",
+      "checkId": "chk-1",
+      "recordedAt": "2026-12-22T23:06:06.915+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test -p bo_core --test suggestions --test rename_apply --test service — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "176e32d5c1a88879d3318e981f41b8ce741f2efefb07c8c14b82400973104438",
+      "durationMs": 7336
+    },
+    {
+      "id": "ev-chk-ui-1",
+      "checkId": "chk-ui",
+      "recordedAt": "2026-12-22T23:06:25.702+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c npm --prefix ui run test && npm --prefix ui run build — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "cae5d9e8c60cb81f1237ad35da5cc2dc20569a20a61ac44ae9d3f1bf62d70575",
+      "durationMs": 18159
+    },
+    {
+      "id": "ev-chk-lint-1",
+      "checkId": "chk-lint",
+      "recordedAt": "2026-12-22T23:06:36.005+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "bash -c cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "82883175c7d4c398d4aa9d4c5dac92392a08abbbf6b72c3fc13779e7a188c94c",
+      "durationMs": 9295
+    },
+    {
+      "id": "ev-chk-suite-1",
+      "checkId": "chk-suite",
+      "recordedAt": "2026-12-22T23:06:56.675+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "cargo test — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "502a68bf9b6966d7e6a054fd8774ccbd92593557c5cee7c44ace8300cc07a45a",
+      "durationMs": 19266
+    },
+    {
+      "id": "task-contract-revision-01",
+      "recordedAt": "2026-12-22T23:07:09.333+07:00",
+      "result": "skipped",
+      "summary": "Task contract revised at persisted replan: Kiểm lại toàn bộ trên app thật sau khi sửa",
+      "artifactPaths": [
+        ".harnix/tasks/20261222-230013-review-fixes/task.json"
+      ]
+    },
+    {
+      "id": "task-contract-revision-02",
+      "recordedAt": "2026-12-22T23:07:10.494+07:00",
+      "result": "skipped",
+      "summary": "Task contract revised at persisted replan: Phát hiện khi chạy thử trên thư viện thật",
+      "artifactPaths": [
+        ".harnix/tasks/20261222-230013-review-fixes/task.json"
+      ]
+    },
+    {
+      "id": "ev-chk-e2e-1",
+      "checkId": "chk-e2e",
+      "recordedAt": "2026-12-22T23:08:08.319+07:00",
+      "result": "pass",
+      "exitCode": 0,
+      "summary": "node tools/e2e/ui_all.mjs — exit 0",
+      "artifactPaths": [],
+      "inputDigest": "dad42a9655fbcfdc484a09f4ca3511ddab759455d8c57c4e30dbcb25d88e8f79",
+      "durationMs": 54922
+    }
+  ],
+  "validationPlan": [
+    {
+      "id": "chk-1",
+      "description": "Test core",
+      "command": "cargo test -p bo_core --test suggestions --test rename_apply --test service",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "crates/core/**"
+      ]
+    },
+    {
+      "id": "chk-suite",
+      "description": "Toàn bộ test Rust",
+      "command": "cargo test",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2"
+      ],
+      "inputs": [
+        "**"
+      ]
+    },
+    {
+      "id": "chk-ui",
+      "description": "Test UI và kiểu",
+      "command": "bash -c \"npm --prefix ui run test && npm --prefix ui run build\"",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-3"
+      ],
+      "inputs": [
+        "ui/**"
+      ]
+    },
+    {
+      "id": "chk-lint",
+      "description": "Clippy và định dạng",
+      "command": "bash -c \"cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check\"",
+      "scope": "focused",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3"
+      ],
+      "inputs": [
+        "crates/**",
+        "src-tauri/**"
+      ]
+    },
+    {
+      "id": "chk-e2e",
+      "description": "Chạy mọi kịch bản app thật",
+      "command": "node tools/e2e/ui_all.mjs",
+      "scope": "full",
+      "required": true,
+      "criterionIds": [
+        "ac-1",
+        "ac-2",
+        "ac-3",
+        "ac-4"
+      ],
+      "inputs": [
+        "**"
+      ]
+    }
+  ],
+  "createdAt": "2026-12-22T23:00:13.642+07:00",
+  "updatedAt": "2026-12-22T23:08:18.879+07:00",
+  "completedAt": "2026-12-22T23:08:18.879+07:00"
+}

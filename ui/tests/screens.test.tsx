@@ -630,3 +630,19 @@ describe("Lịch sử, tiến độ và thư mục sai", () => {
     expect(screen.getByRole("button", { name: "Bắt đầu quét" })).toBeDisabled();
   });
 });
+
+describe("Ô thư mục khi đang kiểm đường dẫn", () => {
+  it("keeps what was typed while the previous folder was being checked", async () => {
+    let done!: () => void;
+    const api = fakeApi({}, { checkRoot: () => new Promise<void>((r) => (done = r)) });
+    const user = userEvent.setup();
+    render(<App api={api} />);
+    const box = screen.getByPlaceholderText(/Dán đường dẫn/);
+    await user.type(box, "D:\\A{Enter}");
+    await user.clear(box);
+    await user.type(box, "D:\\B");
+    await act(async () => done());
+    expect(await screen.findByText("D:\\A")).toBeInTheDocument();
+    expect(box).toHaveValue("D:\\B");
+  });
+});

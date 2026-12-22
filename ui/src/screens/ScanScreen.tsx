@@ -106,7 +106,8 @@ export function ScanScreen({ api, onError, onScanned, onViewGroups }: Props) {
     }
     setRoots((cur) => (cur.some((r) => sameRoot(r, path)) ? cur : [...cur, path]));
     setRootWarn(null);
-    setDraft("");
+    // something typed while the folder was being checked stays
+    setDraft((cur) => (cur.trim() === path ? "" : cur));
   };
 
   const start = async () => {

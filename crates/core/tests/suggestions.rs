@@ -384,3 +384,51 @@ fn bulk_accepting_follows_the_level_tab() {
         .unwrap();
     assert_eq!(low.assigned, 0, "weak guesses are never accepted in bulk");
 }
+
+#[test]
+fn undoing_a_bulk_acceptance_keeps_a_tag_the_user_then_added_by_hand() {
+    let e = env();
+    library(&e);
+    scan(&e);
+    let applied = e.svc.apply_suggestions(&filter(|_| {})).unwrap();
+    let assigned = e
+        .svc
+        .suggestions(&filter(|f| f.level = Some("assigned".into())))
+        .unwrap();
+    let book = &assigned.items[0];
+    let other = e
+        .svc
+        .topics()
+        .unwrap()
+        .into_iter()
+        .find(|t| Some(t.id) != book.topic_id)
+        .unwrap()
+        .id;
+    // the bulk step tagged the book, then the user added the very same tag
+    let store = bo_core::store::Store::open(&e.db_dir.join("bo.db")).unwrap();
+    store
+        .conn()
+        .execute(
+            "INSERT INTO file_tags (file_id, topic_id, created_at, batch) VALUES (?1, ?2, 0, ?3)",
+            rusqlite::params![book.file_id, other, applied.batch_id],
+        )
+        .unwrap();
+    e.svc
+        .tag_files(&bo_core::service::TagDto {
+            file_ids: vec![book.file_id],
+            topic_id: other,
+            add: true,
+        })
+        .unwrap();
+
+    e.svc.undo_suggestions(applied.batch_id).unwrap();
+    let kept: i64 = store
+        .conn()
+        .query_row(
+            "SELECT COUNT(*) FROM file_tags WHERE file_id = ?1 AND topic_id = ?2",
+            [book.file_id, other],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(kept, 1);
+}

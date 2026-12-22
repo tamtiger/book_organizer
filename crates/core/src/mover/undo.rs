@@ -50,8 +50,6 @@ pub(super) fn actual_name(path: &str) -> Option<String> {
         .find(|n| n.to_lowercase() == want)
 }
 
-/// Moves a batch's files back. Skips (with a reason, retryable) anything whose destination was
-/// changed or removed, or whose original path is occupied again.
 /// Removes the folders the batch created that are empty now, deepest first. `remove_dir` refuses a
 /// folder with anything in it, and a link put in its place is left alone.
 fn remove_created_dirs(store: &Store, batch_id: i64) -> Result<()> {
@@ -76,6 +74,8 @@ fn remove_created_dirs(store: &Store, batch_id: i64) -> Result<()> {
     Ok(())
 }
 
+/// Moves a batch's files back. Skips (with a reason, retryable) anything whose destination was
+/// changed or removed, or whose original path is occupied again.
 pub fn undo_moves(store: &mut Store, batch_id: i64, rec: &dyn Recycler, opts: &MoveOptions) -> Result<UndoSummary> {
     undo_moves_ctl(store, batch_id, rec, opts, &ScanControl::new())
 }
